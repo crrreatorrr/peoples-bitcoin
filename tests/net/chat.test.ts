@@ -195,6 +195,27 @@ describe('online chat', () => {
     );
   });
 
+  it('a failing hub lookup does not throw out of the world loop', () => {
+    const io = fakeIO();
+    const w = testWorld({ io });
+    w.join('a', 'Alice');
+    w.take('a');
+    io.resolveUsername = () => {
+      throw new Error('db_down');
+    };
+    io.readOnline = () => {
+      throw new Error('db_down');
+    };
+    expect(() => {
+      w.send('a', OP.SOCIAL, { op: 'addFriend', name: 'dave' });
+      w.send('a', OP.CHAT, { ch: 'pm', to: 'Dave', text: 'anyone there?' });
+      w.ticks(1);
+    }).not.toThrow();
+    expect(lines(w, 'a')).toContainEqual(
+      expect.objectContaining({ text: 'Unable to add dave - unknown player.' }),
+    );
+  });
+
   it('a reserved username gets a neutral nameplate', () => {
     const w = testWorld();
     w.join('a', 'Obama');

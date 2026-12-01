@@ -643,11 +643,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           .map(member),
       send: (uid, out: ChatOut) => send(uid, OP.CHAT_OUT, out),
       remotePm: (from, toName, text, quick) => {
-        const target = io.resolveUsername(toName);
+        const target = safeResolveUsername(toName);
         if (!target) return 'offline';
-        const entry = io.readOnline([target.userId])[target.userId];
+        const entry = safeReadOnline([target.userId])[target.userId];
         if (!entry || !fresh(entry) || entry.matchId === matchId) return 'offline';
-        const reply = io.signalWorld(
+        const reply = safeSignal(
           entry.matchId,
           encode({
             t: 'pm',
@@ -745,6 +745,26 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     send(s.uid, OP.SOCIAL_OUT, out);
   }
 
+  // Hub storage and user lookups can throw (a database blip). An error out of the match loop would
+  // end the world for everyone, so these calls fail soft like safeReadOnline.
+  function safeResolveUsername(name: string): { userId: string; username: string } | null {
+    try {
+      return io.resolveUsername(name);
+    } catch (err) {
+      io.log('warn', `resolveUsername: ${String(err)}`);
+      return null;
+    }
+  }
+
+  function safeSignal(target: string, data: string): string | null {
+    try {
+      return io.signalWorld(target, data);
+    } catch (err) {
+      io.log('warn', `signalWorld: ${String(err)}`);
+      return null;
+    }
+  }
+
   function safeReadOnline(ids: string[]): Record<string, OnlineEntry | null> {
     if (ids.length === 0) return {};
     try {
@@ -777,7 +797,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     const max = isFriendOp ? SOCIAL.maxFriends : SOCIAL.maxIgnores;
     if (list.length >= max) return note(`Your ${isFriendOp ? 'friends' : 'ignore'} list is full.`);
-    const found = io.resolveUsername(name);
+    const found = safeResolveUsername(name);
     if (!found) return note(`Unable to add ${name} - unknown player.`);
     if (found.userId === s.uid) return note("You can't add yourself.");
     if (list.some((f) => f.id === found.userId))
@@ -1230,8 +1250,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         const entry = safeReadOnline([p.userId])[p.userId];
         if (entry && entry.matchId !== matchId && fresh(entry)) {
           // One world per account: ask the other world to log them out, then the client retries.
-          io.signalWorld(entry.matchId, encode({ t: 'kick', uid: p.userId }));
-          io.writeOnline(p.userId, null);
+          safeSignal(entry.matchId, encode({ t: 'kick', uid: p.userId }));
+          try {
+            io.writeOnline(p.userId, null);
+          } catch (err) {
+            io.log('warn', `writeOnline: ${String(err)}`);
+          }
           return { accept: false, reason: 'already_online' };
         }
       }
