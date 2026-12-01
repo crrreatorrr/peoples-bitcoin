@@ -1414,6 +1414,7 @@ const KICK_TEXT: Record<string, string> = {
   shutdown: 'The world is restarting.',
   session_expired: 'Your hub session has ended. Return to the hub and enter again.',
   connection_lost: 'The connection to the world was lost.',
+  load_failed: 'Your character could not be loaded, so it was left as it is. Try again later.',
 };
 
 /**

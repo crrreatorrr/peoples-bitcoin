@@ -111,6 +111,30 @@ describe('world host', () => {
     expect(w.io.storage.get('a')!.version).toBe('written-elsewhere');
   });
 
+  it('a save this world cannot read is never replaced by a fresh character', () => {
+    const w = testWorld();
+    // A save written by a newer sim (a rollback or a rolling deploy).
+    const newer = { version: 999, tick: 123456, player: { inventory: [] } };
+    w.io.storage.set('a', { data: newer, version: 'v-newer' });
+    w.join('a');
+    w.ticks(NET.saveEveryTicks + 1);
+    expect(w.take('a', OP.KICK).some((k) => k.body.reason === 'load_failed')).toBe(true);
+    expect(w.host.viewOf('a')).toBeUndefined();
+    expect(w.io.storage.get('a')).toEqual({ data: newer, version: 'v-newer' });
+  });
+
+  it('a failed character load keeps the player out instead of playing a throwaway', () => {
+    const w = testWorld();
+    w.io.loadCharacters = () => {
+      throw new Error('db_down');
+    };
+    w.join('a');
+    w.ticks(1);
+    expect(w.take('a', OP.KICK).some((k) => k.body.reason === 'load_failed')).toBe(true);
+    expect(w.host.viewOf('a')).toBeUndefined();
+    expect(w.host.size()).toBe(0);
+  });
+
   it('a dropped connection resumes the same character within the grace period', () => {
     const w = testWorld();
     w.join('a');

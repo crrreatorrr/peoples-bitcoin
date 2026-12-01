@@ -827,6 +827,13 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     return `Citizen ${(h % 9000) + 1000}`;
   }
 
+  /** Kicks a presence that has no session (its character could not be loaded). */
+  function refuseJoin(uid: string): void {
+    send(uid, OP.KICK, { reason: 'load_failed' satisfies KickReason });
+    kicks.push(uid);
+    io.log('warn', `kick ${uid} load_failed`);
+  }
+
   function joinOne(p: Presence): void {
     const existing = sessions.get(p.userId);
     if (existing) {
@@ -848,9 +855,17 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       loaded = io.loadCharacters([p.userId])[p.userId] ?? null;
     } catch (err) {
       io.log('error', `load ${p.userId}: ${String(err)}`);
+      refuseJoin(p.userId);
+      return;
     }
     const restored = loaded ? deserializePlayer(loaded.data, content) : null;
-    if (loaded && !restored) io.log('warn', `character ${p.userId} unreadable; starting fresh`);
+    if (loaded && !restored) {
+      // A save this world can't read (a newer sim, a removed zone): a fresh character here would
+      // overwrite it at the next save, so keep the player out and leave the row alone.
+      io.log('error', `character ${p.userId} unreadable; join refused`);
+      refuseJoin(p.userId);
+      return;
+    }
     const player = restored?.player ?? createPlayer(content, START_ZONE_ID);
     const zoneId = restored && content.zones.has(restored.zoneId) ? restored.zoneId : START_ZONE_ID;
     const name = displayName(p.username, p.userId);
