@@ -15,6 +15,8 @@ export interface Overlay {
 export class OverlayStack {
   private readonly stack: Overlay[] = [];
   private listening = false;
+  /** Roots that already have their B listener: menus are reopened, and B must call back() once. */
+  private readonly wired = new WeakSet<HTMLElement>();
 
   get isOpen(): boolean {
     return this.stack.length > 0;
@@ -29,9 +31,12 @@ export class OverlayStack {
     this.listen();
     // A focused chat line would keep the keys; the menu takes them.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    overlay.root.addEventListener(PAD_BACK_EVENT, () => {
-      if (this.stack.at(-1) === overlay) overlay.back();
-    });
+    if (!this.wired.has(overlay.root)) {
+      this.wired.add(overlay.root);
+      overlay.root.addEventListener(PAD_BACK_EVENT, () => {
+        if (this.stack.at(-1) === overlay) overlay.back();
+      });
+    }
     this.stack.push(overlay);
     document.body.append(overlay.root);
   }
