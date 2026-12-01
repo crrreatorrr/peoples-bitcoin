@@ -9,7 +9,8 @@ import { OP } from '../../src/net/protocol';
 import { SIM_VERSION } from '../../src/net/simVersion';
 import { testWorld } from './helpers';
 
-const PINNED = 'f1a7f22051c1493f';
+// Treasury gained the Two Greys, the corkboard, the Hall of Presidents and the Space Goggles.
+const PINNED = 'fc6f5e7e4013f8e7';
 
 describe('broadcast golden', () => {
   it('sends the same bytes for a seeded busy world', () => {

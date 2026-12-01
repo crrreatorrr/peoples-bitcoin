@@ -2117,5 +2117,53 @@
       "defense": 12,
       "accuracy": 8
     }
+  },
+  {
+    "id": "item_pin_red",
+    "name": "Red Pin",
+    "examine": "A red pin. Follow the Ledger. Everything the Printer made went up.",
+    "stackable": false,
+    "model": "icon_pin_red",
+    "value": 0
+  },
+  {
+    "id": "item_pin_blue",
+    "name": "Blue Pin",
+    "examine": "A blue pin. One billion tickets of passage. The fare is still unnamed.",
+    "stackable": false,
+    "model": "icon_pin_blue",
+    "value": 0
+  },
+  {
+    "id": "item_pin_grey",
+    "name": "Grey Pin",
+    "examine": "A grey pin. The earpiece, the megaphone, the gate. One voice, three accents.",
+    "stackable": false,
+    "model": "icon_pin_grey",
+    "value": 0
+  },
+  {
+    "id": "item_pin_gold",
+    "name": "Gold Pin",
+    "examine": "A gold pin. The floor under the floor. Somebody built it, and somebody else buried it.",
+    "stackable": false,
+    "model": "icon_pin_gold",
+    "value": 0
+  },
+  {
+    "id": "item_pin_black",
+    "name": "Black Pin",
+    "examine": "A black pin. Three-thirty-three. The tick when nobody is watching.",
+    "stackable": false,
+    "model": "icon_pin_black",
+    "value": 0
+  },
+  {
+    "id": "item_space_goggles",
+    "name": "Space Goggles",
+    "examine": "The official sky is weather. Through these, the weather has a seam. The exit that matters is somewhere in it. Do not show the Bureau.",
+    "stackable": false,
+    "model": "icon_space_goggles",
+    "value": 0
   }
 ]

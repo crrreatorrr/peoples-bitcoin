@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Story dialogue (2026-12-01)
+
+Data and a small sim change (a one-time scenery Take). `SIM_VERSION` is now `a557b7ae9244394d`.
+Online worlds need a fresh `dist-sim/pb-sim.js` (`npm run build:sim`) copied to
+`metaverse-hub/server/modules/vendor/pb-sim.js`.
+
+- Quest dialogue from the approved document is in the NPC scripts: the borrowed-mind beats, the
+  600 ms quiet, the Stay earpiece, and the blank corkboard card.
+- `obj_lore_sproto_fragment` now says the Old Ones keep the count. The Egregore is not named in
+  game data. The tutorial summary says four hundred and twelve days, matching Morelight and the
+  tally board.
+- The Way Out asks which thread to pin before you leave. The Hall of Presidents, Morelight's
+  corkboard, the Space Goggles and the Two Greys are in the Treasury. The goggles read a Section
+  Four on the Lockdown Act draft: the election will run again, and the third name stays black.
+- `SPROTO_SCRIPTS.md` is unchanged. The `robot` head type is unchanged.
+
 ## Unreleased — Exchange Floor (2026-12-01)
 
 - World selection now uses an illustrated exchange with live occupancy, separate selection and joining, paged listings, and an offline practice office. The world menu and audio/controller settings share a broker’s desk.

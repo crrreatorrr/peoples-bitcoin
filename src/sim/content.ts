@@ -249,6 +249,20 @@ function checkReferences(c: Content, problems: string[]): void {
       for (const m of b.materials) item(`objects.json ${o.id}.${b.id}`, m.item);
       item(`objects.json ${o.id}.${b.id}`, b.produce?.item);
     }
+    if (o.pickup) item(`objects.json ${o.id}`, o.pickup.item);
+  }
+  for (const u of c.uses) {
+    const where = `uses.json ${u.item}->${u.target}`;
+    item(where, u.item);
+    for (const s of u.give) item(where, s.item);
+    if (!c.objects.has(u.target) && !c.npcs.has(u.target))
+      problems.push(`${where}: unknown target`);
+    if (u.quest) {
+      const questStep = u.quest;
+      const quest = c.quests.get(questStep.quest);
+      if (!quest?.steps.some((s) => s.id === questStep.step))
+        problems.push(`${where}: unknown quest step '${questStep.quest}.${questStep.step}'`);
+    }
   }
 
   for (const e of c.enemies.values()) {
@@ -299,6 +313,12 @@ function checkReferences(c: Content, problems: string[]): void {
     for (const step of q.steps) {
       const where = `quests.json ${q.id}.${step.id}`;
       reward(where, step.reward);
+      for (const [choiceId, choiceReward] of Object.entries(step.choiceRewards)) {
+        reward(`${where} choice ${choiceId}`, choiceReward);
+        if (step.trigger.type !== 'choice' || !step.trigger.ids.includes(choiceId)) {
+          problems.push(`${where}: choice reward '${choiceId}' is not one of the step's choices`);
+        }
+      }
       const t = step.trigger;
       if ((t.type === 'talk' || t.type === 'deliver') && !c.npcs.has(t.npc)) {
         problems.push(`${where}: unknown npc '${t.npc}'`);

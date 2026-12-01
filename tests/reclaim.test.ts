@@ -21,7 +21,7 @@ function atInstallDrive(): { state: GameState; ctx: SimContext } {
   state.player.quests.quest_tutorial.complete = true;
   for (const id of OTHERS) state.player.quests[id] = { done: [], complete: true, choices: [] };
   state.player.quests.quest_way_out = {
-    done: ['briefing', 'decide', 'announce', 'blueprints', 'install_blueprints'],
+    done: ['briefing', 'corkboard', 'decide', 'announce', 'blueprints', 'install_blueprints'],
     complete: false,
     choices: [],
   };

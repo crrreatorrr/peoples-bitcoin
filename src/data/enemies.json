@@ -789,7 +789,10 @@
         "Stay calm! Stay inside! Stay tuned!"
       ],
       "resist": ["Says you! The people are with ME!"],
-      "hurt": ["I'm being silenced! Live on air!"],
+      "hurt": [
+        "I'm being silenced! Live on air!",
+        "The earpiece says stay on message. The earpiece says stay."
+      ],
       "defeat": [
         "...The people have spoken.",
         "My earpiece... it's gone quiet... HELLO? BUREAU?",
@@ -829,7 +832,7 @@
         "SECTION TWO: THERE IS NO TARTARIA."
       ],
       "resist": ["THE ACT STANDS."],
-      "hurt": ["AMENDMENT... PENDING..."],
+      "hurt": ["AMENDMENT... PENDING...", "STAY INSIDE. STAY TUNED. STAY."],
       "defeat": [
         "...REPEALED.",
         "AUTHORED BY... BUREAU... RATIFIED BY... NOBODY...",

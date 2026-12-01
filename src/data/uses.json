@@ -115,5 +115,11 @@
     "target": "obj_statue_gremlin",
     "message": "You toss some Scrap Hash into the fountain. Nothing happens. The Gremlin looks unimpressed.",
     "consume": 0
+  },
+  {
+    "item": "item_space_goggles",
+    "target": "obj_lore_act_draft",
+    "message": "Through the Space Goggles, a line the redaction does not cover appears under the draft: SECTION FOUR: THE ELECTION WILL RUN AGAIN. The third name stays black. There is still no signature.",
+    "consume": 0
   }
 ]
