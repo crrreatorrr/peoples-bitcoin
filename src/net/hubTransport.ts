@@ -14,7 +14,11 @@ export class HubTransport implements Transport {
   constructor(private readonly rt: HubRealtime) {}
 
   private connect(): Promise<void> {
-    this.connected ??= this.rt.connect();
+    // A failed connect is forgotten, so the next call (world select's Refresh, a join) tries again.
+    this.connected ??= this.rt.connect().catch((err: unknown) => {
+      this.connected = null;
+      throw err;
+    });
     return this.connected;
   }
 
