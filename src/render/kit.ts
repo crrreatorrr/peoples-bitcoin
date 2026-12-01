@@ -24,6 +24,8 @@ export function share<T extends object>(resource: T): T {
 export function disposeScene(scene: THREE.Object3D): void {
   scene.traverse((o) => {
     if (o instanceof THREE.InstancedMesh) o.dispose();
+    // Each rigged copy has its own skeleton, whose bone texture is not on any material.
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     const { geometry, material } = o as Partial<THREE.Mesh>;
     // Sprites share one internal quad across the whole app.
     if (geometry && !(o instanceof THREE.Sprite) && !shared.has(geometry)) geometry.dispose();
@@ -39,13 +41,16 @@ export function disposeScene(scene: THREE.Object3D): void {
 
 /**
  * Frees what one entity's model owns when the entity leaves the scene: its own materials (the
- * flat-shaded copies a GLB clone gets, gear, the HP bar's sprite) and canvas textures (the HP bar).
+ * flat-shaded copies a GLB clone gets, gear, the HP bar's sprite), canvas textures (the HP bar)
+ * and a rigged copy's bone texture.
  * Unlike disposeScene it leaves geometries and image textures alone: those are shared with the
  * loaded GLB and every other copy of it, and freeing them would only make the GPU upload them
  * again for the next copy.
  */
 export function releaseObject(root: THREE.Object3D): void {
   root.traverse((o) => {
+    // The skeleton's bone texture (three rebuilds it if the skeleton is drawn again).
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     const { material } = o as Partial<THREE.Mesh>;
     for (const mat of Array.isArray(material) ? material : material ? [material] : []) {
       if (shared.has(mat)) continue;
