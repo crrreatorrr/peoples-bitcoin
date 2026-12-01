@@ -27,7 +27,7 @@ import { BTN } from './input/padlogic';
 import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
 import { attachMouse } from './input/mouse';
-import { clearSavedGame, loadSavedGame, saveGame } from './persist';
+import { clearSavedGame, loadSavedGame, saveGame, SaveWatch } from './persist';
 import { dressFor, PLAYER_MODEL } from './render/actors';
 import { THROW_RELEASE_MS } from './render/animate';
 import { OrbitCamera } from './render/camera';
@@ -247,7 +247,14 @@ async function boot(): Promise<void> {
   };
   // Online, the server keeps the character and one session per account.
   if (!online) claimWriter(freeze, saveOwner);
-  const persist = () => !online && !resetting && !frozen && saveGame(state, saveOwner);
+  const saveWatch = new SaveWatch((text, kind) => chat.add(text, kind));
+  const persist = () => {
+    if (online || resetting || frozen) return false;
+    const ok = saveGame(state, saveOwner);
+    // A pending owner is never saved, by design (UNSAVED_VISIT says so); anything else failing
+    // is storage full or blocked, which the player must hear about.
+    return saveOwner.kind === 'pending' ? ok : saveWatch.note(ok);
+  };
   // Offline play is practice: it never banks, spends or reports to the hub (src/game/offlineShop.ts).
   const hub = new OfflineShop(
     state,
@@ -636,10 +643,12 @@ async function boot(): Promise<void> {
                 chat.add('Your character is saved on the server.');
                 return;
               }
+              const wasFailing = saveWatch.failing;
               hub.checkpoint();
               if (persist()) chat.add('Game saved.');
               else if (saveOwner.kind === 'pending') chat.add(UNSAVED_VISIT, 'warning');
-              else chat.add('Saving is unavailable in this browser.');
+              // A first failure was just reported by saveWatch.
+              else if (wasFailing) chat.add('Saving is unavailable in this browser.');
             },
             () => {
               if (online) {
