@@ -163,3 +163,51 @@ describe('online wallet refresh after an exchange', () => {
     expect(view.player.currencies.tickets).toBe(200);
   });
 });
+
+describe('online earn and shop keys', () => {
+  /** The same hub session in a restarted (or another) world: its tick starts again at 0. */
+  function twoWorlds() {
+    const first = testWorld({ matchId: 'match-1' });
+    const second = testWorld({ matchId: 'match-2', io: first.io });
+    return { first, second, io: first.io };
+  }
+
+  it('a stream batch in another world does not reuse an earlier batch key', () => {
+    const { first, second, io } = twoWorlds();
+    first.join('a');
+    first.host.viewOf('a')!.player.ledger.streams.pb_drop.pending = 12;
+    first.ticks(NET.ticketFlushEveryTicks + 1);
+    first.leave('a');
+    first.ticks(NET.logoutGraceTicks + 2);
+    second.join('a');
+    second.host.viewOf('a')!.player.ledger.streams.pb_drop.pending = 12;
+    second.ticks(NET.ticketFlushEveryTicks + 1);
+    const keys = io.earns.filter((e) => e.reason === 'pb_drop').map((e) => e.key);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^pbw:sid-a:/);
+    expect(keys[0].length).toBeLessThanOrEqual(80);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('a shop buy in another world does not reuse an earlier buy key', () => {
+    const { first, second, io } = twoWorlds();
+    io.balances.set('a', 500);
+    const buy = (w: ReturnType<typeof testWorld>) => {
+      w.join('a');
+      w.host.viewOf('a')!.player.interface = { kind: 'terminal', shopId: 'shop_terminal' };
+      w.send('a', OP.INTENTS, {
+        seq: 1,
+        intents: [{ type: 'buy', itemId: 'item_rounds', qty: 1 }],
+      });
+      w.ticks(1);
+    };
+    buy(first);
+    first.leave('a');
+    first.ticks(NET.logoutGraceTicks + 2);
+    // The second world has not ticked yet, so this buy lands on the same tick as the first.
+    buy(second);
+    expect(io.spends).toHaveLength(2);
+    expect(io.spends[0].key.length).toBeLessThanOrEqual(80);
+    expect(io.spends[1].key).not.toBe(io.spends[0].key);
+  });
+});

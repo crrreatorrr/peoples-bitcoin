@@ -300,6 +300,21 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   /** Per zone instance: each entity's text at the last tick, to find what changed. */
   const zoneTexts = new Map<string, Map<string, string>>();
 
+  /**
+   * Earn and shop keys must be unique per real event, but a hub session (sid) outlives a world:
+   * the player can hop worlds, and a restarted world counts ticks from 0 again. A short tag of
+   * this match's id keeps a fresh key from repeating an earlier world's (the hub would answer
+   * the old event, or refuse a different amount as idempotency_mismatch). Keys stay under the
+   * hub's 80 characters. A sealed batch keeps the id it was sealed with.
+   */
+  const matchTag = (() => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < matchId.length; i++) h = Math.imul(h ^ matchId.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(36);
+  })();
+  const batchKey = (s: Session, reason: string) =>
+    `pbw:${s.sid}:${matchTag}:${reason}:${world.tick}`;
+
   const savedEconomy = io.loadWorld();
   if (savedEconomy && typeof savedEconomy === 'object') {
     const e = savedEconomy as Record<string, unknown>;
@@ -337,7 +352,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   ): WalletResult {
     const s = sessions.get(pid);
     if (!s) return { ok: false, error: 'no_session' };
-    const key = `pbw:${s.sid}:${kind}:${world.tick}:${s.shopSeq++}`;
+    const key = `pbw:${s.sid}:${matchTag}:${kind}:${world.tick}:${s.shopSeq++}`;
     try {
       const r =
         kind === 'buy'
@@ -450,7 +465,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       if (s.expired) continue;
       let any = false;
       for (const reason of STREAM_REASONS) {
-        if (openStreamBatch(s.view, reason, `pbw:${s.sid}:${reason}:${world.tick}`)) any = true;
+        if (openStreamBatch(s.view, reason, batchKey(s, reason))) any = true;
       }
       if (any) sealed.push(s);
     }
@@ -458,8 +473,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       for (const s of sealed) {
         for (const reason of STREAM_REASONS) {
           const b = s.view.player.ledger.batches[reason];
-          if (b && b.id === `pbw:${s.sid}:${reason}:${world.tick}`)
-            undoStreamBatch(s.view, reason, b.id);
+          if (b && b.id === batchKey(s, reason)) undoStreamBatch(s.view, reason, b.id);
         }
       }
     }
