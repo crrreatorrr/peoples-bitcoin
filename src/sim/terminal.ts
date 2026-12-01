@@ -157,7 +157,12 @@ function removeFromSlot(state: GameState, itemId: string, units: number, slot: n
 
 /** What the player reads when the server wallet refuses a trade. */
 export function walletError(code: string): string {
-  if (code === 'insufficient_funds' || code === 'not_enough_tickets')
+  // The hub's spend answers insufficient_tickets.
+  if (
+    code === 'insufficient_tickets' ||
+    code === 'insufficient_funds' ||
+    code === 'not_enough_tickets'
+  )
     return "You don't have enough Tickets.";
   if (code === 'session_closed') return 'Your hub session has ended. Return to the hub.';
   if (code.endsWith('_cap')) return "You've hit today's Ticket limit.";

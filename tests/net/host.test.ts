@@ -198,7 +198,7 @@ describe('world host', () => {
     w.ticks(NET.ticketFlushEveryTicks + 1);
     expect(w.io.earns).toHaveLength(1);
     expect(w.io.earns[0]).toMatchObject({ userId: 'a', amount: 12, reason: 'pb_drop' });
-    expect(w.io.earns[0].key).toMatch(/^pbw:sid-a:pb_drop:\d+$/);
+    expect(w.io.earns[0].key).toMatch(/^pbw:sid-a:[0-9a-z]+:pb_drop:\d+$/);
     expect(sealedInSave).toBe(true);
     expect(view.player.ledger.batches.pb_drop).toBeUndefined();
     expect(view.player.currencies.tickets).toBe(12);

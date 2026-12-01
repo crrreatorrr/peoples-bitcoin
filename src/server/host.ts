@@ -235,6 +235,8 @@ interface Session {
   hubInfo: HubInfo | null;
   /** Last tick this player asked for a wallet refresh (OP.WALLET). */
   walletAt: number;
+  /** An OP.WALLET came inside the rate limit and is still to be done. */
+  walletWanted: boolean;
   /**
    * Join order. Periodic saves, Ticket flushes and online rows run for the players whose slot
    * lines up with the tick, so a full world spreads its storage writes over the interval
@@ -298,6 +300,21 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   /** Per zone instance: each entity's text at the last tick, to find what changed. */
   const zoneTexts = new Map<string, Map<string, string>>();
 
+  /**
+   * Earn and shop keys must be unique per real event, but a hub session (sid) outlives a world:
+   * the player can hop worlds, and a restarted world counts ticks from 0 again. A short tag of
+   * this match's id keeps a fresh key from repeating an earlier world's (the hub would answer
+   * the old event, or refuse a different amount as idempotency_mismatch). Keys stay under the
+   * hub's 80 characters. A sealed batch keeps the id it was sealed with.
+   */
+  const matchTag = (() => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < matchId.length; i++) h = Math.imul(h ^ matchId.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(36);
+  })();
+  const batchKey = (s: Session, reason: string) =>
+    `pbw:${s.sid}:${matchTag}:${reason}:${world.tick}`;
+
   const savedEconomy = io.loadWorld();
   if (savedEconomy && typeof savedEconomy === 'object') {
     const e = savedEconomy as Record<string, unknown>;
@@ -335,7 +352,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   ): WalletResult {
     const s = sessions.get(pid);
     if (!s) return { ok: false, error: 'no_session' };
-    const key = `pbw:${s.sid}:${kind}:${world.tick}:${s.shopSeq++}`;
+    const key = `pbw:${s.sid}:${matchTag}:${kind}:${world.tick}:${s.shopSeq++}`;
     try {
       const r =
         kind === 'buy'
@@ -347,6 +364,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       }
       const balance = typeof r.balance === 'number' ? r.balance : s.view.player.currencies.tickets;
       s.view.hubSession.serverBalance = balance;
+      if (kind === 'sell' && typeof r.credited === 'number') useRoom(s, r.credited);
       return { ok: true, balance };
     } catch (err) {
       io.log('error', `${kind} ${s.uid}: ${String(err)}`);
@@ -410,6 +428,18 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     if (typeof r.dailyCapLeft === 'number') s.view.hubSession.dailyCapLeft = r.dailyCapLeft;
   }
 
+  /**
+   * The hub answers a paid earn or sale with the balance only, not the room left, so the room the
+   * next stream batch is sized to is taken down here. The hub never pays part of an amount.
+   */
+  function useRoom(s: Session, amount: number): void {
+    const hub = s.view.hubSession;
+    if (typeof hub.sessionCapLeft === 'number')
+      hub.sessionCapLeft = Math.max(0, hub.sessionCapLeft - amount);
+    if (typeof hub.dailyCapLeft === 'number')
+      hub.dailyCapLeft = Math.max(0, hub.dailyCapLeft - amount);
+  }
+
   function refreshBalance(s: Session): number | null {
     try {
       const r = io.ticketBalance(who(s));
@@ -428,11 +458,14 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   function flushTickets(only?: Session | Session[]): void {
     const given = only === undefined ? live() : Array.isArray(only) ? only : [only];
     const list = given.filter((s) => !s.expired && s.sid !== '');
+    // Quest rewards first: each is one whole earn, while stream batches are sized to the room left.
+    for (const s of list) sendQuestEarns(s);
     const sealed: Session[] = [];
     for (const s of list) {
+      if (s.expired) continue;
       let any = false;
       for (const reason of STREAM_REASONS) {
-        if (openStreamBatch(s.view, reason, `pbw:${s.sid}:${reason}:${world.tick}`)) any = true;
+        if (openStreamBatch(s.view, reason, batchKey(s, reason))) any = true;
       }
       if (any) sealed.push(s);
     }
@@ -440,8 +473,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       for (const s of sealed) {
         for (const reason of STREAM_REASONS) {
           const b = s.view.player.ledger.batches[reason];
-          if (b && b.id === `pbw:${s.sid}:${reason}:${world.tick}`)
-            undoStreamBatch(s.view, reason, b.id);
+          if (b && b.id === batchKey(s, reason)) undoStreamBatch(s.view, reason, b.id);
         }
       }
     }
@@ -451,7 +483,6 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         const batch = s.view.player.ledger.batches[reason];
         if (batch) sendBatch(s, reason, batch.id, batch.amount);
       }
-      sendQuestEarns(s);
       if (s.view.player.quests[RELIC_QUEST]?.complete) reportRelic(s, world.tick);
     }
   }
@@ -473,6 +504,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     applyCaps(s, r);
     const code = typeof r.error === 'string' ? r.error : null;
     if (code === null) {
+      if (s.view.player.ledger.batches[reason]?.id === id) useRoom(s, amount);
       ackStreamBatch(s.view, reason, id, typeof r.balance === 'number' ? r.balance : null);
       return;
     }
@@ -496,6 +528,16 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     kick(s, 'session_expired');
   }
 
+  /**
+   * A reward the session or daily cap refused is resent once the player is back with another hub
+   * session (TICKETS.questCap: "a rejection retries next session").
+   */
+  function reopenCappedQuests(s: Session): void {
+    for (const row of s.view.player.ledger.questEarns) {
+      if (row.status === 'capped' && row.cappedSessionId !== s.sid) row.status = 'pending';
+    }
+  }
+
   function sendQuestEarns(s: Session): void {
     if (s.expired) return;
     for (const row of s.view.player.ledger.questEarns) {
@@ -509,9 +551,14 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         return;
       }
       const code = typeof r.error === 'string' ? r.error : null;
-      if (code === null || code === 'idempotency_mismatch' || code === 'amount_over_rule') {
+      if (code === null) {
         row.status = 'acked';
+        useRoom(s, row.amount);
         if (typeof r.balance === 'number') setTicketBalance(s.view, r.balance);
+      } else if (code === 'idempotency_mismatch' || code === 'amount_over_rule') {
+        // Never paid here: the wallet showed the reward, so read the real balance back.
+        row.status = 'acked';
+        refreshBalance(s);
       } else if (code === 'session_closed') {
         expire(s);
         return;
@@ -605,9 +652,17 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     ledger.submittedXp = xp;
   }
 
-  /** OP.WALLET: the client exchanged Tickets on the hub; re-read the balance (rate-limited). */
+  /**
+   * OP.WALLET: the client exchanged Tickets on the hub; re-read the balance (rate-limited). One
+   * asked for too soon is kept and done on the first tick the limit allows, so the last exchange
+   * always shows.
+   */
   function onWallet(s: Session): void {
-    if (world.tick - s.walletAt < NET.walletRefreshMinTicks) return;
+    if (world.tick - s.walletAt < NET.walletRefreshMinTicks) {
+      s.walletWanted = true;
+      return;
+    }
+    s.walletWanted = false;
     s.walletAt = world.tick;
     refreshBalance(s);
   }
@@ -864,6 +919,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       existing.graceUntil = null;
       existing.helloed = false;
       existing.aoi = newAoi();
+      // The reconnect may bring a new hub session (sid set in joinAttempt): read its room.
+      refreshBalance(existing);
+      reopenCappedQuests(existing);
       welcome(existing);
       return;
     }
@@ -913,10 +971,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       shopSeq: 0,
       hubInfo: null,
       walletAt: -Infinity,
+      walletWanted: false,
       slot: nextSlot++,
     };
     sessions.set(s.uid, s);
     refreshBalance(s);
+    reopenCappedQuests(s);
     loadHubProfile(s);
     writeOnlineSafe(s);
     welcome(s);
@@ -1003,6 +1063,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         dropSession(s, true);
       }
     }
+    for (const s of live()) if (s.walletWanted && !s.expired) onWallet(s);
     const flushing = live().filter((s) => due(s, NET.ticketFlushEveryTicks));
     if (flushing.length > 0) flushTickets(flushing);
     for (const s of live())

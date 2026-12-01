@@ -1377,3 +1377,21 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
 - No new sentence was written for Dev Yolk, the gala, or the bunker. Those sections already said the thing, and the document did not give a new line.
 - Sprotel, the white rabbit, the V Coin, and the eight dark stars are not in this game. Awakening mode was left as the debug track.
 - `SPROTO_SCRIPTS.md` was not edited. The `robot` head type in `src/render/actors.ts` was not renamed.
+
+## Ticket rewards QA (2026-12-01)
+
+- **Capped quest rewards reopen on a new sid.** A `pb_quest` row the session or daily cap refused
+  goes back to pending when the character joins (or reconnects inside the grace) with a different
+  hub session id than the one that capped it. Same session: not resent. The key is unchanged, so
+  it pays once. A daily-cap refusal therefore waits for the next portal visit, not for midnight.
+- **Quest rewards before stream batches** in each flush: a reward is one whole earn, while a
+  stream batch is sized to the room left, so a stream backlog cannot keep taking a reward's room.
+- **Room bookkeeping.** The hub's earn and sale answers carry the balance only. A paid earn or
+  sale lowers the local `sessionCapLeft` and `dailyCapLeft` by its amount; a reconnect re-reads
+  them. This is an estimate the next error answer corrects, never a second source of truth.
+- **Keys:** `pbw:<sid>:<tag>:<reason>:<tick>` and `pbw:<sid>:<tag>:<kind>:<tick>:<seq>`, where
+  the tag is FNV-1a of the match id in base 36. Seals made before keep their old id.
+- **The capped reward stays in the HUD wallet.** "You receive N Tickets." still shows when the
+  reward is earned, and the wallet counts it until the next balance read, as it counts pending
+  stream Tickets. Not changed here (owner decision).
+
