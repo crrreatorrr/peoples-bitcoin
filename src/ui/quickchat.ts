@@ -61,13 +61,20 @@ export class QuickChatMenu {
     document.body.append(menu);
     this.menu = menu;
     setTimeout(() => document.addEventListener('click', this.outside), 0);
+    window.addEventListener('keydown', this.escape);
   }
 
   close(): void {
     this.menu?.remove();
     this.menu = null;
     document.removeEventListener('click', this.outside);
+    window.removeEventListener('keydown', this.escape);
   }
+
+  /** Esc closes the menu, like the right-click menu (main.ts then skips opening the game menu). */
+  private readonly escape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') this.close();
+  };
 
   private readonly outside = (e: MouseEvent) => {
     if (this.menu && !this.menu.contains(e.target as Node)) this.close();
