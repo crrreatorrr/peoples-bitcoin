@@ -338,6 +338,22 @@ describe('Bunker Down and Construction', () => {
     runTick(state, ctx, [{ type: 'interact', targetId: farm.id, action: 'Collect' }]);
     expect(countItem(state.player.inventory, 'item_scrap_hash')).toBe(3);
   });
+
+  it('a collect time from a later world clock (online restart) never gives a negative count', () => {
+    // Online, a world's tick starts at 0 on every boot, but `collected` is saved as a tick.
+    const { state, ctx } = newGame();
+    changeZone(state, ctx, 'zone_bunker', { x: 10, y: 11 }, []);
+    const armory = objectOf(state, 'obj_hotspot_armory');
+    const key = hotspotKey('zone_bunker', armory);
+    state.player.bunker[key] = 'build_armory_1';
+    give(state, 'item_rounds', 300);
+    state.player.collected[key] = state.tick + 500_000;
+    state.player.pos = { x: armory.x, y: armory.y + 1 };
+    runTick(state, ctx, [{ type: 'interact', targetId: armory.id, action: 'Collect' }]);
+    expect(countItem(state.player.inventory, 'item_rounds')).toBe(300);
+    // The clock restarts from now: a full cycle later there is something to collect again.
+    expect(state.player.collected[key]).toBeLessThanOrEqual(state.tick);
+  });
 });
 
 describe('Summoning', () => {

@@ -76,7 +76,17 @@ export function equipFromInventory(
     current.qty += item.qty;
     player.inventory[slot] = null;
   } else {
-    player.inventory[slot] = current;
+    // A stackable item coming off (ammo) joins its stack in the pack instead of making a second.
+    const stack =
+      current && ctx.content.items.get(current.itemId)?.stackable
+        ? player.inventory.find((s) => s?.itemId === current.itemId)
+        : undefined;
+    if (stack && current) {
+      stack.qty += current.qty;
+      player.inventory[slot] = null;
+    } else {
+      player.inventory[slot] = current;
+    }
     player.equipment[target] = { ...item };
   }
   if (target === 'weapon') fixStyle(player, ctx);

@@ -266,7 +266,9 @@ export type KickReason =
   | 'world_full'
   | 'shutdown'
   | 'session_expired'
-  | 'already_online';
+  | 'already_online'
+  /** The world could not load this character; the save is left untouched. */
+  | 'load_failed';
 
 export interface Kick {
   reason: KickReason;

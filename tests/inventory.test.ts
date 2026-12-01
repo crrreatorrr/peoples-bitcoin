@@ -9,6 +9,8 @@ import {
   removeSlot,
 } from '../src/sim/inventory';
 import type { ItemDef } from '../src/sim/schemas';
+import { equipFromInventory } from '../src/sim/equipment';
+import { give, newGame } from './helpers';
 
 const ore: ItemDef = {
   id: 'ore',
@@ -76,5 +78,20 @@ describe('inventory', () => {
     expect(inv[0]).toBeNull();
     expect(removeSlot(inv, 99)).toBeNull();
     expect(inv).toHaveLength(INVENTORY_SIZE);
+  });
+});
+
+describe('equipping over a stackable item', () => {
+  it('the swapped-out stack joins the stack already in the pack', () => {
+    const { state, ctx } = newGame();
+    state.player.equipment.ammo = { itemId: 'item_rounds', qty: 100 };
+    give(state, 'item_rounds', 50);
+    give(state, 'item_coom', 20);
+    const slot = state.player.inventory.findIndex((s) => s?.itemId === 'item_coom');
+    equipFromInventory(state, ctx, slot, []);
+    expect(state.player.equipment.ammo).toEqual({ itemId: 'item_coom', qty: 20 });
+    const rounds = state.player.inventory.filter((s) => s?.itemId === 'item_rounds');
+    expect(rounds).toEqual([{ itemId: 'item_rounds', qty: 150 }]);
+    expect(state.player.inventory[slot]).toBeNull();
   });
 });

@@ -133,6 +133,9 @@ export function useStation(
     case 'produce': {
       const p = option.produce!;
       const key = hotspotKey(state.zone.id, obj);
+      // A collect tick ahead of now came from another clock (online, a world's tick restarts at 0
+      // on every boot, and offline saves brought online carry their own): start counting again.
+      if ((player.collected[key] ?? state.tick) > state.tick) player.collected[key] = state.tick;
       const since = state.tick - (player.collected[key] ?? state.tick);
       const batches = Math.min(Math.floor(since / p.everyTicks), Math.ceil(p.cap / p.qty));
       const qty = Math.min(p.cap, batches * p.qty);

@@ -82,7 +82,8 @@ export function progressQuests(
         break;
       }
     }
-    if (progress.done.length === quest.steps.length) {
+    // A step reward (giveItem → progressQuests) can already have finished this quest.
+    if (!progress.complete && progress.done.length === quest.steps.length) {
       progress.complete = true;
       grantReward(state, ctx, quest.reward, events, questId);
       events.push({ type: 'message', kind: 'quest', text: quest.completeMessage });

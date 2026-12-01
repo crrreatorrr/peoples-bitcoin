@@ -643,11 +643,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           .map(member),
       send: (uid, out: ChatOut) => send(uid, OP.CHAT_OUT, out),
       remotePm: (from, toName, text, quick) => {
-        const target = io.resolveUsername(toName);
+        const target = safeResolveUsername(toName);
         if (!target) return 'offline';
-        const entry = io.readOnline([target.userId])[target.userId];
+        const entry = safeReadOnline([target.userId])[target.userId];
         if (!entry || !fresh(entry) || entry.matchId === matchId) return 'offline';
-        const reply = io.signalWorld(
+        const reply = safeSignal(
           entry.matchId,
           encode({
             t: 'pm',
@@ -745,6 +745,26 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     send(s.uid, OP.SOCIAL_OUT, out);
   }
 
+  // Hub storage and user lookups can throw (a database blip). An error out of the match loop would
+  // end the world for everyone, so these calls fail soft like safeReadOnline.
+  function safeResolveUsername(name: string): { userId: string; username: string } | null {
+    try {
+      return io.resolveUsername(name);
+    } catch (err) {
+      io.log('warn', `resolveUsername: ${String(err)}`);
+      return null;
+    }
+  }
+
+  function safeSignal(target: string, data: string): string | null {
+    try {
+      return io.signalWorld(target, data);
+    } catch (err) {
+      io.log('warn', `signalWorld: ${String(err)}`);
+      return null;
+    }
+  }
+
   function safeReadOnline(ids: string[]): Record<string, OnlineEntry | null> {
     if (ids.length === 0) return {};
     try {
@@ -777,7 +797,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     const max = isFriendOp ? SOCIAL.maxFriends : SOCIAL.maxIgnores;
     if (list.length >= max) return note(`Your ${isFriendOp ? 'friends' : 'ignore'} list is full.`);
-    const found = io.resolveUsername(name);
+    const found = safeResolveUsername(name);
     if (!found) return note(`Unable to add ${name} - unknown player.`);
     if (found.userId === s.uid) return note("You can't add yourself.");
     if (list.some((f) => f.id === found.userId))
@@ -827,13 +847,19 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     return `Citizen ${(h % 9000) + 1000}`;
   }
 
+  /** Kicks a presence that has no session (its character could not be loaded). */
+  function refuseJoin(uid: string): void {
+    send(uid, OP.KICK, { reason: 'load_failed' satisfies KickReason });
+    kicks.push(uid);
+    io.log('warn', `kick ${uid} load_failed`);
+  }
+
   function joinOne(p: Presence): void {
     const existing = sessions.get(p.userId);
     if (existing) {
-      // A reconnect (or a second tab): the newest connection wins.
-      if (existing.presence && existing.presence.sessionId !== p.sessionId) {
-        send(existing.uid, OP.KICK, { reason: 'superseded' });
-      }
+      // A reconnect (or a second tab): the newest connection wins. No KICK here: sends go by user
+      // id, which the shell already maps to the new presence, so it would hit the winner. The old
+      // connection's messages are ignored from now on (see `message`).
       existing.presence = p;
       existing.graceUntil = null;
       existing.helloed = false;
@@ -843,14 +869,22 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     const sid = pendingSid.get(p.userId) ?? '';
     pendingSid.delete(p.userId);
-    let loaded: { data: unknown; version: string } | null = null;
+    let loaded: { data: unknown; version: string } | null;
     try {
       loaded = io.loadCharacters([p.userId])[p.userId] ?? null;
     } catch (err) {
       io.log('error', `load ${p.userId}: ${String(err)}`);
+      refuseJoin(p.userId);
+      return;
     }
     const restored = loaded ? deserializePlayer(loaded.data, content) : null;
-    if (loaded && !restored) io.log('warn', `character ${p.userId} unreadable; starting fresh`);
+    if (loaded && !restored) {
+      // A save this world can't read (a newer sim, a removed zone): a fresh character here would
+      // overwrite it at the next save, so keep the player out and leave the row alone.
+      io.log('error', `character ${p.userId} unreadable; join refused`);
+      refuseJoin(p.userId);
+      return;
+    }
     const player = restored?.player ?? createPlayer(content, START_ZONE_ID);
     const zoneId = restored && content.zones.has(restored.zoneId) ? restored.zoneId : START_ZONE_ID;
     const name = displayName(p.username, p.userId);
@@ -1216,8 +1250,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         const entry = safeReadOnline([p.userId])[p.userId];
         if (entry && entry.matchId !== matchId && fresh(entry)) {
           // One world per account: ask the other world to log them out, then the client retries.
-          io.signalWorld(entry.matchId, encode({ t: 'kick', uid: p.userId }));
-          io.writeOnline(p.userId, null);
+          safeSignal(entry.matchId, encode({ t: 'kick', uid: p.userId }));
+          try {
+            io.writeOnline(p.userId, null);
+          } catch (err) {
+            io.log('warn', `writeOnline: ${String(err)}`);
+          }
           return { accept: false, reason: 'already_online' };
         }
       }

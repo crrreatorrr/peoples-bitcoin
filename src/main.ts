@@ -1127,6 +1127,11 @@ async function boot(): Promise<void> {
     if (online) online.dispose();
     else if (!frozen) hub.checkpoint();
   });
+  // pagehide left the world, so a page restored from the back/forward cache has no connection
+  // (and no "disconnected" screen, since dispose dropped that listener): start again from the top.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && online) location.reload();
+  });
   document.addEventListener('visibilitychange', () => {
     if (!frozen && !online && document.hidden) hub.checkpoint();
   });
@@ -1445,6 +1450,7 @@ const KICK_TEXT: Record<string, string> = {
   shutdown: 'The world is restarting.',
   session_expired: 'Your hub session has ended. Return to the hub and enter again.',
   connection_lost: 'The connection to the world was lost.',
+  load_failed: 'Your character could not be loaded, so it was left as it is. Try again later.',
 };
 
 /**

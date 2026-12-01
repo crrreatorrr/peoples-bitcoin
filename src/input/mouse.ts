@@ -9,6 +9,8 @@ import { RENDER } from '../config/balance';
 const LEFT = 0;
 const MIDDLE = 1;
 const RIGHT = 2;
+/** The middle button's bit in PointerEvent.buttons. */
+const MIDDLE_HELD = 4;
 
 export interface MouseHandlers {
   /** Called on every press. Return true to swallow it (e.g. it only closed a menu). */
@@ -54,6 +56,9 @@ export function attachMouse(el: HTMLElement, h: MouseHandlers): void {
   });
 
   el.addEventListener('pointermove', (e) => {
+    // With another button also down, releasing the middle one fires only a pointermove (the one
+    // pointerup comes with the last button), so end the drag as soon as middle is no longer held.
+    if (drag && (e.buttons & MIDDLE_HELD) === 0) drag = null;
     if (!drag) {
       h.onHover(e.clientX, e.clientY);
       return;
@@ -69,6 +74,7 @@ export function attachMouse(el: HTMLElement, h: MouseHandlers): void {
     if (e.button === MIDDLE) drag = null;
   });
   el.addEventListener('pointercancel', () => (drag = null));
+  el.addEventListener('lostpointercapture', () => (drag = null));
   el.addEventListener('pointerleave', () => h.onLeave());
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener(
