@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk 0.9.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
+/*! @metaverse/hub-sdk 0.12.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
 "use strict";
 var HubSDK = (() => {
   var __defProp = Object.defineProperty;
@@ -1699,6 +1699,7 @@ var HubSDK = (() => {
     CHAT_RAW_MAX_BYTES: () => CHAT_RAW_MAX_BYTES,
     CHAT_RULE_FIXTURES: () => CHAT_RULE_FIXTURES,
     CHAT_TEXT_MAX: () => CHAT_TEXT_MAX,
+    DEFAULT_REQUEST_TIMEOUT_MS: () => DEFAULT_REQUEST_TIMEOUT_MS,
     DEVICE_ID_KEY: () => DEVICE_ID_KEY,
     EMPTY_SAVE: () => EMPTY_SAVE,
     FEEDBACK_CATEGORIES: () => FEEDBACK_CATEGORIES,
@@ -1764,7 +1765,9 @@ var HubSDK = (() => {
     "sproto-fighter",
     "sproto-arcade",
     "sproto-shooter",
-    "sproto-coop-battle"
+    "sproto-coop-battle",
+    "sproto-open-world",
+    "sproto-racer"
   ];
   var RELIC_IDS = [
     "hpos10i_core",
@@ -1888,6 +1891,7 @@ var HubSDK = (() => {
   }
 
   // packages/hub-sdk/src/errors.ts
+  var RETRYABLE_CODES = /* @__PURE__ */ new Set(["timeout", "rate_limited", "too_soon", "maintenance"]);
   var HubSdkError = class extends Error {
     code;
     status;
@@ -1895,7 +1899,12 @@ var HubSDK = (() => {
     capLeft;
     sessionCapLeft;
     dailyCapLeft;
-    constructor(code, message, status, capLeft, sessionCapLeft, dailyCapLeft) {
+    /**
+     * Every other field of the server's error body (0.12.0), for example `verseCapLeft`,
+     * `relic_granted`, `retryAt` or `tickets`. Absent when the body had none.
+     */
+    details;
+    constructor(code, message, status, capLeft, sessionCapLeft, dailyCapLeft, details) {
       super(message);
       this.name = "HubSdkError";
       this.code = code;
@@ -1903,8 +1912,37 @@ var HubSDK = (() => {
       this.capLeft = capLeft;
       this.sessionCapLeft = sessionCapLeft ?? (code === "session_ticket_cap" ? capLeft : void 0);
       this.dailyCapLeft = dailyCapLeft ?? (code === "daily_ticket_cap" ? capLeft : void 0);
+      if (details && Object.keys(details).length) this.details = details;
+    }
+    /**
+     * True when sending the same request again later may succeed (0.12.0): a request timeout
+     * (`timeout`), `rate_limited`, `too_soon`, `maintenance`, or an HTTP 408, 429 or 5xx.
+     */
+    get retryable() {
+      if (RETRYABLE_CODES.has(this.code)) return true;
+      const status = this.status;
+      return status === 408 || status === 429 || status !== void 0 && status >= 500;
+    }
+    /** `details.retryAt` as epoch milliseconds, when the server named one (seconds are converted). */
+    get retryAt() {
+      const raw = this.details?.retryAt;
+      const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return void 0;
+      return value < 1e12 ? value * 1e3 : value;
     }
   };
+  function errorDetails(body) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return void 0;
+    const out = {};
+    for (const [key, value] of Object.entries(body)) {
+      if (key === "error" || key === "message") continue;
+      out[key] = value;
+    }
+    return Object.keys(out).length ? out : void 0;
+  }
+  function timeoutError(what, ms) {
+    return new HubSdkError("timeout", `${what} timed out after ${ms} ms`, void 0, void 0, void 0, void 0, { timeoutMs: ms });
+  }
 
   // packages/hub-sdk/src/save.ts
   var EMPTY_SAVE = Object.freeze({ data: null, updatedAt: 0 });
@@ -1944,8 +1982,17 @@ var HubSDK = (() => {
       }
     };
   }
+  var fallbackStores = {};
+  function fallbackStore(kind) {
+    let store = fallbackStores[kind];
+    if (!store) {
+      store = memoryKeyValue();
+      fallbackStores[kind] = store;
+    }
+    return store;
+  }
   function browserKeyValue(kind) {
-    if (typeof window === "undefined") return memoryKeyValue();
+    if (typeof window === "undefined") return fallbackStore(kind);
     try {
       const store = kind === "local" ? window.localStorage : window.sessionStorage;
       const probe = "hub:storage-probe";
@@ -1953,14 +2000,27 @@ var HubSDK = (() => {
       store.removeItem(probe);
       return store;
     } catch {
-      return memoryKeyValue();
+      return fallbackStore(kind);
     }
   }
+  var unsavedIds = /* @__PURE__ */ new WeakMap();
   function getOrCreateDeviceId(storage = browserKeyValue("local")) {
-    const existing = storage.getItem(DEVICE_ID_KEY);
+    let existing = null;
+    try {
+      existing = storage.getItem(DEVICE_ID_KEY);
+    } catch {
+      existing = null;
+    }
     if (existing) return existing;
+    const held = unsavedIds.get(storage);
+    if (held) return held;
     const id = crypto.randomUUID();
-    storage.setItem(DEVICE_ID_KEY, id);
+    try {
+      storage.setItem(DEVICE_ID_KEY, id);
+      if (storage.getItem(DEVICE_ID_KEY) !== id) unsavedIds.set(storage, id);
+    } catch {
+      unsavedIds.set(storage, id);
+    }
     return id;
   }
   function readNumber(storage, key) {
@@ -2461,6 +2521,7 @@ var HubSDK = (() => {
     serverUrl: "http://127.0.0.1:7350",
     serverKey: ""
   };
+  var DEFAULT_REQUEST_TIMEOUT_MS = 15e3;
   function sessionVarsFromToken(token) {
     const part = token.split(".")[1];
     if (!part) return {};
@@ -2498,20 +2559,49 @@ var HubSDK = (() => {
       throw new HubSdkError("bad_token", "Session token payload is not valid");
     }
   }
+  function timeoutOf(value, fallback) {
+    if (value === void 0) return fallback;
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
   function createNakamaClient(options) {
     const serverUrl = options.serverUrl.replace(/\/$/, "");
     const serverKey = options.serverKey ?? LOCAL_NAKAMA.serverKey;
     const fetchImpl = options.fetchImpl ?? fetch;
+    const defaultTimeout = timeoutOf(options.requestTimeoutMs, DEFAULT_REQUEST_TIMEOUT_MS);
+    async function send(url, init, ms) {
+      if (!ms) {
+        const response = await fetchImpl(url, init);
+        return { response, text: await response.text() };
+      }
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      let timer;
+      const expired = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller?.abort();
+          reject(timeoutError("Hub request", ms));
+        }, ms);
+      });
+      try {
+        return await Promise.race([
+          (async () => {
+            const response = await fetchImpl(url, controller ? { ...init, signal: controller.signal } : init);
+            return { response, text: await response.text() };
+          })(),
+          expired
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     async function postAuth(path, body) {
-      const response = await fetchImpl(`${serverUrl}${path}`, {
+      const { response, text } = await send(`${serverUrl}${path}`, {
         method: "POST",
         headers: {
           Authorization: `Basic ${btoa(`${serverKey}:`)}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify(body)
-      });
-      const text = await response.text();
+      }, defaultTimeout);
       if (!response.ok) throw new HubSdkError("auth_failed", text || `HTTP ${response.status}`, response.status);
       const parsed = JSON.parse(text);
       if (!parsed.token) throw new HubSdkError("auth_failed", "Auth did not return a token");
@@ -2545,21 +2635,28 @@ var HubSDK = (() => {
         const headers = { "Content-Type": "application/json" };
         if (!opts?.token) throw new HubSdkError("unauthorized", "Missing session");
         headers.Authorization = `Bearer ${opts.token}`;
-        const response = await fetchImpl(`${serverUrl}/v2/rpc/${encodeURIComponent(id)}?${params}`, {
+        const { response, text } = await send(`${serverUrl}/v2/rpc/${encodeURIComponent(id)}?${params}`, {
           method: "POST",
           headers,
           body: JSON.stringify(body),
           keepalive: opts?.keepalive
-        });
-        const text = await response.text();
-        if (!response.ok) throw new HubSdkError("rpc_failed", text || `HTTP ${response.status}`, response.status);
+        }, timeoutOf(opts?.timeoutMs, defaultTimeout));
+        if (!response.ok) {
+          let details;
+          try {
+            details = errorDetails(JSON.parse(text));
+          } catch {
+            details = void 0;
+          }
+          throw new HubSdkError("rpc_failed", text || `HTTP ${response.status}`, response.status, void 0, void 0, void 0, details);
+        }
         const parsed = text ? JSON.parse(text) : {};
         if (parsed.error) {
           const num = (value) => typeof value === "number" ? value : void 0;
           const sessionCapLeft = num(parsed.sessionCapLeft);
           const dailyCapLeft = num(parsed.dailyCapLeft);
           const capLeft = num(parsed.capLeft) ?? sessionCapLeft ?? dailyCapLeft;
-          throw new HubSdkError(parsed.error, parsed.message || parsed.error, void 0, capLeft, sessionCapLeft, dailyCapLeft);
+          throw new HubSdkError(parsed.error, parsed.message || parsed.error, void 0, capLeft, sessionCapLeft, dailyCapLeft, errorDetails(parsed));
         }
         return parsed;
       }
@@ -2570,6 +2667,7 @@ var HubSDK = (() => {
   var HUB_OUTBOX_DB = "hub-outbox";
   var OUTBOX_STORE = "writes";
   var memoryWrites = /* @__PURE__ */ new Map();
+  var NO_SESSION_EARN = Object.freeze({ balance: 0, capped: false, ok: false, reason: "no_session" });
   function flatEffects(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
     const out = {};
@@ -2716,7 +2814,7 @@ var HubSDK = (() => {
     if (error.status !== void 0) return error.status >= 400 && error.status < 500;
     return error.code === "auth_failed" || error.code === "bad_token" || error.code === "unauthorized";
   }
-  var RETRY_CODES = /* @__PURE__ */ new Set(["rate_limited", "missing_ticket_key", "missing_recovery_pepper"]);
+  var RETRY_CODES = /* @__PURE__ */ new Set(["rate_limited", "too_soon", "timeout", "missing_ticket_key", "missing_recovery_pepper"]);
   function finalRefusal(error) {
     if (!(error instanceof HubSdkError)) return false;
     if (error.status !== void 0 || error.code === "rpc_failed") return false;
@@ -2903,7 +3001,9 @@ var HubSDK = (() => {
         return;
       }
       let deadToken = null;
+      let timedOut = false;
       for (const queued of rows) {
+        if (timedOut) break;
         const own = typeof queued.gameId === "string" && canonicalGameId(queued.gameId) === game;
         if (!own) {
           const expiresAt = tokenExpiryMs(queued.token);
@@ -2920,6 +3020,7 @@ var HubSDK = (() => {
             dropActive();
             continue;
           }
+          if (error instanceof HubSdkError && error.code === "timeout") timedOut = true;
           warnRow(`outbox row ${queued.key} failed`, error);
         }
       }
@@ -3045,13 +3146,15 @@ var HubSDK = (() => {
         await drain(game);
         return withInventory(active ? profileOf(active, serverTime) : standalone(serverTime));
       },
-      async reportEvent(eventId, data, key) {
+      async reportEvent(eventId, data, key, opts) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!data || typeof data !== "object" || Array.isArray(data)) {
           throw new HubSdkError("bad_event", "Event data must be an object");
         }
         if (!active) return {};
-        const result = await sendOnce(active, "session.event", key, { eventId, data });
+        const body = { eventId, data };
+        if (opts?.godMode === true) body.godMode = true;
+        const result = await sendOnce(active, "session.event", key, body);
         const answer = result && typeof result === "object" ? result : {};
         const out = {};
         if (typeof answer.granted === "string") {
@@ -3130,15 +3233,17 @@ var HubSDK = (() => {
       },
       async submitFeedback(input) {
         if (!active) throw new HubSdkError("standalone", "Feedback needs a hub session");
-        const result = await client.rpc("feedback.submit", input, { token: active.token });
+        const result = await client.rpc("feedback.submit", input, { token: active.token, timeoutMs: 0 });
         return { id: result.id };
       },
-      async earnTickets(amount, reason, key) {
+      async earnTickets(amount, reason, key, opts) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!Number.isFinite(amount) || amount <= 0) throw new HubSdkError("bad_amount", "Ticket amount must be positive");
         if (!reason) throw new HubSdkError("bad_reason", "A reason is required");
-        if (!active) return { balance: 0, capped: false };
-        return sendOnce(active, "tickets.earn", key, { amount: Math.floor(amount), reason });
+        if (!active) return { ...NO_SESSION_EARN };
+        const body = { amount: Math.floor(amount), reason };
+        if (opts?.godMode === true) body.godMode = true;
+        return sendOnce(active, "tickets.earn", key, body);
       },
       async exchange(tickets, key) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
@@ -3235,7 +3340,8 @@ var HubSDK = (() => {
     if (!env.useMock && (env.client || env.serverUrl != null)) {
       const client = env.client ?? createNakamaClient({
         serverUrl: env.serverUrl ?? "",
-        serverKey: env.serverKey ?? LOCAL_NAKAMA.serverKey
+        serverKey: env.serverKey ?? LOCAL_NAKAMA.serverKey,
+        requestTimeoutMs: env.requestTimeoutMs
       });
       return createLiveHubSdk(env, client);
     }
@@ -3524,7 +3630,7 @@ var HubSDK = (() => {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!Number.isFinite(amount) || amount <= 0) throw new HubSdkError("bad_amount", "Ticket amount must be positive");
         if (!reason) throw new HubSdkError("bad_reason", "A reason is required");
-        if (!active) return { balance: 0, capped: false };
+        if (!active) return { ...NO_SESSION_EARN };
         const session = active;
         const whole = Math.floor(amount);
         return withIdem(session.playerId, key, "tickets.earn", stable2({ amount: whole, reason }), () => {
@@ -3769,6 +3875,7 @@ var HubSDK = (() => {
       this.list.clear();
     }
   };
+  var MATCH_QUEUE_MAX = 256;
   var OPEN = 1;
   function samePresence(a, b) {
     return a.userId === b.userId && a.sessionId === b.sessionId;
@@ -3813,10 +3920,13 @@ var HubSDK = (() => {
   function createRealtime(options) {
     const timers = options.timers ?? { setTimeout: globalThis.setTimeout.bind(globalThis), clearTimeout: globalThis.clearTimeout.bind(globalThis) };
     const requestTimeoutMs = options.requestTimeoutMs ?? 1e4;
+    const openTimeoutMs = options.openTimeoutMs ?? 15e3;
+    const now = options.now ?? (() => Date.now());
     const reconnectCfg = options.reconnect === false ? null : {
       maxAttempts: options.reconnect?.maxAttempts ?? Infinity,
       baseDelayMs: options.reconnect?.baseDelayMs ?? 500,
-      maxDelayMs: options.reconnect?.maxDelayMs ?? 15e3
+      maxDelayMs: options.reconnect?.maxDelayMs ?? 15e3,
+      giveUpAfterMs: options.reconnect?.giveUpAfterMs ?? Infinity
     };
     let state = "idle";
     let self = null;
@@ -3827,6 +3937,8 @@ var HubSDK = (() => {
     let reconnectTimer = null;
     let connecting = null;
     let lastToken = "";
+    let restoring = false;
+    let downSince = 0;
     let generation = 0;
     let abortConnect = null;
     function isCurrent(gen) {
@@ -3878,7 +3990,7 @@ var HubSDK = (() => {
       socket.send(JSON.stringify(env));
     }
     function request(env, kind = "other") {
-      if (!socket || socket.readyState !== OPEN || state !== "open") {
+      if (!socket || socket.readyState !== OPEN || state !== "open" && !restoring) {
         return Promise.reject(new HubSdkError(state === "reconnecting" ? "rt_disconnected" : "rt_closed", "Realtime socket is not open"));
       }
       cid += 1;
@@ -3914,6 +4026,7 @@ var HubSDK = (() => {
       entry.presence.clear();
       entry.rejoin.clear();
       entry.close.clear();
+      entry.queued.length = 0;
     }
     function onEnvelope(env) {
       if (env.cid) {
@@ -4027,8 +4140,40 @@ var HubSDK = (() => {
       }
     }
     async function openSocket(gen) {
+      if (!openTimeoutMs || !Number.isFinite(openTimeoutMs)) return openSocketNow(gen);
+      let timer;
+      let expired = false;
+      const attemptPromise = openSocketNow(gen, () => expired);
+      try {
+        await Promise.race([
+          attemptPromise,
+          new Promise((_, reject) => {
+            timer = timers.setTimeout(() => {
+              expired = true;
+              reject(timeoutError("Realtime connect", openTimeoutMs));
+            }, openTimeoutMs);
+          })
+        ]);
+      } catch (error) {
+        if (expired) {
+          attemptPromise.catch(() => void 0);
+          const ws = socket;
+          if (ws && ws.readyState !== OPEN) {
+            socket = null;
+            try {
+              ws.close(1e3, "connect timeout");
+            } catch {
+            }
+          }
+        }
+        throw error;
+      } finally {
+        if (timer !== void 0) timers.clearTimeout(timer);
+      }
+    }
+    async function openSocketNow(gen, abandoned = () => false) {
       const token = await options.getToken();
-      if (!isCurrent(gen)) throw superseded();
+      if (!isCurrent(gen) || abandoned()) throw superseded();
       lastToken = token;
       const Impl = options.WebSocketImpl ?? globalThis.WebSocket;
       if (!Impl) throw new HubSdkError("rt_unavailable", "WebSocket is not available");
@@ -4061,7 +4206,7 @@ var HubSDK = (() => {
           onEnvelope(env);
         };
       });
-      if (!isCurrent(gen) || socket !== ws) {
+      if (!isCurrent(gen) || socket !== ws || abandoned()) {
         if (socket === ws) socket = null;
         try {
           ws.close(1e3, "client disconnect");
@@ -4073,6 +4218,7 @@ var HubSDK = (() => {
     }
     async function restore(gen) {
       for (const entry of [...matches.values()]) {
+        if (entry.closed) continue;
         try {
           const env = await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} });
           if (!isCurrent(gen)) throw superseded();
@@ -4084,6 +4230,11 @@ var HubSDK = (() => {
           if (entry.self.sessionId) self = entry.self;
           entry.label = labelFromWire(m.label);
           entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+          while (entry.queued.length) {
+            rawSend({ match_data_send: entry.queued[0] });
+            entry.queued.shift();
+          }
+          entry.rejoined = true;
           entry.rejoin.emit();
         } catch (error) {
           if (error instanceof HubSdkError && (error.code === "rt_disconnected" || error.code === "rt_closed")) throw error;
@@ -4117,17 +4268,31 @@ var HubSDK = (() => {
       if (!isCurrent(gen)) throw superseded();
       await openSocket(gen);
       if (!isCurrent(gen)) throw superseded();
+      if (isReconnect) {
+        restoring = true;
+        try {
+          await restore(gen);
+        } finally {
+          restoring = false;
+        }
+        if (!isCurrent(gen)) throw superseded();
+      }
       attempt = 0;
+      downSince = 0;
       setState("open");
-      if (isReconnect) await restore(gen);
     }
     function scheduleReconnect(code, reason) {
-      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts) {
+      if (!downSince) downSince = now();
+      const tooLong = reconnectCfg ? now() - downSince >= reconnectCfg.giveUpAfterMs : false;
+      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || tooLong) {
         wanted = false;
+        downSince = 0;
+        restoring = false;
         setState("closed", { code, reason });
         for (const entry of [...matches.values()]) closeMatch(entry, "rejoin_failed");
         return;
       }
+      for (const entry of matches.values()) entry.rejoined = false;
       setState("reconnecting", { code, reason });
       const delay = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt) * Math.random();
       attempt += 1;
@@ -4167,8 +4332,14 @@ var HubSDK = (() => {
         get presences() {
           return entry.presences;
         },
+        get state() {
+          if (entry.closed) return "closed";
+          return state === "open" || entry.rejoined ? "open" : "reconnecting";
+        },
         send(opCode, data, opts) {
-          if (entry.closed || !socket || socket.readyState !== OPEN || state !== "open") return;
+          if (entry.closed) return false;
+          const live = !!socket && socket.readyState === OPEN && (state === "open" || entry.rejoined);
+          if (!live && !opts?.queue) return false;
           const body = {
             match_id: entry.matchId,
             op_code: String(opCode),
@@ -4177,7 +4348,17 @@ var HubSDK = (() => {
           if (opts?.to) body.presences = opts.to.map(presenceToWire);
           if (opts?.reliable === false) body.reliable = false;
           else body.reliable = true;
-          socket.send(JSON.stringify({ match_data_send: body }));
+          if (!live) {
+            entry.queued.push(body);
+            if (entry.queued.length > MATCH_QUEUE_MAX) entry.queued.shift();
+            return true;
+          }
+          try {
+            socket.send(JSON.stringify({ match_data_send: body }));
+            return true;
+          } catch {
+            return false;
+          }
         },
         onMessage(cb) {
           const off = entry.message.on(cb);
@@ -4246,8 +4427,29 @@ var HubSDK = (() => {
     async function rest(path) {
       const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
       const token = lastToken || await options.getToken();
-      const response = await fetchImpl(`${httpBase()}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-      const text = await response.text();
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      let timer;
+      let response;
+      let text;
+      try {
+        ({ response, text } = await Promise.race([
+          (async () => {
+            const res = await fetchImpl(`${httpBase()}${path}`, {
+              headers: { Authorization: `Bearer ${token}` },
+              ...controller ? { signal: controller.signal } : {}
+            });
+            return { response: res, text: await res.text() };
+          })(),
+          new Promise((_, reject) => {
+            timer = timers.setTimeout(() => {
+              controller?.abort();
+              reject(timeoutError("Realtime REST request", requestTimeoutMs));
+            }, requestTimeoutMs);
+          })
+        ]));
+      } finally {
+        if (timer !== void 0) timers.clearTimeout(timer);
+      }
       if (!response.ok) throw new HubSdkError("rest_failed", text || `HTTP ${response.status}`, response.status);
       return text ? JSON.parse(text) : {};
     }
@@ -4363,7 +4565,9 @@ var HubSDK = (() => {
           presence: new Emitter(),
           rejoin: new Emitter(),
           close: new Emitter(),
-          closed: false
+          closed: false,
+          queued: [],
+          rejoined: false
         };
         matches.set(matchId, entry);
         return matchHandle(entry);
@@ -4441,7 +4645,7 @@ var HubSDK = (() => {
         const raw = env.rpc?.payload ?? "";
         const parsed = raw ? JSON.parse(raw) : {};
         if (parsed && typeof parsed === "object" && typeof parsed.error === "string") {
-          throw new HubSdkError(parsed.error, parsed.message || parsed.error);
+          throw new HubSdkError(parsed.error, parsed.message || parsed.error, void 0, void 0, void 0, void 0, errorDetails(parsed));
         }
         return parsed;
       },

@@ -1,8 +1,10 @@
 import { type HubSdkEnv } from './env';
 import { type NakamaClient } from './nakama';
-import { type HubSdk } from './types';
+import { type EarnResult, type HubSdk } from './types';
 /** IndexedDB database for earn, event, and exchange writes that have not been acked. */
 export declare const HUB_OUTBOX_DB = "hub-outbox";
+/** `earnTickets` answer when there is no live session: nothing was sent (0.12.0). */
+export declare const NO_SESSION_EARN: Readonly<EarnResult>;
 /** Test hook: close and forget the shared handle (fake-indexeddb resets between cases). */
 export declare function resetOutboxHandle(): void;
 /**

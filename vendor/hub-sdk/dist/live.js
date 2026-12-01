@@ -9,6 +9,8 @@ import { GAME_IDS, canonicalGameId, isBoardId, isRelicId, } from './types';
 export const HUB_OUTBOX_DB = 'hub-outbox';
 const OUTBOX_STORE = 'writes';
 const memoryWrites = new Map();
+/** `earnTickets` answer when there is no live session: nothing was sent (0.12.0). */
+export const NO_SESSION_EARN = Object.freeze({ balance: 0, capped: false, ok: false, reason: 'no_session' });
 function flatEffects(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value))
         return {};
@@ -208,8 +210,13 @@ function refreshRefused(error) {
         return error.status >= 400 && error.status < 500;
     return error.code === 'auth_failed' || error.code === 'bad_token' || error.code === 'unauthorized';
 }
-/** Codes a server can answer in a 2xx body that a later attempt of the same write can still pass. */
-const RETRY_CODES = new Set(['rate_limited', 'missing_ticket_key', 'missing_recovery_pepper']);
+/**
+ * Codes a later attempt of the same write can still pass: a 2xx `{error}` body such as
+ * `rate_limited` or `too_soon` (the session is younger than the server's minimum, 0.12.0), and the
+ * SDK's own request `timeout` (0.12.0; the server may or may not have applied it, and the same key
+ * replays the stored answer).
+ */
+const RETRY_CODES = new Set(['rate_limited', 'too_soon', 'timeout', 'missing_ticket_key', 'missing_recovery_pepper']);
 /**
  * The server answered this write with a final refusal in a 2xx `{error}` body:
  * amount_over_rule, a Ticket cap, idempotency_mismatch, unknown_reason, bad_amount and
@@ -477,7 +484,12 @@ export function createLiveHubSdk(env, client) {
             return;
         }
         let deadToken = null;
+        let timedOut = false;
         for (const queued of rows) {
+            // The server did not answer a row in time: it is unreachable or hung. The rest wait for the
+            // next init instead of each holding init for another request timeout (0.12.0).
+            if (timedOut)
+                break;
             const own = typeof queued.gameId === 'string' && canonicalGameId(queued.gameId) === game;
             if (!own) {
                 // Another game's row on an expired token can only land through its own game's rebind.
@@ -499,6 +511,8 @@ export function createLiveHubSdk(env, client) {
                     dropActive();
                     continue;
                 }
+                if (error instanceof HubSdkError && error.code === 'timeout')
+                    timedOut = true;
                 warnRow(`outbox row ${queued.key} failed`, error);
             }
         }
@@ -651,7 +665,7 @@ export function createLiveHubSdk(env, client) {
             await drain(game);
             return withInventory(active ? profileOf(active, serverTime) : standalone(serverTime));
         },
-        async reportEvent(eventId, data, key) {
+        async reportEvent(eventId, data, key, opts) {
             if (!key)
                 throw new HubSdkError('bad_key', 'Idempotency key is required');
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -659,7 +673,10 @@ export function createLiveHubSdk(env, client) {
             }
             if (!active)
                 return {};
-            const result = await sendOnce(active, 'session.event', key, { eventId, data });
+            const body = { eventId, data };
+            if (opts?.godMode === true)
+                body.godMode = true;
+            const result = await sendOnce(active, 'session.event', key, body);
             const answer = result && typeof result === 'object' ? result : {};
             const out = {};
             if (typeof answer.granted === 'string') {
@@ -766,10 +783,11 @@ export function createLiveHubSdk(env, client) {
         async submitFeedback(input) {
             if (!active)
                 throw new HubSdkError('standalone', 'Feedback needs a hub session');
-            const result = await client.rpc('feedback.submit', input, { token: active.token });
+            // Screenshots can be large on a slow link: the upload never times out (0.12.0).
+            const result = await client.rpc('feedback.submit', input, { token: active.token, timeoutMs: 0 });
             return { id: result.id };
         },
-        async earnTickets(amount, reason, key) {
+        async earnTickets(amount, reason, key, opts) {
             if (!key)
                 throw new HubSdkError('bad_key', 'Idempotency key is required');
             if (!Number.isFinite(amount) || amount <= 0)
@@ -777,8 +795,12 @@ export function createLiveHubSdk(env, client) {
             if (!reason)
                 throw new HubSdkError('bad_reason', 'A reason is required');
             if (!active)
-                return { balance: 0, capped: false };
-            return sendOnce(active, 'tickets.earn', key, { amount: Math.floor(amount), reason });
+                return { ...NO_SESSION_EARN };
+            const body = { amount: Math.floor(amount), reason };
+            // Only a true flag is sent, so an ordinary earn has the same body as from an older SDK.
+            if (opts?.godMode === true)
+                body.godMode = true;
+            return sendOnce(active, 'tickets.earn', key, body);
         },
         async exchange(tickets, key) {
             if (!key)

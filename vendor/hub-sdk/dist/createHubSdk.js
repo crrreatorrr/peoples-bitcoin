@@ -3,7 +3,7 @@ import { HubSdkError } from './errors';
 import { relicForEvent } from './events';
 import { pbShopRow } from './pbShop';
 import { EMPTY_SAVE, encodeSave } from './save';
-import { createLiveHubSdk } from './live';
+import { NO_SESSION_EARN, createLiveHubSdk } from './live';
 import { createNakamaClient, LOCAL_NAKAMA } from './nakama';
 import { getOrCreateDeviceId, readNumber, writeNumber } from './storage';
 import { readTicketParam, stripTicketParam, verifyMockTicket } from './ticket';
@@ -50,6 +50,7 @@ export function createHubSdk(env = {}) {
             createNakamaClient({
                 serverUrl: env.serverUrl ?? '',
                 serverKey: env.serverKey ?? LOCAL_NAKAMA.serverKey,
+                requestTimeoutMs: env.requestTimeoutMs,
             });
         return createLiveHubSdk(env, client);
     }
@@ -390,8 +391,10 @@ function createMockHubSdk(env) {
                 throw new HubSdkError('bad_amount', 'Ticket amount must be positive');
             if (!reason)
                 throw new HubSdkError('bad_reason', 'A reason is required');
+            // Like the live SDK (0.12.0): no session sends nothing and says so. The mock pays a God Mode
+            // earn, as the server does while trust_godmode_tickets is off (its default).
             if (!active)
-                return { balance: 0, capped: false };
+                return { ...NO_SESSION_EARN };
             const session = active;
             const whole = Math.floor(amount);
             return withIdem(session.playerId, key, 'tickets.earn', stable({ amount: whole, reason }), () => {

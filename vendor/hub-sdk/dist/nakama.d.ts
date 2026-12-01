@@ -10,7 +10,14 @@ export declare const LOCAL_NAKAMA: {
 export interface NakamaRpcOptions {
     token?: string;
     keepalive?: boolean;
+    /**
+     * Abort this request after this many ms with a retryable `HubSdkError('timeout')` (0.12.0).
+     * Defaults to the client's `requestTimeoutMs`. 0 means no timeout (feedback uploads).
+     */
+    timeoutMs?: number;
 }
+/** Default per-request timeout for Nakama HTTP calls (0.12.0). */
+export declare const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 export interface CustomAuthResult {
     token: string;
     refreshToken: string;
@@ -37,6 +44,12 @@ export interface NakamaClientOptions {
     serverUrl: string;
     serverKey?: string;
     fetchImpl?: typeof fetch;
+    /**
+     * Per-request timeout in ms for auth, refresh and RPC calls (0.12.0). Default 15000. A request with
+     * no answer by then is aborted and rejects with a retryable `HubSdkError` code `timeout`
+     * (`details.timeoutMs`). 0 turns the timeout off.
+     */
+    requestTimeoutMs?: number;
     /** Ignored. The client sends the server key only. */
     [extra: string]: unknown;
 }

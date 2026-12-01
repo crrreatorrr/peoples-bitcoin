@@ -1,4 +1,4 @@
-import { HubSdkError } from '../errors';
+import { HubSdkError, errorDetails, timeoutError } from '../errors';
 import { createFriendsStub } from './friends';
 import { bytesToBase64, base64ToBytes, channelJoinBody, chatMessageFromWire, encodePayload, errorFromEnvelope, labelFromWire, matchmakerUserFromWire, opCodeFromWire, presenceFromWire, presenceToWire, timeFromWire, utf8Decode, } from './protocol';
 class Emitter {
@@ -27,6 +27,8 @@ class Emitter {
         this.list.clear();
     }
 }
+/** Most sends one match keeps for the re-join; older ones are dropped first. */
+const MATCH_QUEUE_MAX = 256;
 const OPEN = 1;
 function samePresence(a, b) {
     return a.userId === b.userId && a.sessionId === b.sessionId;
@@ -79,10 +81,13 @@ function matchmakerBody(req) {
 export function createRealtime(options) {
     const timers = options.timers ?? { setTimeout: globalThis.setTimeout.bind(globalThis), clearTimeout: globalThis.clearTimeout.bind(globalThis) };
     const requestTimeoutMs = options.requestTimeoutMs ?? 10_000;
+    const openTimeoutMs = options.openTimeoutMs ?? 15_000;
+    const now = options.now ?? (() => Date.now());
     const reconnectCfg = options.reconnect === false ? null : {
         maxAttempts: options.reconnect?.maxAttempts ?? Infinity,
         baseDelayMs: options.reconnect?.baseDelayMs ?? 500,
         maxDelayMs: options.reconnect?.maxDelayMs ?? 15_000,
+        giveUpAfterMs: options.reconnect?.giveUpAfterMs ?? Infinity,
     };
     let state = 'idle';
     let self = null;
@@ -93,6 +98,10 @@ export function createRealtime(options) {
     let reconnectTimer = null;
     let connecting = null;
     let lastToken = '';
+    /** True while a reconnect re-joins matches and channels: requests may go out, state is not 'open' yet. */
+    let restoring = false;
+    /** When the current outage began (first 'reconnecting'), for `reconnect.giveUpAfterMs`. */
+    let downSince = 0;
     /**
      * Connection generation. connect() and disconnect() bump it. Every await in
      * openSocket/establish/restore re-checks it, so an attempt that a disconnect()
@@ -157,7 +166,7 @@ export function createRealtime(options) {
         socket.send(JSON.stringify(env));
     }
     function request(env, kind = 'other') {
-        if (!socket || socket.readyState !== OPEN || state !== 'open') {
+        if (!socket || socket.readyState !== OPEN || (state !== 'open' && !restoring)) {
             return Promise.reject(new HubSdkError(state === 'reconnecting' ? 'rt_disconnected' : 'rt_closed', 'Realtime socket is not open'));
         }
         cid += 1;
@@ -195,6 +204,7 @@ export function createRealtime(options) {
         entry.presence.clear();
         entry.rejoin.clear();
         entry.close.clear();
+        entry.queued.length = 0;
     }
     function onEnvelope(env) {
         if (env.cid) {
@@ -324,9 +334,49 @@ export function createRealtime(options) {
             }
         }
     }
+    /** getToken() plus the socket open, under one `openTimeoutMs` (0.12.0): a hung step fails the attempt. */
     async function openSocket(gen) {
+        if (!openTimeoutMs || !Number.isFinite(openTimeoutMs))
+            return openSocketNow(gen);
+        let timer;
+        let expired = false;
+        const attemptPromise = openSocketNow(gen, () => expired);
+        try {
+            await Promise.race([
+                attemptPromise,
+                new Promise((_, reject) => {
+                    timer = timers.setTimeout(() => {
+                        expired = true;
+                        reject(timeoutError('Realtime connect', openTimeoutMs));
+                    }, openTimeoutMs);
+                }),
+            ]);
+        }
+        catch (error) {
+            if (expired) {
+                // Close whatever the late attempt opens; it must never become the live socket.
+                attemptPromise.catch(() => undefined);
+                const ws = socket;
+                if (ws && ws.readyState !== OPEN) {
+                    socket = null;
+                    try {
+                        ws.close(1000, 'connect timeout');
+                    }
+                    catch {
+                        // Already closed.
+                    }
+                }
+            }
+            throw error;
+        }
+        finally {
+            if (timer !== undefined)
+                timers.clearTimeout(timer);
+        }
+    }
+    async function openSocketNow(gen, abandoned = () => false) {
         const token = await options.getToken();
-        if (!isCurrent(gen))
+        if (!isCurrent(gen) || abandoned())
             throw superseded();
         lastToken = token;
         const Impl = options.WebSocketImpl ?? globalThis.WebSocket;
@@ -364,8 +414,8 @@ export function createRealtime(options) {
                 onEnvelope(env);
             };
         });
-        if (!isCurrent(gen) || socket !== ws) {
-            // disconnect() ran while the socket was opening. Close it here: nothing else will.
+        if (!isCurrent(gen) || socket !== ws || abandoned()) {
+            // disconnect() ran (or the open timed out) while the socket was opening. Close it here: nothing else will.
             if (socket === ws)
                 socket = null;
             try {
@@ -380,6 +430,8 @@ export function createRealtime(options) {
     }
     async function restore(gen) {
         for (const entry of [...matches.values()]) {
+            if (entry.closed)
+                continue;
             try {
                 const env = await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} });
                 if (!isCurrent(gen))
@@ -396,6 +448,13 @@ export function createRealtime(options) {
                     self = entry.self;
                 entry.label = labelFromWire(m.label);
                 entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+                // Sends queued while the socket was down go out in order, before onRejoin (0.12.0).
+                // A send that throws (the socket dropped again) stays queued for the next re-join.
+                while (entry.queued.length) {
+                    rawSend({ match_data_send: entry.queued[0] });
+                    entry.queued.shift();
+                }
+                entry.rejoined = true;
                 entry.rejoin.emit();
             }
             catch (error) {
@@ -434,25 +493,47 @@ export function createRealtime(options) {
             }
         }
     }
+    /**
+     * A reconnect reports 'open' only after restore() has re-joined matches and channels (0.12.0), so
+     * a game that resyncs on 'open' finds its matches live. restore()'s own requests pass the 'open'
+     * check through the `restoring` flag.
+     */
     async function establish(isReconnect, gen) {
         if (!isCurrent(gen))
             throw superseded();
         await openSocket(gen);
         if (!isCurrent(gen))
             throw superseded();
+        if (isReconnect) {
+            restoring = true;
+            try {
+                await restore(gen);
+            }
+            finally {
+                restoring = false;
+            }
+            if (!isCurrent(gen))
+                throw superseded();
+        }
         attempt = 0;
+        downSince = 0;
         setState('open');
-        if (isReconnect)
-            await restore(gen);
     }
     function scheduleReconnect(code, reason) {
-        if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts) {
+        if (!downSince)
+            downSince = now();
+        const tooLong = reconnectCfg ? now() - downSince >= reconnectCfg.giveUpAfterMs : false;
+        if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || tooLong) {
             wanted = false;
+            downSince = 0;
+            restoring = false;
             setState('closed', { code, reason });
             for (const entry of [...matches.values()])
                 closeMatch(entry, 'rejoin_failed');
             return;
         }
+        for (const entry of matches.values())
+            entry.rejoined = false;
         setState('reconnecting', { code, reason });
         const delay = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt) * Math.random();
         attempt += 1;
@@ -490,9 +571,17 @@ export function createRealtime(options) {
             get label() { return entry.label; },
             get self() { return entry.self; },
             get presences() { return entry.presences; },
+            get state() {
+                if (entry.closed)
+                    return 'closed';
+                return state === 'open' || entry.rejoined ? 'open' : 'reconnecting';
+            },
             send(opCode, data, opts) {
-                if (entry.closed || !socket || socket.readyState !== OPEN || state !== 'open')
-                    return;
+                if (entry.closed)
+                    return false;
+                const live = !!socket && socket.readyState === OPEN && (state === 'open' || entry.rejoined);
+                if (!live && !opts?.queue)
+                    return false;
                 const body = {
                     match_id: entry.matchId,
                     op_code: String(opCode),
@@ -504,7 +593,19 @@ export function createRealtime(options) {
                     body.reliable = false;
                 else
                     body.reliable = true;
-                socket.send(JSON.stringify({ match_data_send: body }));
+                if (!live) {
+                    entry.queued.push(body);
+                    if (entry.queued.length > MATCH_QUEUE_MAX)
+                        entry.queued.shift();
+                    return true;
+                }
+                try {
+                    socket.send(JSON.stringify({ match_data_send: body }));
+                    return true;
+                }
+                catch {
+                    return false;
+                }
             },
             onMessage(cb) {
                 const off = entry.message.on(cb);
@@ -576,8 +677,32 @@ export function createRealtime(options) {
     async function rest(path) {
         const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
         const token = lastToken || (await options.getToken());
-        const response = await fetchImpl(`${httpBase()}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-        const text = await response.text();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        let timer;
+        let response;
+        let text;
+        try {
+            ({ response, text } = await Promise.race([
+                (async () => {
+                    const res = await fetchImpl(`${httpBase()}${path}`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                        ...(controller ? { signal: controller.signal } : {}),
+                    });
+                    return { response: res, text: await res.text() };
+                })(),
+                new Promise((_, reject) => {
+                    // Same budget as socket requests (0.12.0); a hung listing or history read rejects.
+                    timer = timers.setTimeout(() => {
+                        controller?.abort();
+                        reject(timeoutError('Realtime REST request', requestTimeoutMs));
+                    }, requestTimeoutMs);
+                }),
+            ]));
+        }
+        finally {
+            if (timer !== undefined)
+                timers.clearTimeout(timer);
+        }
         if (!response.ok)
             throw new HubSdkError('rest_failed', text || `HTTP ${response.status}`, response.status);
         return (text ? JSON.parse(text) : {});
@@ -712,6 +837,8 @@ export function createRealtime(options) {
                 rejoin: new Emitter(),
                 close: new Emitter(),
                 closed: false,
+                queued: [],
+                rejoined: false,
             };
             matches.set(matchId, entry);
             return matchHandle(entry);
@@ -796,7 +923,8 @@ export function createRealtime(options) {
             const raw = env.rpc?.payload ?? '';
             const parsed = (raw ? JSON.parse(raw) : {});
             if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string') {
-                throw new HubSdkError(parsed.error, parsed.message || parsed.error);
+                // Extra fields (retryAt, caps) ride on `details` (0.12.0).
+                throw new HubSdkError(parsed.error, parsed.message || parsed.error, undefined, undefined, undefined, undefined, errorDetails(parsed));
             }
             return parsed;
         },
