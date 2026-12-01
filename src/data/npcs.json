@@ -30,7 +30,198 @@
             "player": "And the Treasury?"
           },
           "Still here. Still ours. Still sitting on a mud-flooded Tartarian ground floor. But the gates aren't the edge of the world anymore.",
-          "Somewhere out here is the rest of the corkboard: where the printed money goes, and who's waiting for it upstairs. I'd like to hand-deliver the answer."
+          "Somewhere out here is the rest of the corkboard: where the printed money goes, and who's waiting for it upstairs. I'd like to hand-deliver the answer.",
+          "I'm still not writing a name on the last card. Whoever fills it in should be sitting down. Preferably in a room that isn't this one."
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "step": ["corkboard"],
+        "lines": [
+          "Every part is a piece of the truth. I've started a corkboard. I've run out of string.",
+          "President, I found more string.",
+          "We can't take all of it with us. The Chamber is small and the Warden is not. So: what do we carry through the door? What story do we trust most?",
+          "They all end at the same place. A pin I don't have a name for. I'm leaving the card blank. Whoever fills it in should be sitting down.",
+          {
+            "options": [
+              {
+                "text": "The Money.",
+                "lines": [
+                  "Follow the Ledger. Everything the Printer made went up. I'd like to know what 'up' signs for."
+                ],
+                "choice": "thread_red"
+              },
+              {
+                "text": "The Count.",
+                "lines": [
+                  "One billion tickets of passage. And someone needs us to sell them. I would like to know the fare."
+                ],
+                "choice": "thread_blue"
+              },
+              {
+                "text": "The Script.",
+                "lines": [
+                  "The earpiece. The megaphone. The gate. One voice, three accents. I'd like to know who's holding the microphone."
+                ],
+                "choice": "thread_grey"
+              },
+              {
+                "text": "The Stone.",
+                "lines": [
+                  "The floor under the floor. Somebody built this and somebody else buried it. I'd like to meet the person who knows which."
+                ],
+                "choice": "thread_gold"
+              },
+              {
+                "text": "The Sky.",
+                "lines": [
+                  "Three-thirty-three. The tick when nobody's watching. I'd like to be standing somewhere interesting when it comes."
+                ],
+                "choice": "thread_black"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "choice": "thread_red",
+        "step": ["decide"],
+        "lines": [
+          "Red thread, then. Follow the Ledger. Everything the Printer made still went up.",
+          "Everything's ready, President. The Coordinates, the Power Cell, the Permit, the press. And Foreman Hallows dug up blueprints in a handwriting older than handwriting.",
+          "Once we switch that Chamber on, we go where Expedition One meant to go: the old world. Star forts. Domes. Everything the Bureau and its friends upstairs paved over. Are you sure?",
+          {
+            "options": [
+              {
+                "text": "Let's go find Tartaria.",
+                "lines": [
+                  "Then let's go. Carefully. With snacks. And a little foil in the hat lining, just in case."
+                ],
+                "choice": "wayout_ready"
+              },
+              {
+                "text": "Give me a minute.",
+                "lines": [
+                  "Take all the time you need. The walls aren't going anywhere. That was always the point of them."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "choice": "thread_blue",
+        "step": ["decide"],
+        "lines": [
+          "Blue thread, then. One billion tickets of passage. I still want to know the fare.",
+          "Everything's ready, President. The Coordinates, the Power Cell, the Permit, the press. And Foreman Hallows dug up blueprints in a handwriting older than handwriting.",
+          "Once we switch that Chamber on, we go where Expedition One meant to go: the old world. Star forts. Domes. Everything the Bureau and its friends upstairs paved over. Are you sure?",
+          {
+            "options": [
+              {
+                "text": "Let's go find Tartaria.",
+                "lines": [
+                  "Then let's go. Carefully. With snacks. And a little foil in the hat lining, just in case."
+                ],
+                "choice": "wayout_ready"
+              },
+              {
+                "text": "Give me a minute.",
+                "lines": [
+                  "Take all the time you need. The walls aren't going anywhere. That was always the point of them."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "choice": "thread_grey",
+        "step": ["decide"],
+        "lines": [
+          "Grey thread, then. The earpiece, the megaphone, the gate. One voice, three accents.",
+          "Everything's ready, President. The Coordinates, the Power Cell, the Permit, the press. And Foreman Hallows dug up blueprints in a handwriting older than handwriting.",
+          "Once we switch that Chamber on, we go where Expedition One meant to go: the old world. Star forts. Domes. Everything the Bureau and its friends upstairs paved over. Are you sure?",
+          {
+            "options": [
+              {
+                "text": "Let's go find Tartaria.",
+                "lines": [
+                  "Then let's go. Carefully. With snacks. And a little foil in the hat lining, just in case."
+                ],
+                "choice": "wayout_ready"
+              },
+              {
+                "text": "Give me a minute.",
+                "lines": [
+                  "Take all the time you need. The walls aren't going anywhere. That was always the point of them."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "choice": "thread_gold",
+        "step": ["decide"],
+        "lines": [
+          "Gold thread, then. The floor under the floor. I'd still like to meet whoever buried it.",
+          "Everything's ready, President. The Coordinates, the Power Cell, the Permit, the press. And Foreman Hallows dug up blueprints in a handwriting older than handwriting.",
+          "Once we switch that Chamber on, we go where Expedition One meant to go: the old world. Star forts. Domes. Everything the Bureau and its friends upstairs paved over. Are you sure?",
+          {
+            "options": [
+              {
+                "text": "Let's go find Tartaria.",
+                "lines": [
+                  "Then let's go. Carefully. With snacks. And a little foil in the hat lining, just in case."
+                ],
+                "choice": "wayout_ready"
+              },
+              {
+                "text": "Give me a minute.",
+                "lines": [
+                  "Take all the time you need. The walls aren't going anywhere. That was always the point of them."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "quest": "quest_way_out",
+        "status": "started",
+        "choice": "thread_black",
+        "step": ["decide"],
+        "lines": [
+          "Black thread, then. Three-thirty-three. I want to be standing somewhere interesting when it comes.",
+          "Everything's ready, President. The Coordinates, the Power Cell, the Permit, the press. And Foreman Hallows dug up blueprints in a handwriting older than handwriting.",
+          "Once we switch that Chamber on, we go where Expedition One meant to go: the old world. Star forts. Domes. Everything the Bureau and its friends upstairs paved over. Are you sure?",
+          {
+            "options": [
+              {
+                "text": "Let's go find Tartaria.",
+                "lines": [
+                  "Then let's go. Carefully. With snacks. And a little foil in the hat lining, just in case."
+                ],
+                "choice": "wayout_ready"
+              },
+              {
+                "text": "Give me a minute.",
+                "lines": [
+                  "Take all the time you need. The walls aren't going anywhere. That was always the point of them."
+                ]
+              }
+            ]
+          }
         ]
       },
       {
@@ -202,6 +393,7 @@
             "player": "So who's printing?"
           },
           "Excellent question. It's the first card on the corkboard.",
+          "I'm not writing a name on it. I'm writing a question. Who still has wet ink, in a building that officially cannot print?",
           "And Scout Greenhill sent word. Expedition One's Captain is still up there, past the barricades.",
           {
             "player": "Still alive?"
@@ -227,6 +419,8 @@
             "player": "What happened to them?"
           },
           "A few came back up. None of them will say what they found. Most of them say 'it's all TRICKETS' now. In unison. Suspicious.",
+          { "player": "They came back different." },
+          "They came back reciting. That's different from remembering. A mind that only recites is a mind that's been told to stay.",
           "And since then, something has clogged the Trenches. Our people call it the Sludge Mother.",
           "Scout Greenhill keeps a camp just inside the entrance. Scout Greenhill was there on day one. Start there.",
           "Scout Greenhill won't come up and won't talk to me. Says I'm 'management'. Says management is how they get you."
@@ -260,7 +454,37 @@
             "player": "Who ran against me?"
           },
           "Nobody could get in. A landslide.",
+          {
+            "options": [
+              {
+                "text": "A landslide of one. That doesn't feel like winning.",
+                "lines": [
+                  "Careful, President. That's the sort of sentence the official story doesn't have a box for.",
+                  "Between us: the canteen has held that election more than once. The ballots look fresh. The names do not. I have a corkboard started. I'm short a pin.",
+                  { "player": "A pin for what?" },
+                  "For whoever profits from a President who can't remember the last one.",
+                  "I'm leaving that card blank. For now, look at the room you're standing in."
+                ]
+              },
+              {
+                "text": "Have I been sworn in before?",
+                "lines": [
+                  "Careful, President. That's the sort of sentence the official story doesn't have a box for.",
+                  "Between us: the canteen has held that election more than once. The ballots look fresh. The names do not. I have a corkboard started. I'm short a pin.",
+                  { "player": "A pin for what?" },
+                  "For whoever profits from a President who can't remember the last one.",
+                  "I'm leaving that card blank. For now, look at the room you're standing in."
+                ]
+              },
+              {
+                "text": "Just tell me where the money went.",
+                "lines": []
+              }
+            ]
+          },
           "Between us, President: look at these pillars. Older than the country. Columns like that are Tartarian. Somebody built this Treasury on top of something much grander, then sealed us inside it.",
+          { "player": "I feel like I've stood here before." },
+          "Then you're already doing better than the last fellow. He only felt tired.",
           "I have a plan for getting out and finding the rest. But first, the basics: Mining, Fundraising, Lobbying. You can't escape on an empty stomach.",
           "See Treasurer Bickworth in the main hall, just north. Follow the yellow arrow. It has never steered me wrong.",
           "Come back to me whenever you're lost. I'll be right here, guarding the mustache."
@@ -277,7 +501,8 @@
           {
             "player": "And what if the price changes?"
           },
-          "It doesn't. Fixed prices, paid in Tickets. One billion Tickets, never one more, and the Sprotos guard the count. The Bureau can't forecast it, can't print it, and certain people upstairs can't stand it."
+          "It doesn't. Fixed prices, paid in Tickets. One billion Tickets, never one more, and the Sprotos guard the count. The Bureau can't forecast it, can't print it, and certain people upstairs can't stand it.",
+          "Remember that last part. We'll want it on the corkboard."
         ]
       },
       {
@@ -331,7 +556,9 @@
           {
             "player": "Are they safe?"
           },
-          "Perfectly. They've only bitten Treasurer Bickworth twice. Both times he was holding a grey envelope. Sprotos know things, President."
+          "Perfectly. They've only bitten Treasurer Bickworth twice. Both times he was holding a grey envelope. Sprotos know things, President.",
+          { "player": "Know things how?" },
+          "The way a mind knows a room it has been locked in. Don't call them mascots. And don't ask me yet who locked the door."
         ]
       },
       {
@@ -340,7 +567,9 @@
         "step": ["bank"],
         "lines": [
           "You're carrying half the lawn. Use a Bank Booth in the main hall and deposit what you don't need.",
-          "The bank holds four hundred stacks. I've seen Presidents fill it with Scrap Hash. Don't be that President. And never keep the truth in only one place."
+          "The bank holds four hundred stacks. I've seen Presidents fill it with Scrap Hash. Don't be that President. And never keep the truth in only one place.",
+          { "player": "You've seen Presidents." },
+          "I've seen the office. The office has a habit of being full."
         ]
       },
       {
@@ -384,6 +613,8 @@
       "We bought Tickets. With the entire reserve. Fixed supply, guarded by Sprotos, the one currency nobody can print. The Bureau forecast a crash, and the gates sealed: the Lockdown.",
       "Odd thing. That morning there was a memo on my desk. Grey envelope, smelled of ozone, unsigned: 'DUMP TICKETS. BUY THE PRINTABLE ONE.' I may have read it upside down.",
       "We can't sell, and we can't leave, so we earn. Mine, fundraise, lobby, and sell what we make at the Trading Terminal in this hall.",
+      { "player": "Who leaves unsigned envelopes that smell of ozone?" },
+      "People who don't need to sign. People who already know which way I hold a memo. I try not to think about it. Thinking is how I bought the Tickets.",
       "Here's what's left of the petty cash. Please spend it wisely. Please."
     ],
     "dialogue": [
@@ -439,6 +670,9 @@
         "player": "Why is your headset wrapped in foil?"
       },
       "Signal hygiene. Something on our network pings the sky every night at 3:33. I'm not saying it's aliens. I'm saying it isn't us.",
+      { "player": "What happens at 3:33?" },
+      "Everything goes quiet. Not off. Quiet. Six hundred milliseconds of nobody watching. Then the ping. Then the office pretends it didn't.",
+      "Don't set your watch by it. That's how you start hearing the other voice.",
       "Inventory full? Bank it or sell it. Better picks from the Terminal mine faster."
     ],
     "dialogue": [
@@ -702,6 +936,12 @@
         "status": "started",
         "step": ["prep"],
         "lines": [
+          "Ah. President. Not a patient. A headline.",
+          "If you vanish, the Treasury panics. If you explain, the Treasury cheers. And whoever sealed the gates has to explain the cheering.",
+          "So: a press conference. Lorna Coinlore will ask the questions they told her to ask. You will pivot. Then, probably, someone with an earpiece will try to take the microphone.",
+          { "player": "Who told her what to ask?" },
+          "The same weather service that forecast a crash and called it a law. Don't name them on the air. Pivot.",
+          "Bring me 3 Soundbites when you're ready to warm up the voice. We'll go from there.",
           "If the President vanishes, the Treasury will panic. If the President explains, the Treasury will cheer. And whoever sealed the gates will have to explain why everyone's cheering.",
           "So: a press conference. Lorna Coinlore is waiting by the podiums. But first, practice.",
           "Bring me 3 Soundbites. We'll warm up your voice."
@@ -738,7 +978,9 @@
         "player": "That sounds... legal?"
       },
       "Completely. Mostly. Sometimes they find photos. Then the favor's free and you smile anyway.",
-      "Bigger lobbyists pay better, if your Lobbying is up to it. The biggest ones have clients who arrive by an elevator that only goes up. Now walk away slowly."
+      "Bigger lobbyists pay better, if your Lobbying is up to it. The biggest ones have clients who arrive by an elevator that only goes up.",
+      { "player": "Up to where?" },
+      "If I knew, I wouldn't be standing on a lawn. Walk away slowly."
     ],
     "dialogue": [
       {
@@ -891,6 +1133,8 @@
       },
       "Loyal, blue and extremely brave. Do NOT call them gremlins.",
       "And older than they look. They glow near old stone, they can smell a forged note at forty paces, and nobody, NOBODY, can print one. They guard the Ticket count, too: one billion, never one more. Sproto Powers, President. Officially, they don't exist.",
+      { "player": "They aren't machines." },
+      "Machines do as they're told. These ones argue with the sky at 3:33. That's not a gadget, President. That's somebody home.",
       "One at a time. Specials cost Summoning points; check the Summoning tab. Here's a Recruit contract."
     ],
     "dialogue": [
@@ -1061,6 +1305,7 @@
           "Go on up. I'll keep the Trenches quiet behind you."
         ],
         "step": [
+          "corkboard",
           "decide",
           "announce",
           "blueprints",
@@ -1099,6 +1344,8 @@
           "So it's the Captain's turn.",
           "He was our leader. Best runner in the Treasury. We reached the north end in a week, and there it was: the Chamber. Cold. Dead. Built from stone nobody could name.",
           "That night two men in grey suits walked up the Trench. We never heard them come down it. They talked to the Captain for an hour. In the morning he said: 'Keep moving. Momentum is everything.' He's been running laps in front of it ever since.",
+          { "player": "Did he sound like himself?" },
+          "He sounded like a memo. That's how I knew it wasn't him talking any more.",
           {
             "player": "Why guard it?"
           },
@@ -1320,7 +1567,10 @@
         "step": ["debrief"],
         "lines": [
           "That's a wrap. You were... surprisingly good. Go see Doctor Merge.",
-          "And President? The Pundit's earpiece kept talking after he went down. Not in English."
+          "And President? The Pundit's earpiece kept talking after he went down. Not in English.",
+          { "player": "What did it say?" },
+          "It didn't say a name. It said a direction. Stay. Then a number I didn't like. Then stay again.",
+          "I unplugged it. It didn't stop."
         ]
       }
     ]
@@ -1344,7 +1594,9 @@
       {
         "player": "And you?"
       },
-      "I'm going to stand here a while. Guarding the mustache. From a much better view. Counting the lights in the sky that aren't stars."
+      "I'm going to stand here a while. Guarding the mustache. From a much better view. Counting the lights in the sky that aren't stars.",
+      { "player": "So we're out." },
+      "We're out of that room. Look at the sky a little longer, President. If the ceiling is still a ceiling, I want to know whose lease it is. I'm still not naming them."
     ],
     "dialogue": [
       {
@@ -1776,6 +2028,34 @@
           "He hires Rug Pullers by the minute when he's losing. Don't let them pile up."
         ]
       }
+    ]
+  },
+  {
+    "id": "npc_mr_grey",
+    "name": "Mr. Grey",
+    "examine": "A man in a grey suit. The seating chart asked you not to ask about the ears.",
+    "model": "npc_mr_grey",
+    "actions": ["Talk-to"],
+    "wanderRadius": 0,
+    "lines": [
+      "You shouldn't be awake. Not at this hour. Not at this table.",
+      { "player": "Who do you work for?" },
+      "We file upstairs. You file down here. That has always been the arrangement.",
+      "Do not ask about the ears. The seating chart was quite clear."
+    ]
+  },
+  {
+    "id": "npc_mr_grey_plus_one",
+    "name": "Mr. Grey (+1)",
+    "examine": "Also a man in a grey suit. Does not eat. Would like the inflation figures.",
+    "model": "npc_mr_grey_plus_one",
+    "actions": ["Talk-to"],
+    "wanderRadius": 0,
+    "lines": [
+      "The inflation figures, when you have a moment. We don't eat.",
+      { "player": "Who do you work for?" },
+      "Outside is a larger room, President. We hold the lease on that too.",
+      "Do not ask about the ears. The seating chart was quite clear."
     ]
   }
 ]

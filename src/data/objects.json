@@ -949,7 +949,7 @@
   {
     "id": "obj_lore_sproto_fragment",
     "name": "Sproto Power Fragment",
-    "examine": "Scratched into a feeding trough, in very small handwriting: A SPROTO CANNOT BE PRINTED. A SPROTO CANNOT BE FAKED. A SPROTO GLOWS ON OLD STONE AND BITES WHOEVER CARRIES A GREY ENVELOPE. THE EGREGORE MADE US TO KEEP THE COUNT. ONE BILLION. WE CHECKED. TWICE.",
+    "examine": "Scratched into a feeding trough, in very small handwriting: A SPROTO CANNOT BE PRINTED. A SPROTO CANNOT BE FAKED. A SPROTO GLOWS ON OLD STONE AND BITES WHOEVER CARRIES A GREY ENVELOPE. THE OLD ONES MADE US TO KEEP THE COUNT. ONE BILLION. WE CHECKED. TWICE.",
     "model": "lore_tablet",
     "actions": [],
     "blocks": false,
@@ -999,5 +999,37 @@
     "actions": [],
     "blocks": false,
     "role": "scenery"
+  },
+  {
+    "id": "obj_corkboard",
+    "name": "Morelight's Corkboard",
+    "examine": "String in five colors, and one card with nothing written on it. Whoever fills it in should be sitting down.",
+    "model": "lore_corkboard",
+    "actions": [],
+    "blocks": false,
+    "role": "scenery"
+  },
+  {
+    "id": "obj_hall_presidents",
+    "name": "Hall of Presidents",
+    "examine": "A row of official portraits. The faces have been scratched out with something small and keen. Teeth, if you are being honest. The brass plates still have dates. Four hundred and twelve days apart, if you count. The last frame is clean. The brass plate is polished. Nothing is engraved yet. They engrave it afterwards.",
+    "model": "lore_portraits",
+    "actions": [],
+    "blocks": false,
+    "width": 5,
+    "role": "scenery"
+  },
+  {
+    "id": "obj_space_goggles",
+    "name": "Space Goggles",
+    "examine": "The official sky is weather. Through these, the weather has a seam. The exit that matters is somewhere in it. Do not show the Bureau.",
+    "model": "prop_goggles",
+    "actions": ["Take"],
+    "blocks": false,
+    "role": "scenery",
+    "pickup": {
+      "item": "item_space_goggles",
+      "message": "You take the Space Goggles. Do not show the Bureau."
+    }
   }
 ]

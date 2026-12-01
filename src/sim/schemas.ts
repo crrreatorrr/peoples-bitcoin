@@ -150,6 +150,8 @@ export const ObjectDefSchema = z.object({
   builds: z.array(BuildOptionSchema).default([]),
   /** How the object looks and reads while depleted (e.g. an overheated rack). */
   depleted: z.object({ name: z.string(), examine: z.string(), model: Id }).optional(),
+  /** Take hands over this item once, if the player is not already holding it. */
+  pickup: z.object({ item: Id, message: z.string() }).optional(),
 });
 
 /**
