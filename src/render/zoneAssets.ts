@@ -53,3 +53,21 @@ function collectStrings(value: unknown, out: Set<string>, depth: number): void {
     for (const v of Object.values(value)) collectStrings(v, out, depth + 1);
   }
 }
+
+/**
+ * Loads a zone's models and never rejects: a failed download leaves those ids as placeholders,
+ * which the background load retries and swaps in (src/main.ts), the same as on a zone change.
+ * Resolves true when everything loaded.
+ */
+export async function loadZoneModels(
+  loader: { ensure(ids: Iterable<string>): Promise<void> },
+  ids: Iterable<string>,
+): Promise<boolean> {
+  try {
+    await loader.ensure(ids);
+    return true;
+  } catch (err) {
+    console.warn('[assets] zone model load failed; using placeholders', err);
+    return false;
+  }
+}

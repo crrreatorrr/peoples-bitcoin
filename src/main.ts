@@ -35,7 +35,7 @@ import { ChatHeads } from './render/chatheads';
 import { PALETTES } from './render/effects';
 import { dressKeyOf } from './render/entities';
 import { AssetLoader } from './render/loader';
-import { zoneModelIds } from './render/zoneAssets';
+import { loadZoneModels, zoneModelIds } from './render/zoneAssets';
 import { createLowResRenderer, fitToContainer } from './render/lowres';
 import type { PickResult } from './render/picking';
 import { ZoneView } from './render/zoneview';
@@ -268,11 +268,10 @@ async function boot(): Promise<void> {
     loading.className = 'loading-models';
     loading.textContent = `Loading ${content.zones.get(state.zone.id)?.name ?? 'the world'}...`;
     document.body.append(loading);
-    try {
-      await assets.ensure(zoneIds);
-    } finally {
-      loading.remove();
-    }
+    // A failed download must not stop the game: placeholders stand in until the background
+    // load below retries it (as on a zone change).
+    await loadZoneModels(assets, zoneIds);
+    loading.remove();
   }
   assets.warmIcons();
   const viewport = $('#viewport');
