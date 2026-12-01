@@ -52,7 +52,8 @@ export function buy(
   if (!shopStocks(ctx.content, shopId, itemId)) return;
   const row = ctx.content.ticketPrices.find((r) => r.shopId === shopId && r.itemId === itemId);
   const item = ctx.content.items.get(itemId);
-  if (!item || !row || n < 1 || n > MAX_PACKS) return;
+  // Written so NaN fails too (NaN < 1 is false, and NaN packs cost NaN Tickets).
+  if (!item || !row || !(n >= 1 && n <= MAX_PACKS)) return;
   if (state.hubSession.mode === 'hub' && !ctx.wallet) return;
   const say = (text: string) => events.push({ type: 'message', kind: 'game', text });
   const units = row.packSize * n;

@@ -234,3 +234,20 @@ function hubShopKeys(text: string): Set<string> {
   }
   return keys;
 }
+
+describe('a bad pack count', () => {
+  it.each([NaN, Infinity, -Infinity, 0, -2, 0.5])(
+    'buys nothing and spends nothing for %s',
+    (qty) => {
+      for (const itemId of ['item_hopium_soda', 'item_rounds']) {
+        const { state, ctx } = newGame();
+        state.player.interface = { kind: 'terminal', shopId: 'shop_terminal' };
+        state.player.currencies.tickets = 100;
+        const before = JSON.stringify(state.player.inventory);
+        runTick(state, ctx, [{ type: 'buy', itemId, qty }]);
+        expect(state.player.currencies.tickets, itemId).toBe(100);
+        expect(JSON.stringify(state.player.inventory), itemId).toBe(before);
+      }
+    },
+  );
+});
