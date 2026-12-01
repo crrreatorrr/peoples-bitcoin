@@ -133,6 +133,9 @@ export function passGate(
 export function startDying(state: GameState, events: SimEvent[]): void {
   const player = state.player;
   player.dyingUntil = state.tick + DEATH.respawnDelayTicks;
+  // A teleport still charging is lost with you: landing it mid-fall dropped the pile at the
+  // destination instead of where you fell.
+  player.teleport = null;
   player.path = [];
   player.action = null;
   player.interface = null;

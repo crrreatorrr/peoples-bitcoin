@@ -104,6 +104,24 @@ describe('teleports', () => {
   });
 });
 
+describe('dying with a teleport pending', () => {
+  it('cancels the teleport, so the death pile stays where you fell', () => {
+    const { state, ctx } = newGame();
+    give(state, 'item_ticket_trenches');
+    give(state, 'item_scrap_hash', 3);
+    runTick(state, ctx, [{ type: 'teleport', slot: slotOf(state, 'item_ticket_trenches') }]);
+    const fell = { ...state.player.pos };
+    state.player.hp = 0;
+    runTick(state, ctx, []);
+    runUntil(state, ctx, () => state.player.dyingUntil === null, [], 50);
+    expect(state.zone.id).toBe('zone_treasury');
+    const pile = state.zone.groundItems.filter(
+      (g) => g.itemId === 'item_scrap_hash' && g.x === fell.x && g.y === fell.y,
+    );
+    expect(pile).toHaveLength(3);
+  });
+});
+
 describe('using items on things', () => {
   it('says "Nothing interesting happens." when nothing does', () => {
     const { state, ctx } = newGame();
