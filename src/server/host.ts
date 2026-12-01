@@ -235,6 +235,8 @@ interface Session {
   hubInfo: HubInfo | null;
   /** Last tick this player asked for a wallet refresh (OP.WALLET). */
   walletAt: number;
+  /** An OP.WALLET came inside the rate limit and is still to be done. */
+  walletWanted: boolean;
   /**
    * Join order. Periodic saves, Ticket flushes and online rows run for the players whose slot
    * lines up with the tick, so a full world spreads its storage writes over the interval
@@ -636,9 +638,17 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     ledger.submittedXp = xp;
   }
 
-  /** OP.WALLET: the client exchanged Tickets on the hub; re-read the balance (rate-limited). */
+  /**
+   * OP.WALLET: the client exchanged Tickets on the hub; re-read the balance (rate-limited). One
+   * asked for too soon is kept and done on the first tick the limit allows, so the last exchange
+   * always shows.
+   */
   function onWallet(s: Session): void {
-    if (world.tick - s.walletAt < NET.walletRefreshMinTicks) return;
+    if (world.tick - s.walletAt < NET.walletRefreshMinTicks) {
+      s.walletWanted = true;
+      return;
+    }
+    s.walletWanted = false;
     s.walletAt = world.tick;
     refreshBalance(s);
   }
@@ -947,6 +957,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       shopSeq: 0,
       hubInfo: null,
       walletAt: -Infinity,
+      walletWanted: false,
       slot: nextSlot++,
     };
     sessions.set(s.uid, s);
@@ -1038,6 +1049,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         dropSession(s, true);
       }
     }
+    for (const s of live()) if (s.walletWanted && !s.expired) onWallet(s);
     const flushing = live().filter((s) => due(s, NET.ticketFlushEveryTicks));
     if (flushing.length > 0) flushTickets(flushing);
     for (const s of live())

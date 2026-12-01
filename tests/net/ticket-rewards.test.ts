@@ -146,3 +146,20 @@ describe('online shop refusals', () => {
     expect(text).not.toContain('The Terminal is offline');
   });
 });
+
+describe('online wallet refresh after an exchange', () => {
+  it('a refresh asked for too soon is done once the limit allows, not dropped', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.balances.set('a', 300);
+    w.send('a', OP.WALLET, {});
+    w.ticks(1);
+    expect(view.player.currencies.tickets).toBe(300);
+    // A second exchange answers a moment later; the hub now holds less.
+    w.io.balances.set('a', 200);
+    w.send('a', OP.WALLET, {});
+    w.ticks(NET.walletRefreshMinTicks + 1);
+    expect(view.player.currencies.tickets).toBe(200);
+  });
+});
