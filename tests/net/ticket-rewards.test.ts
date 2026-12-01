@@ -1,8 +1,131 @@
 /** Online Ticket rewards on the world host: quest earns, cap room, shop refusals, wallet reads. */
 import { describe, expect, it } from 'vitest';
+import { NET } from '../../src/config/balance';
 import { OP } from '../../src/net/protocol';
+import { grantQuestTickets } from '../../src/sim/ledger';
 import { walletError } from '../../src/sim/terminal';
 import { testWorld } from './helpers';
+
+const TUTORIAL_USD = 669; // round(sqrt(669)) = 26 Tickets
+
+/** Earn replies that follow the hub's whole-or-nothing session cap (200 for this hub session). */
+function hubCaps(w: ReturnType<typeof testWorld>): void {
+  let used = 0;
+  w.io.earnReply = (amount) => {
+    if (used + amount > 200)
+      return { error: 'session_ticket_cap', sessionCapLeft: 200 - used, capLeft: 200 - used };
+    used += amount;
+    return {};
+  };
+}
+
+describe('online quest Ticket rewards', () => {
+  it('a quest reward refused by the session cap is paid in the next hub session', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'session_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    expect(view.player.ledger.questEarns[0].status).toBe('capped');
+
+    // The player leaves for the hub and comes back through a new portal visit (a new sid).
+    w.io.earnReply = () => ({});
+    w.leave('a');
+    w.ticks(NET.logoutGraceTicks + 2);
+    expect(w.host.viewOf('a')).toBeUndefined();
+    w.join('a', 'a', true, 'sid-a-2');
+    w.ticks(2);
+    const quest = w.io.earns.filter((e) => e.reason === 'pb_quest');
+    expect(quest).toHaveLength(2);
+    expect(quest[1].key).toBe(quest[0].key);
+    expect(quest[1].amount).toBe(26);
+    const again = w.host.viewOf('a')!;
+    expect(again.player.ledger.questEarns[0].status).toBe('acked');
+    expect(again.player.currencies.tickets).toBe(26);
+  });
+
+  it('a reconnect inside the logout grace with a new sid also retries a capped reward', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'session_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    w.io.earnReply = () => ({});
+    w.leave('a');
+    w.ticks(1);
+    w.join('a', 'a', true, 'sid-a-2');
+    w.ticks(2);
+    expect(w.io.earns.filter((e) => e.reason === 'pb_quest')).toHaveLength(2);
+    expect(view.player.ledger.questEarns[0].status).toBe('acked');
+  });
+
+  it('a capped reward is not resent in the same hub session', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'session_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(NET.ticketFlushEveryTicks * 2);
+    expect(w.io.earns.filter((e) => e.reason === 'pb_quest')).toHaveLength(1);
+    expect(view.player.ledger.questEarns[0].status).toBe('capped');
+  });
+
+  it('a reward the hub refuses for good leaves the wallet at the server balance', () => {
+    const w = testWorld();
+    w.join('a');
+    w.io.balances.set('a', 40);
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = () => ({ error: 'amount_over_rule' });
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    expect(view.player.ledger.questEarns[0].status).toBe('acked');
+    expect(view.player.currencies.tickets).toBe(40);
+  });
+});
+
+describe('online cap room', () => {
+  it('a paid quest reward shrinks the room the next stream batch is sized to', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    hubCaps(w);
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    expect(view.player.ledger.questEarns[0].status).toBe('acked');
+    view.player.ledger.streams.pb_drop.pending = 500;
+    w.ticks(NET.ticketFlushEveryTicks + 1);
+    const drops = w.io.earns.filter((e) => e.reason === 'pb_drop');
+    expect(drops[0]?.amount).toBe(174);
+    expect(view.player.ledger.batches.pb_drop).toBeUndefined();
+    expect(w.io.balances.get('a')).toBe(200);
+  });
+
+  it('a capped quest reward is sent before stream batches in the next session', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'session_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    w.leave('a');
+    w.ticks(NET.logoutGraceTicks + 2);
+    // Plenty of stream Tickets wait too; the one-off reward must not lose the room to them.
+    const saved = w.io.storage.get('a')!.data as {
+      player: { ledger: { streams: Record<string, { pending: number }> } };
+    };
+    saved.player.ledger.streams.pb_drop.pending = 1000;
+    hubCaps(w);
+    w.join('a', 'a', true, 'sid-a-2');
+    w.ticks(NET.ticketFlushEveryTicks + 2);
+    const again = w.host.viewOf('a')!;
+    expect(again.player.ledger.questEarns[0].status).toBe('acked');
+    const drops = w.io.earns.filter((e) => e.reason === 'pb_drop');
+    expect(drops.at(-1)?.amount).toBe(174);
+    expect(w.io.balances.get('a')).toBe(200);
+  });
+});
 
 describe('online shop refusals', () => {
   it("the hub's insufficient_tickets reads as not enough Tickets", () => {

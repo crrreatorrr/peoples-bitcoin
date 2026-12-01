@@ -142,13 +142,14 @@ export function testWorld(opts: { worldNo?: number; matchId?: string; io?: FakeI
     inbox,
     kicked,
     presence: (uid: string) => presences.get(uid)!,
-    join(uid: string, username = uid, hello = true) {
+    /** `sid` is the hub game session (a new portal visit brings a new one). */
+    join(uid: string, username = uid, hello = true, sid = `sid-${uid}`) {
       const p: Presence = { userId: uid, sessionId: `sess-${uid}-${presences.size}`, username };
       io.users.set(uid, username);
       const verdict = host.joinAttempt(p, {
         scope: 'game',
         game: 'peoples-bitcoin',
-        sid: `sid-${uid}`,
+        sid,
       });
       if (!verdict.accept) return verdict;
       presences.set(uid, p);
