@@ -1417,5 +1417,5 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   player in the world already shows gets the next free "Citizen ####", so a PM by name has one
   recipient. A username shaped like "Citizen ####" gets a fallback of its own. A PM to another
   world resolves the username and is delivered only if that account's nameplate is the name
-  typed; otherwise it reads as offline (a Citizen can be PMed in their own world, or as a
-  friend's reply).
+  typed; otherwise it reads as offline. A Citizen can be PMed only from their own world (as
+  before: no lookup goes from a Citizen number to an account).
