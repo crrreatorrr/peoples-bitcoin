@@ -837,10 +837,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   function joinOne(p: Presence): void {
     const existing = sessions.get(p.userId);
     if (existing) {
-      // A reconnect (or a second tab): the newest connection wins.
-      if (existing.presence && existing.presence.sessionId !== p.sessionId) {
-        send(existing.uid, OP.KICK, { reason: 'superseded' });
-      }
+      // A reconnect (or a second tab): the newest connection wins. No KICK here: sends go by user
+      // id, which the shell already maps to the new presence, so it would hit the winner. The old
+      // connection's messages are ignored from now on (see `message`).
       existing.presence = p;
       existing.graceUntil = null;
       existing.helloed = false;
@@ -850,7 +849,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     const sid = pendingSid.get(p.userId) ?? '';
     pendingSid.delete(p.userId);
-    let loaded: { data: unknown; version: string } | null = null;
+    let loaded: { data: unknown; version: string } | null;
     try {
       loaded = io.loadCharacters([p.userId])[p.userId] ?? null;
     } catch (err) {

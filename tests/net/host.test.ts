@@ -135,6 +135,19 @@ describe('world host', () => {
     expect(w.host.size()).toBe(0);
   });
 
+  it('a second connection for the same account is not kicked as superseded', () => {
+    // Sends go by user id, and the shell maps the id to the newest presence, so a KICK here
+    // would land on the connection that just won.
+    const w = testWorld();
+    w.join('a');
+    w.take('a');
+    w.join('a'); // a new presence (new sessionId) while the first is still connected
+    w.ticks(1);
+    expect(w.take('a', OP.KICK)).toHaveLength(0);
+    expect(w.kicked).not.toContain('a');
+    expect(w.host.viewOf('a')).toBeDefined();
+  });
+
   it('a dropped connection resumes the same character within the grace period', () => {
     const w = testWorld();
     w.join('a');
