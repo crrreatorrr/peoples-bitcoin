@@ -1407,3 +1407,9 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
 - **The Archmage's Staff is worth 0** (was 2690). It is "lent indefinitely" and has no other
   source, so it now behaves like the other quest rewards: it stays with you on death, cannot be
   sold or traded, and a free reissue can never be turned into Tickets.
+- **A shared boss is beaten for everyone who hurt it.** Online, a boss outside a private
+  instance is multi-way, but only the player who landed the last hit got its `boss:` unlock (the
+  barricade it guards) and the quest kill step. Now every player who damaged it and is still in
+  the zone gets both. The loot is still the top damager's alone (as before), and one kill moves
+  the market at most once.
+- **Dying cancels a teleport that is still charging,** so the death pile is where you fell.

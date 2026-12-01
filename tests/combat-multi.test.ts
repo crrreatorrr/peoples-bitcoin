@@ -70,6 +70,24 @@ describe('multi-player combat', () => {
     }
   });
 
+  it('a shared boss counts as defeated for everyone who hurt it; the loot stays the top damager’s', () => {
+    const { world, ctx, views, zone } = trenches(['a', 'b', 'c']);
+    const e = newEnemy('e900', 'enemy_rogue_process', 20, 112, content(), false);
+    zone.enemies.push(e);
+    e.hp = 10;
+    world.economy.recentBossWins = 0;
+    damageEnemy(views.b, ctx, e, 7, []);
+    damageEnemy(views.a, ctx, e, 3, []); // a lands the last hit; b did more
+    expect(e.respawnAt).not.toBeNull();
+    expect(views.a.player.unlocks).toContain('boss:enemy_rogue_process');
+    expect(views.b.player.unlocks).toContain('boss:enemy_rogue_process');
+    expect(views.c.player.unlocks).not.toContain('boss:enemy_rogue_process'); // never hit it
+    for (const g of zone.groundItems) expect(g.owner).toBe('b');
+    expect(world.economy.recentBossWins).toBe(1); // one kill moves the market once
+    const toB = runWorldTick(world, ctx, {}).b;
+    expect(messages(toB).join(' ')).toMatch(/Rogue Process is defeated/i);
+  });
+
   it('a death pile is never public', () => {
     const { world, ctx, views, zone } = trenches(['a', 'b']);
     views.a.player.inventory[0] = { itemId: 'item_rounds', qty: 10 };

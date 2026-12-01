@@ -314,28 +314,53 @@ function killEnemy(
   if (player.sproto?.target === enemy.id) player.sproto.target = null;
   if (enemy.temp) state.zone.enemies = state.zone.enemies.filter((e) => e !== enemy);
 
+  // A boss (multi-way) counts as beaten for everyone who hurt it and is still here.
+  const credited = def.boss ? [state, ...helpers(state, enemy)] : [state];
   // The top damager owns the loot (OSRS); it is their private drop for a while.
   const looter = lootOwner(state, enemy);
   dropLoot(looter, ctx, def, enemy, looter === state ? events : null);
   if (def.boss) {
     const flag = `boss:${def.id}`;
-    if (!player.unlocks.includes(flag)) {
-      player.unlocks.push(flag);
+    let firstWin = false;
+    for (const view of credited) {
+      if (view.player.unlocks.includes(flag)) continue;
+      view.player.unlocks.push(flag);
+      firstWin = true;
       // Only bosses guarding a barricade open a way forward.
       const opens = ctx.content.zones.get(state.zone.id)?.objects.some((o) => o.requires === flag);
-      events.push({
+      (view === state ? events : mailbox(view)).push({
         type: 'message',
         kind: 'levelup',
         text: `${def.name} is defeated!${opens ? ' The way forward is open.' : ''}`,
       });
-      // Only a first win moves the market; a respawning boss can't be farmed for it.
-      state.economy.recentBossWins += 1;
     }
+    // Only a first win moves the market, once per kill; a respawning boss can't be farmed for it.
+    if (firstWin) state.economy.recentBossWins += 1;
     // Its adds lose their mother.
     const owner = addOwner(enemy);
     state.zone.enemies = state.zone.enemies.filter((e) => !e.temp || e.owner !== owner);
   }
-  progressQuests(state, ctx, { type: 'kill', enemy: def.id }, events);
+  for (const view of credited) {
+    progressQuests(
+      view,
+      ctx,
+      { type: 'kill', enemy: def.id },
+      view === state ? events : mailbox(view),
+    );
+  }
+}
+
+/** Everyone but the killer who damaged `enemy` and is still in its zone, in join order. */
+function helpers(state: GameState, enemy: EnemyInstance): GameState[] {
+  const by = enemy.damageBy;
+  if (!by) return [];
+  const out: GameState[] = [];
+  for (const pid of state.world.joinSeq) {
+    if (pid === state.pid || !((by[pid] ?? 0) > 0)) continue;
+    const view = viewFor(state.world, pid);
+    if (view.player && view.zone === state.zone) out.push(view);
+  }
+  return out;
 }
 
 /** The view of whoever did the most damage and is still in this zone, else the killer. */
