@@ -1096,6 +1096,11 @@ async function boot(): Promise<void> {
     if (online) online.dispose();
     else if (!frozen) hub.checkpoint();
   });
+  // pagehide left the world, so a page restored from the back/forward cache has no connection
+  // (and no "disconnected" screen, since dispose dropped that listener): start again from the top.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && online) location.reload();
+  });
   document.addEventListener('visibilitychange', () => {
     if (!frozen && !online && document.hidden) hub.checkpoint();
   });
