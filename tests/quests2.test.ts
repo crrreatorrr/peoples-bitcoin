@@ -289,7 +289,11 @@ describe('The Way Out', () => {
     give(state, 'item_scrap_hash', 5);
     talk(state, ctx, 'npc_morelight');
     expect(state.player.quests.quest_way_out.done).toEqual(['briefing']);
-    answer(state, ctx, 0); // "Let's get out of here."
+    answer(state, ctx, 0); // "The Money." pins the red thread
+    expect(state.player.quests.quest_way_out.done).toContain('corkboard');
+    expect(countItem(state.player.inventory, 'item_pin_red')).toBe(1);
+    talk(state, ctx, 'npc_morelight');
+    answer(state, ctx, 0); // "Let's go find Tartaria."
     useOn(
       state,
       ctx,

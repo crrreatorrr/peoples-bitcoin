@@ -88,7 +88,8 @@ import { InventoryPanel, type InventoryMode } from './ui/inventory';
 import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
-import { buildSettingsPanel } from './ui/settings';
+import { ExchangeSettings } from './ui/exchangeDesk';
+import { buildSettingsPanel, type SoundControls } from './ui/settings';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
@@ -108,6 +109,7 @@ import { CombatTab, EquipmentTab, SummoningTab } from './ui/tabs';
 import { TerminalWindow } from './ui/terminal';
 import { Tooltip, type TargetKind } from './ui/tooltips';
 import './styles.css';
+import './ui/exchangeMenu.css';
 
 interface EntityInfo {
   id: string;
@@ -164,10 +166,47 @@ async function boot(): Promise<void> {
     controlsScreen.open();
   };
 
+  // Sound effects are synthesised; browsers keep them silent until the first click or key.
+  const audioStore = browserStorage();
+  const sfx = new Sfx(loadAudioSettings(audioStore), audioStore, browserAudioContext);
+  const unlockAudio = () => sfx.unlock();
+  window.addEventListener('pointerdown', unlockAudio, { capture: true });
+  window.addEventListener('keydown', unlockAudio, { capture: true });
+  const soundChanges = new EventTarget();
+  const sound: SoundControls = {
+    get volume() {
+      return sfx.volume;
+    },
+    get muted() {
+      return sfx.muted;
+    },
+    step: AUDIO.volumeStep,
+    setVolume: (v) => {
+      sfx.setVolume(v);
+      soundChanges.dispatchEvent(new Event('change'));
+    },
+    setMuted: (m) => {
+      sfx.setMuted(m);
+      soundChanges.dispatchEvent(new Event('change'));
+    },
+    onChange: (listener) => soundChanges.addEventListener('change', listener),
+    preview: () => {
+      sfx.unlock();
+      sfx.play('purchase');
+    },
+  };
+  const exchangeSettings = new ExchangeSettings({
+    overlays,
+    controls,
+    sound,
+    bindings: openControls,
+  });
+
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
   const session: OnlineSession | null = await chooseOnline(content, bridge, clockNow, {
     show: takeMainMenuRequest(sessionStore()),
+    settings: () => exchangeSettings.open('Exchange floor'),
     hub: () => bridge.exit('exit_to_hub'),
     controls: openControls,
   });
@@ -188,12 +227,6 @@ async function boot(): Promise<void> {
     if (!frozen) driver.queue(intent);
   };
 
-  // Sound effects are synthesised; browsers keep them silent until the first click or key.
-  const audioStore = browserStorage();
-  const sfx = new Sfx(loadAudioSettings(audioStore), audioStore, browserAudioContext);
-  const unlockAudio = () => sfx.unlock();
-  window.addEventListener('pointerdown', unlockAudio, { capture: true });
-  window.addEventListener('keydown', unlockAudio, { capture: true });
   const chat = new Chat($('#chatbox'), PRESIDENT_NAME, (text) => queue({ type: 'chat', text }));
   if (loaded) greet(chat, loaded.status, saveOwner);
   else greetOnline(chat, session!);
@@ -621,22 +654,17 @@ async function boot(): Promise<void> {
             () => pauseMenu.leaveVia(() => leaveFor('hub')),
             online !== null,
             () => feedback.handle.open(),
+            sound,
             {
-              get volume() {
-                return sfx.volume;
-              },
-              get muted() {
-                return sfx.muted;
-              },
-              step: AUDIO.volumeStep,
-              setVolume: (v) => sfx.setVolume(v),
-              setMuted: (m) => sfx.setMuted(m),
-              preview: () => {
-                sfx.unlock();
-                sfx.play('purchase');
-              },
+              openDesk: () =>
+                exchangeSettings.open(
+                  worldSeal,
+                  undefined,
+                  online ? undefined : () => pauseClock.hold(),
+                ),
+              mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
+              controls: openControls,
             },
-            { mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')), controls: openControls },
           ),
         ),
       },
@@ -661,16 +689,19 @@ async function boot(): Promise<void> {
     requestMainMenu(sessionStore());
     location.reload();
   }
+  const worldSeal = session ? 'World ' + session.world + ' · Live' : 'Offline · Paused';
   const testWorld = online !== null && choiceFromUrl(location.href) !== null;
   const pauseMenu = new PauseMenu({
     overlays,
-    online: online !== null,
+    world: session?.world ?? null,
     leaveWarning: testWorld ? 'This test world is not saved. Leave it?' : null,
     pause: () => pauseClock.hold(),
-    settings: () => {
-      sidePanel.select('settings');
-      if (pad.lastDevice !== 'pointer') pad.focusPanel();
-    },
+    settings: () =>
+      exchangeSettings.open(worldSeal, () => {
+        pauseMenu.close();
+        sidePanel.select('settings');
+        if (pad.lastDevice !== 'pointer') pad.focusPanel();
+      }),
     mainMenu: () => leaveFor('main'),
     hub: () => leaveFor('hub'),
     controls: openControls,

@@ -2205,5 +2205,80 @@
     "placeholder": "prop",
     "color": "#9a9488",
     "height": 0.7
+  },
+  "lore_corkboard": {
+    "placeholder": "prop",
+    "color": "#8a5a32",
+    "height": 1.1
+  },
+  "lore_portraits": {
+    "placeholder": "prop",
+    "color": "#c4b48a",
+    "height": 1.4
+  },
+  "prop_goggles": {
+    "placeholder": "prop",
+    "color": "#7eb6d6",
+    "height": 0.25
+  },
+  "icon_pin_red": {
+    "placeholder": "icon",
+    "color": "#a33b3b",
+    "label": "R"
+  },
+  "icon_pin_blue": {
+    "placeholder": "icon",
+    "color": "#3b5ea3",
+    "label": "B"
+  },
+  "icon_pin_grey": {
+    "placeholder": "icon",
+    "color": "#6a6e74",
+    "label": "G"
+  },
+  "icon_pin_gold": {
+    "placeholder": "icon",
+    "color": "#c9a25a",
+    "label": "G"
+  },
+  "icon_pin_black": {
+    "placeholder": "icon",
+    "color": "#2a2a2e",
+    "label": "K"
+  },
+  "icon_space_goggles": {
+    "placeholder": "icon",
+    "color": "#7eb6d6",
+    "label": "G"
+  },
+  "npc_mr_grey": {
+    "placeholder": "humanoid",
+    "look": {
+      "skin": "#c8c8c8",
+      "hair": "#c8c8c8",
+      "hairStyle": "bald",
+      "top": "#6a6e74",
+      "shirt": "#d0d0d0",
+      "tie": "#3a3a3a",
+      "pants": "#4a4e52",
+      "shoes": "#1a1a1a",
+      "glasses": "shades"
+    }
+  },
+  "npc_mr_grey_plus_one": {
+    "placeholder": "humanoid",
+    "scale": 1.05,
+    "look": {
+      "skin": "#b8b8b8",
+      "hair": "#b8b8b8",
+      "hairStyle": "bald",
+      "top": "#5a5e64",
+      "shirt": "#e8e8e8",
+      "tie": "#2a2a2a",
+      "pants": "#3a3e42",
+      "shoes": "#111111",
+      "glasses": "aviators",
+      "coat": "#7a7e84"
+    }
   }
 }

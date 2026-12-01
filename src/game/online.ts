@@ -74,7 +74,7 @@ async function join(
 ): Promise<OnlineDriver> {
   for (let attempt = 0; ; attempt++) {
     const driver = new OnlineDriver(content, START_ZONE_ID, transport, clock);
-    let stopWaiting = () => {};
+    let clearWelcome = () => {};
     try {
       const welcomed = new Promise<void>((resolve, reject) => {
         const done = () => {
@@ -82,7 +82,7 @@ async function join(
           stopKick();
           stopWelcome();
         };
-        stopWaiting = done;
+        clearWelcome = done;
         const timer = setTimeout(() => {
           done();
           reject(new Error('timeout'));
@@ -100,13 +100,10 @@ async function join(
           resolve();
         }
       });
-      await transport.join(matchId);
-      await welcomed;
+      await Promise.all([transport.join(matchId), welcomed]);
       return driver;
     } catch (err) {
-      // A join that failed before WELCOME leaves `welcomed` unawaited: stop its timeout, or it
-      // rejects later as an unhandled rejection (counted by the crash guard).
-      stopWaiting();
+      clearWelcome();
       driver.dispose();
       const code = err instanceof Error ? err.message : String(err);
       if (code.includes('already_online') && attempt < ALREADY_ONLINE_RETRIES) {
@@ -122,6 +119,7 @@ async function join(
 export interface MainMenuOptions extends StandardActions {
   /** The player chose "Main menu": show it even offline or in the test world. */
   show: boolean;
+  settings(): void;
 }
 
 /** World select until the player joins a world (or picks offline: null). */
@@ -133,8 +131,8 @@ export async function chooseOnline(
 ): Promise<OnlineSession | null> {
   const transport = await transportFor(content, bridge);
   if (!transport) {
-    // Standalone: the main menu only when asked for; it offers Play and the standard options.
-    if (menu?.show) {
+    // Standalone visitors enter the floor through the offline practice office.
+    if (menu) {
       const select = new WorldSelect(null, SIM_VERSION, menu);
       await select.choose();
       select.close();

@@ -1352,3 +1352,28 @@ curve are what DESIGN.md §7 asks for, and no requirement was out of line. The 3
 51 to 70 because the Extractor could not be beaten with the Mace below 70. He now can at 60 (the
 Mace's level), which is 273,742 XP against 737,627: scripted players that train to the levels
 above finish The Hatchery in 33 to 35 game hours instead of 55 to 58.
+
+## Exchange Floor and broker’s desk (2026-12-01)
+
+- Three illustrated pits fit on one floor. Extra groups of worlds get their own floor; Refresh, Quick join and the remembered world use the whole directory. Choosing a pit sets a selection, and the join plaque commits it. Only directory data supplies counts and admission.
+- Standalone visitors start in the exchange with access to the practice office. An explicitly requested test world still enters directly. Portrait screens use the same pit artwork in a vertical register with reachable controls.
+- The broker’s desk holds offline time through Settings and remapping. A numbered live badge identifies an online session; the simulation keeps running. More settings leads to the existing HUD with its account, friend, save and test-world tools.
+
+## Story dialogue (2026-12-01)
+
+The approved dialogue document is in the game. Defaults taken where it left a choice open:
+
+- The first-day landslide menu is in. Choosing "Just tell me where the money went." skips the corkboard feeling and continues into the pillars speech, because an option's lines play and then the lines after the menu. The other two choices hear the feeling first.
+- Press briefing lines are the front of Doctor Merge's `prep` variant. The three shipped prep sentences stay after them. There is no `step: ["briefing"]` variant, because Talk-to finishes that step before the lines are chosen.
+- The Inducer's "Now walk away slowly." moved onto the new reply, so he does not say it twice.
+- Corkboard Council is a choice step on The Way Out, after the briefing talk and before "Are you sure?". A talk step would be finished before its own lines could play. Each thread hands a value-0 pin. The next talk with Morelight opens with one line of that color, then the shipped leave-or-wait menu.
+- The corkboard and the Hall of Presidents are examine-only scenery in the Treasury (the board beside Morelight, the portraits in the west hall). They do not block walking.
+- The Two Greys stand in the west garden from the first day. Spawns can require an unlock, not "quest started", and the seating chart already names them. The dialogue box has one speaker, so each Grey says his own lines from the shared scene.
+- Space Goggles are a Take on the south lawn, once, if you are not already holding them (pack, bank, worn, or on the ground). Using them on the Lockdown Act draft shows Section Four: the election will run again. The third redaction stays black. They are not a quest requirement and they are not worn.
+- The Pundit's new hurt line is in. His defeat bank was left as shipped, because the aggro bank already says "Stay calm! Stay inside! Stay tuned!"
+- The Warden gained the Stay hurt line. No bark fills the third redaction.
+- Scout's "First time in four hundred days" and the seated Captain's "four hundred days of sitting" stay as shipped. The document marked them existing. The tutorial summary is the line that was flagged, and it now says four hundred and twelve.
+- The Tartarian tablet still says "WE MADE ONE BILLION TICKETS". The document said to change that only if asked.
+- No new sentence was written for Dev Yolk, the gala, or the bunker. Those sections already said the thing, and the document did not give a new line.
+- Sprotel, the white rabbit, the V Coin, and the eight dark stars are not in this game. Awakening mode was left as the debug track.
+- `SPROTO_SCRIPTS.md` was not edited. The `robot` head type in `src/render/actors.ts` was not renamed.

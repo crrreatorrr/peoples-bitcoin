@@ -27,8 +27,8 @@ import { drink, expireBoosts } from './boosts';
 import { eat, equipFromInventory, setStyle, unequip } from './equipment';
 import { tickGathering, tickProcessing } from './gathering';
 import { interactionTiles, isCardinallyAdjacent, type Footprint } from './grid';
-import { despawnGroundItems, dropToGround, takeGroundItem } from './ground';
-import { swapSlots } from './inventory';
+import { despawnGroundItems, dropToGround, giveItem, takeGroundItem } from './ground';
+import { countItem, swapSlots } from './inventory';
 import { stepNpcs } from './npcs';
 import { findPath } from './pathfinding';
 import { metFlag, npcLines, progressQuests } from './quests';
@@ -386,8 +386,36 @@ function stepActions(state: GameState, ctx: SimContext, events: SimEvent[]): voi
       break;
     }
     default:
+      if (def.pickup && action.action === 'Take') {
+        takePickup(state, ctx, def.pickup, events);
+        break;
+      }
       events.push({ type: 'message', kind: 'game', text: 'Nothing interesting happens.' });
   }
+}
+
+/** A scenery Take: one copy, if it is not already in the pack, the bank, worn, or on the ground. */
+function holdsItem(state: GameState, itemId: string): boolean {
+  const player = state.player;
+  if (countItem(player.inventory, itemId) > 0 || countItem(player.bank, itemId) > 0) return true;
+  if (Object.values(player.equipment).some((slot) => slot?.itemId === itemId)) return true;
+  const zones = [state.zone, ...Object.values(state.otherZones)];
+  return zones.some((zone) => zone.groundItems.some((pile) => pile.itemId === itemId));
+}
+
+function takePickup(
+  state: GameState,
+  ctx: SimContext,
+  pickup: { item: string; message: string },
+  events: SimEvent[],
+): void {
+  const name = ctx.content.items.get(pickup.item)?.name ?? 'that';
+  if (holdsItem(state, pickup.item)) {
+    events.push({ type: 'message', kind: 'game', text: `You already have the ${name}.` });
+    return;
+  }
+  giveItem(state, ctx, pickup.item, 1, events);
+  events.push({ type: 'message', kind: 'game', text: pickup.message });
 }
 
 /**

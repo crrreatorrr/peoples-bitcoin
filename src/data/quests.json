@@ -300,7 +300,7 @@
         }
       }
     ],
-    "summary": "Four hundred days ago Treasurer Bickworth bought the wrong coin, the Bureau forecast a crash, and the gates sealed: the Lockdown. Officially, an accident. Today you were sworn in. Morelight will show you how to earn your way back up, and why the pillars look so old."
+    "summary": "Four hundred and twelve days ago Treasurer Bickworth bought the wrong coin, the Bureau forecast a crash, and the gates sealed: the Lockdown. Officially, an accident. Today you were sworn in. Morelight will show you how to earn your way back up, and why the pillars look so old."
   },
   {
     "id": "quest_bunker",
@@ -1062,6 +1062,34 @@
         },
         "hint": {
           "npc": "npc_morelight"
+        }
+      },
+      {
+        "id": "corkboard",
+        "text": "Choose which thread Morelight pins for the door.",
+        "trigger": {
+          "type": "choice",
+          "ids": ["thread_red", "thread_blue", "thread_grey", "thread_gold", "thread_black"]
+        },
+        "hint": {
+          "npc": "npc_morelight"
+        },
+        "choiceRewards": {
+          "thread_red": {
+            "items": [{ "item": "item_pin_red", "qty": 1 }]
+          },
+          "thread_blue": {
+            "items": [{ "item": "item_pin_blue", "qty": 1 }]
+          },
+          "thread_grey": {
+            "items": [{ "item": "item_pin_grey", "qty": 1 }]
+          },
+          "thread_gold": {
+            "items": [{ "item": "item_pin_gold", "qty": 1 }]
+          },
+          "thread_black": {
+            "items": [{ "item": "item_pin_black", "qty": 1 }]
+          }
         }
       },
       {
