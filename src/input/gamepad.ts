@@ -192,6 +192,11 @@ export class GamepadInput {
     }
     // Capture phase: menu keys are handled before the game's own shortcuts see them.
     window.addEventListener('keydown', (e) => this.onKey(e), { capture: true });
+    // Native Tab and arrow/controller navigation share one focused control on menu screens.
+    window.addEventListener('focusin', (e) => {
+      if (e.target instanceof HTMLButtonElement && e.target.closest('.world-select'))
+        this.setFocus(e.target);
+    });
     window.addEventListener('gamepadconnected', () => this.poll(performance.now()));
   }
 
@@ -467,7 +472,11 @@ export class GamepadInput {
       if (hit) return hit;
     }
     if (scope.kind === 'overlay') {
-      return list.find((el) => el.matches('.world-row')) ?? list[0] ?? null;
+      return (
+        list.find((el) => el.matches('.exchange-pit[aria-pressed="true"], .world-row')) ??
+        list[0] ??
+        null
+      );
     }
     if (scope.kind === 'window') {
       const inWindow = list.filter((el) => scope.roots[0].contains(el));
@@ -482,7 +491,8 @@ export class GamepadInput {
   /** Keeps focus on a live element of the scope: a re-rendered list keeps the same spot. */
   private keepFocus(scope: Scope): void {
     const el = this.focused;
-    const ok = el && visible(el) && scope.roots.some((r) => r.contains(el));
+    const ok =
+      el && !el.matches(':disabled') && visible(el) && scope.roots.some((r) => r.contains(el));
     if (ok && !this.preferred) return;
     const list = this.candidates(scope);
     if (this.preferred) {
@@ -509,6 +519,8 @@ export class GamepadInput {
     if (this.ringShown) this.hooks?.hideTooltip();
     if (!el) return;
     el.classList.add('pad-focus');
+    if (this.ringShown && el instanceof HTMLButtonElement && el.closest('.world-select'))
+      el.focus({ preventScroll: true });
     this.lastFocusBox = boxOf(el);
     if (el.matches('.inv-slot')) this.lastInvSlot = Number(el.dataset.slot) || 0;
     if (this.ringShown) this.present(el);

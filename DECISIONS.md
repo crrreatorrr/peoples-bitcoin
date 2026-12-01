@@ -1352,3 +1352,9 @@ curve are what DESIGN.md §7 asks for, and no requirement was out of line. The 3
 51 to 70 because the Extractor could not be beaten with the Mace below 70. He now can at 60 (the
 Mace's level), which is 273,742 XP against 737,627: scripted players that train to the levels
 above finish The Hatchery in 33 to 35 game hours instead of 55 to 58.
+
+## Exchange Floor and broker’s desk (2026-12-01)
+
+- Three illustrated pits fit on one floor. Extra groups of worlds get their own floor; Refresh, Quick join and the remembered world use the whole directory. Choosing a pit sets a selection, and the join plaque commits it. Only directory data supplies counts and admission.
+- Standalone visitors start in the exchange with access to the practice office. An explicitly requested test world still enters directly. Portrait screens use the same pit artwork in a vertical register with reachable controls.
+- The broker’s desk holds offline time through Settings and remapping. A numbered live badge identifies an online session; the simulation keeps running. More settings leads to the existing HUD with its account, friend, save and test-world tools.

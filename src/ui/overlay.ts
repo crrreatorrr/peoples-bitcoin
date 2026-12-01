@@ -15,6 +15,11 @@ export interface Overlay {
 export class OverlayStack {
   private readonly stack: Overlay[] = [];
   private listening = false;
+  private readonly openers = new Map<Overlay, HTMLElement>();
+  private readonly onBack = (event: Event) => {
+    const top = this.stack.at(-1);
+    if (top && event.currentTarget === top.root) top.back();
+  };
 
   get isOpen(): boolean {
     return this.stack.length > 0;
@@ -27,20 +32,25 @@ export class OverlayStack {
   open(overlay: Overlay): void {
     if (this.has(overlay)) return;
     this.listen();
-    // A focused chat line would keep the keys; the menu takes them.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    overlay.root.addEventListener(PAD_BACK_EVENT, () => {
-      if (this.stack.at(-1) === overlay) overlay.back();
-    });
+    if (document.activeElement instanceof HTMLElement)
+      this.openers.set(overlay, document.activeElement);
+    overlay.root.addEventListener(PAD_BACK_EVENT, this.onBack);
     this.stack.push(overlay);
     document.body.append(overlay.root);
+    overlay.root
+      .querySelector<HTMLElement>('button:not([disabled]):not([hidden])')
+      ?.focus({ preventScroll: true });
   }
 
   close(overlay: Overlay): void {
     const at = this.stack.indexOf(overlay);
     if (at < 0) return;
     this.stack.splice(at, 1);
+    overlay.root.removeEventListener(PAD_BACK_EVENT, this.onBack);
     overlay.root.remove();
+    const opener = this.openers.get(overlay);
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    this.openers.delete(overlay);
   }
 
   private listen(): void {
@@ -51,12 +61,33 @@ export class OverlayStack {
       'keydown',
       (e) => {
         const top = this.stack.at(-1);
-        if (!top || e.key !== 'Escape') return;
+        if (!top) return;
+        if (e.key === 'Tab') containTab(top.root, e);
+        if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat && !escapeLeavesFullscreen(document)) top.back();
       },
       { capture: true },
     );
+  }
+}
+
+/** Wrap native Tab navigation to keep keyboard interaction inside the active modal. */
+export function containTab(root: HTMLElement, event: KeyboardEvent): void {
+  const buttons = [
+    ...root.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex="0"]',
+    ),
+  ].filter((el) => el.getClientRects().length);
+  if (!buttons.length) return;
+  const first = buttons[0],
+    last = buttons[buttons.length - 1];
+  if (
+    !root.contains(document.activeElement) ||
+    document.activeElement === (event.shiftKey ? first : last)
+  ) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
   }
 }
