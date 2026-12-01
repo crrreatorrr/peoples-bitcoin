@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Exchange Floor (2026-12-01)
+
+- World selection now uses an illustrated exchange with live occupancy, separate selection and joining, paged listings, and an offline practice office. The world menu and audio/controller settings share a broker’s desk.
+
 ## Unreleased — Boss fairness pass (2026-11-24)
 
 Sim changed: `SIM_VERSION` is now `dd7940baec7a687a`. Online worlds need a fresh

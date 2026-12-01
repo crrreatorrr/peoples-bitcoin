@@ -1,16 +1,9 @@
-/**
- * World select (RuneScape-style list): world number, players out of 100, and
- * a full state, with Quick join (the least full world) and Offline practice. The
- * parody notice shows here too. The last world is remembered locally.
- *
- * It is also the game's main menu: Exit to Hub, Controller settings and Full
- * screen sit under the list. With no way online (`list` null: standalone play
- * after "Main menu") it shows only Play and those options.
- */
 import { PRACTICE_NOTICE } from '../game/offlineShop';
 import { NET } from '../config/balance';
 import { GAME_TITLE, PARODY_NOTICE } from '../config/branding';
 import type { WorldInfo } from '../net/transport';
+import { containTab } from './overlay';
+import { brassButton } from './exchangeDesk';
 import { standardButtons, type StandardActions } from './menuOptions';
 
 const LAST_WORLD_KEY = 'peoples-bitcoin.lastWorld';
@@ -39,127 +32,228 @@ export function leastFull(worlds: WorldInfo[], sim: string): WorldInfo | null {
   return open.sort((a, b) => a.players - b.players || a.world - b.world)[0] ?? null;
 }
 
+const PITS = 3;
+type FloorActions = StandardActions & { settings(): void };
+
+/** Each group of three directory entries occupies the three pits painted on the exchange floor. */
 export class WorldSelect {
-  private readonly root: HTMLElement;
-  private readonly body: HTMLElement;
-  private readonly status: HTMLElement;
-  private resolve: ((c: WorldChoice) => void) | null = null;
+  private readonly root = document.createElement('main');
+  private readonly stage = document.createElement('div');
+  private readonly status = document.createElement('p');
+  private readonly utilities: HTMLButtonElement[] = [];
+  private readonly pits: HTMLButtonElement[] = [];
+  private readonly join: HTMLButtonElement;
+  private readonly quick: HTMLButtonElement;
+  private readonly previous: HTMLButtonElement;
+  private readonly next: HTMLButtonElement;
+  private readonly refreshButton: HTMLButtonElement;
+  private readonly page = document.createElement('span');
+  private readonly offline: HTMLButtonElement;
+  private resolve: ((choice: WorldChoice) => void) | null = null;
   private worlds: WorldInfo[] = [];
+  private selected: WorldInfo | null = null;
+  private group = 0;
+  private loading = false;
+  private request = 0;
 
   constructor(
     private readonly list: (() => Promise<WorldInfo[]>) | null,
     private readonly sim: string,
-    menu?: StandardActions,
+    menu?: FloorActions,
   ) {
-    this.root = document.createElement('div');
-    this.root.className = 'world-select main-menu';
-    const panel = document.createElement('div');
-    panel.className = 'panel';
-    const title = document.createElement('h2');
-    title.textContent = list ? `${GAME_TITLE}: select a world` : GAME_TITLE;
-    const notice = document.createElement('p');
-    notice.className = 'notice';
-    notice.textContent = PARODY_NOTICE;
-    const table = document.createElement('table');
-    const head = document.createElement('thead');
-    head.innerHTML = '<tr><th>World</th><th>Players</th><th></th></tr>';
-    this.body = document.createElement('tbody');
-    table.append(head, this.body);
-    this.status = document.createElement('p');
-    this.status.className = 'status';
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-    const quick = button('Quick join', () => {
-      const w = leastFull(this.worlds, this.sim);
-      if (w) this.pick({ kind: 'world', world: w });
-      else this.setStatus('Every world is full. Try again in a moment.');
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') containTab(this.root, e);
     });
-    const refresh = button('Refresh', () => void this.refresh());
-    const offline = button(list ? 'Offline practice' : 'Play', () =>
-      this.pick({ kind: 'offline' }),
-    );
-    offline.dataset.option = 'play';
-    // With worlds to join, offline play is practice: nothing it does reaches the hub.
-    if (list) offline.title = PRACTICE_NOTICE;
-    if (list) actions.append(quick, refresh, offline);
-    else actions.append(offline);
-    panel.append(title, notice, ...(list ? [table] : []), this.status, actions);
-    if (menu) {
-      const options = document.createElement('div');
-      options.className = 'actions menu-standard';
-      options.append(...standardButtons('main', menu));
-      panel.append(options);
+    this.root.tabIndex = -1;
+    this.root.className = 'world-select main-menu exchange-floor';
+    this.root.setAttribute('aria-label', GAME_TITLE + ' · Exchange floor');
+    this.stage.className = 'floor-stage';
+    const title = document.createElement('h1');
+    title.className = 'exchange-sr';
+    title.textContent = GAME_TITLE + ' · Exchange floor';
+    this.stage.append(title);
+    for (let i = 0; i < PITS; i++) {
+      const pit = brassButton('', () => {
+        const world = this.worlds[this.group * PITS + i];
+        if (!world || !this.joinable(world)) return;
+        this.selected = world;
+        this.paint();
+      });
+      pit.className = 'exchange-pit pit-' + (i + 1);
+      this.pits.push(pit);
+      this.stage.append(pit);
     }
-    this.root.append(panel);
+    this.join = brassButton(
+      '',
+      () => {
+        if (this.selected && this.joinable(this.selected))
+          this.pick({ kind: 'world', world: this.selected });
+        else if (!this.list) this.pick({ kind: 'offline' });
+      },
+      'join',
+    );
+    this.join.className = 'floor-join';
+    this.offline = brassButton('Offline practice', () => this.pick({ kind: 'offline' }), 'play');
+    this.offline.className = 'floor-office';
+    this.offline.title = PRACTICE_NOTICE;
+    this.stage.append(this.join, this.offline);
+    if (menu) {
+      const settings = brassButton('Settings', menu.settings, 'settings');
+      settings.className = 'floor-settings';
+      this.utilities.push(settings);
+      this.stage.append(settings);
+    }
+    const rail = document.createElement('div');
+    rail.className = 'exchange-tools floor-tools';
+    this.previous = brassButton('‹ Previous', () => this.turn(-1));
+    this.next = brassButton('Next ›', () => this.turn(1));
+    this.page.setAttribute('aria-live', 'polite');
+    this.quick = brassButton(
+      'Quick join',
+      () => {
+        const world = leastFull(this.worlds, this.sim);
+        if (world) this.pick({ kind: 'world', world });
+      },
+      'quick',
+    );
+    this.refreshButton = brassButton('Refresh worlds', () => void this.refresh());
+    if (list) rail.append(this.previous, this.page, this.next, this.quick, this.refreshButton);
+    if (menu) {
+      const standard = standardButtons('main', menu);
+      this.utilities.push(...standard);
+      rail.append(...standard);
+    }
+    this.status.className = 'floor-status';
+    this.status.setAttribute('role', 'status');
+    const notice = document.createElement('p');
+    notice.className = 'floor-notice';
+    notice.textContent = PARODY_NOTICE;
+    this.root.append(this.stage, this.status, rail, notice);
   }
 
-  /** Shows the list until the player picks. */
   choose(message?: string): Promise<WorldChoice> {
     document.body.append(this.root);
-    this.setStatus(message ?? '');
-    void this.refresh();
-    return new Promise((resolve) => (this.resolve = resolve));
+    const choice = new Promise<WorldChoice>((resolve) => (this.resolve = resolve));
+    if (this.list) void this.refresh(message);
+    else {
+      this.setStatus('Standalone play · Offline practice');
+      this.paint();
+    }
+    this.root.focus({ preventScroll: true });
+    return choice;
   }
 
   setStatus(text: string): void {
     this.status.textContent = text;
+    this.status.hidden = !text;
   }
 
   close(): void {
+    this.request++;
     this.root.remove();
   }
 
+  private joinable(world: WorldInfo): boolean {
+    return world.sim === this.sim && world.players < world.max;
+  }
+
   private pick(choice: WorldChoice): void {
-    const r = this.resolve;
+    if (!this.resolve) return;
+    const done = this.resolve;
     this.resolve = null;
+    this.request++;
     if (choice.kind === 'world') rememberWorld(choice.world.world);
-    r?.(choice);
+    this.paint();
+    done(choice);
   }
 
-  private async refresh(): Promise<void> {
+  private turn(by: number): void {
+    this.group = Math.max(0, Math.min(this.group + by, Math.ceil(this.worlds.length / PITS) - 1));
+    const entries = this.worlds.slice(this.group * PITS, (this.group + 1) * PITS);
+    this.selected = entries.find((w) => this.joinable(w)) ?? null;
+    this.paint();
+  }
+
+  private async refresh(message?: string): Promise<void> {
     if (!this.list) return;
-    this.setStatus('Loading worlds...');
+    const id = ++this.request;
+    this.loading = true;
+    this.paint();
+    this.setStatus(message ?? 'Loading worlds…');
     try {
-      this.worlds = await this.list();
-      this.setStatus('');
+      const worlds = await this.list();
+      if (id !== this.request) return;
+      this.worlds = worlds;
+      const last = lastWorld();
+      this.selected =
+        worlds.find((w) => w.matchId === this.selected?.matchId && this.joinable(w)) ??
+        worlds.find((w) => w.world === last && this.joinable(w)) ??
+        worlds.find((w) => this.joinable(w)) ??
+        null;
+      if (this.selected) this.group = Math.floor(worlds.indexOf(this.selected) / PITS);
+      else this.group = Math.max(0, Math.min(this.group, Math.ceil(worlds.length / PITS) - 1));
+      this.setStatus(
+        message ??
+          (!worlds.length
+            ? 'No worlds are listed. Refresh the floor or enter offline practice.'
+            : !this.selected
+              ? 'No world is accepting players. Refresh the floor or enter offline practice.'
+              : ''),
+      );
     } catch (err) {
+      if (id !== this.request) return;
       this.worlds = [];
-      this.setStatus(`Worlds are unavailable (${err instanceof Error ? err.message : 'offline'}).`);
+      this.selected = null;
+      this.group = 0;
+      this.setStatus(
+        'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').',
+      );
     }
-    const last = lastWorld();
-    this.body.replaceChildren(
-      ...this.worlds.map((w) => {
-        const tr = document.createElement('tr');
-        const full = w.players >= w.max;
-        const other = w.sim !== this.sim;
-        tr.className = `world-row${full || other ? ' full' : ''}`;
-        const cells = [
-          `World ${w.world}${w.world === last ? ' (last)' : ''}`,
-          `${w.players} / ${w.max}`,
-          other
-            ? 'Update needed'
-            : full
-              ? 'Full'
-              : w.players >= w.max * NET.overflowAt
-                ? 'Busy'
-                : '',
-        ];
-        for (const c of cells) {
-          const td = document.createElement('td');
-          td.textContent = c;
-          tr.append(td);
-        }
-        if (!full && !other)
-          tr.addEventListener('click', () => this.pick({ kind: 'world', world: w }));
-        return tr;
-      }),
-    );
+    this.loading = false;
+    this.paint();
   }
-}
 
-function button(label: string, run: () => void): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.addEventListener('click', run);
-  return b;
+  private paint(): void {
+    const busy = this.loading || !this.resolve;
+    const last = lastWorld();
+    this.pits.forEach((pit, i) => {
+      const w = this.worlds[this.group * PITS + i];
+      pit.disabled = busy || !w || !this.joinable(w);
+      pit.classList.toggle('vacant', !w);
+      pit.setAttribute('aria-pressed', String(!!w && this.selected?.matchId === w.matchId));
+      const label = document.createElement('span');
+      label.className = 'pit-sign';
+      const name = document.createElement('strong');
+      name.textContent = w ? 'World ' + w.world : 'Closed';
+      const count = document.createElement('small');
+      const availability = !w
+        ? 'No listing'
+        : w.sim !== this.sim
+          ? 'Update needed'
+          : w.players >= w.max
+            ? 'Full'
+            : w.players >= w.max * NET.overflowAt
+              ? 'Busy'
+              : 'Open';
+      count.textContent = w ? w.players + '/' + w.max + ' · ' + availability : availability;
+      label.append(name, count);
+      pit.replaceChildren(label);
+      pit.title = w && w.world === last ? 'Last world played' : '';
+    });
+    this.join.disabled = this.list ? busy || !this.selected : !this.resolve;
+    this.join.textContent = !this.list
+      ? 'Play offline'
+      : this.selected
+        ? 'Join world ' + this.selected.world
+        : 'Floor closed';
+    this.offline.disabled = !this.resolve;
+    for (const button of this.utilities) button.disabled = !this.resolve;
+    this.quick.disabled = busy || !leastFull(this.worlds, this.sim);
+    this.refreshButton.disabled = busy;
+    const pages = Math.ceil(this.worlds.length / PITS);
+    this.previous.hidden = this.next.hidden = this.page.hidden = pages <= 1;
+    this.previous.disabled = busy || this.group === 0;
+    this.next.disabled = busy || this.group >= pages - 1;
+    this.page.textContent = 'Floor ' + (this.group + 1) + ' / ' + pages;
+  }
 }

@@ -9,6 +9,7 @@ export interface SoundControls {
   readonly step: number;
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
+  onChange(listener: () => void): void;
   /** Plays a sample so a change can be heard. */
   preview(): void;
 }
@@ -44,6 +45,7 @@ function buildSoundRow(sound: SoundControls): HTMLElement {
   };
   down.addEventListener('click', nudge(-sound.step));
   up.addEventListener('click', nudge(sound.step));
+  sound.onChange(paint);
   paint();
   row.append(mute, down, up);
   return row;
@@ -51,6 +53,7 @@ function buildSoundRow(sound: SoundControls): HTMLElement {
 
 /** Main menu and Controller settings, which the Settings tab offers next to Exit to Hub. */
 export interface SettingsMenu {
+  openDesk(): void;
   mainMenu(): void;
   controls(): void;
 }
@@ -103,6 +106,13 @@ export function buildSettingsPanel(
   notice.className = 'parody-notice';
   notice.textContent = PARODY_NOTICE;
 
+  if (menu) {
+    const desk = document.createElement('button');
+    desk.className = 'stone-btn';
+    desk.textContent = 'Exchange settings';
+    desk.addEventListener('click', menu.openDesk);
+    el.append(desk);
+  }
   el.append(save, ...standard, ...(onFeedback ? [feedback] : []));
   if (sound) el.append(buildSoundRow(sound));
   el.append(reset, buildTestWorldPanel(online), notice);

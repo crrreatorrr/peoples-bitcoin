@@ -105,6 +105,7 @@ export class LoopbackTransport implements Transport {
   private readonly bots: Presence[] = [];
   private readonly botChat: boolean;
   private readonly director: AwakeningDirector | null = null;
+  private readonly autoLoop: boolean;
   private timer: ReturnType<typeof setInterval> | null = null;
   private joined = false;
   private loops = 0;
@@ -142,9 +143,7 @@ export class LoopbackTransport implements Transport {
         opts.awaken === true ? {} : opts.awaken,
       );
     }
-    if (opts.autoLoop !== false) {
-      this.timer = setInterval(() => this.pump(), 1000 / NET.loopHz);
-    }
+    this.autoLoop = opts.autoLoop !== false;
   }
 
   async listWorlds(): Promise<WorldInfo[]> {
@@ -175,6 +174,8 @@ export class LoopbackTransport implements Transport {
       }
     }
     this.joined = true;
+    if (this.autoLoop && this.timer === null)
+      this.timer = setInterval(() => this.pump(), 1000 / NET.loopHz);
   }
 
   send(op: number, body: unknown): void {

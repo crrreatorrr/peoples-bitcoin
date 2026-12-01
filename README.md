@@ -5,6 +5,10 @@ All currencies are fictional and in-game only. See [DESIGN.md](DESIGN.md) for th
 
 **Status:** Phase 1 sandbox plus the owner's revisions: 10 interconnected skills, the Trading Terminal, combat in The Trenches, Sproto summons, the bunker, an OSRS-style tutorial guided by Morelight, nine quests that lead out of the locked-down Treasury and on to Moonward Academy (a wizard school with staffs that fire COOM), and a low-poly 3D cast made with Higgsfield. **Online worlds of up to 100 players** (0.7.0): world select, other players, RuneScape-style chat, friends and ignore lists, quick-chat and two-screen trading, run server-side on the hub's Nakama; offline play still works. For adults (18+). See `DESIGN.md` → Revisions, [CHANGELOG.md](CHANGELOG.md) and [TODO.md](TODO.md).
 
+## Exchange Floor
+
+Choose a trading pit to see its world number, occupancy and availability, then use **Join world** to enter. **Quick join** picks the least crowded compatible world across the directory. The private office starts offline practice. In game, Esc or the Menu orb opens the broker’s desk. A live world keeps running; offline practice pauses until you return.
+
 ## Run it
 
 Requires Node 20.19+ (developed on Node 22).
@@ -32,11 +36,10 @@ Clicks act on press, like OSRS. The game fills the browser window at any size; e
 has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
 
 - **Game menu:** Esc (once no window is open and the Inventory tab is showing), the ☰ orb above
-  the XP orb, or Menu on a controller. Resume, Settings, Main menu, Exit to Hub, Controller
-  settings, Full screen. Offline it pauses the game; an online world keeps running, and the menu
+  the XP orb, or Menu on a controller. Return to world, Settings, or Leave world for Main menu
+  and Exit to Hub. Controller settings and Full screen sit below the desk. Offline it pauses the game; an online world keeps running, and the menu
   says so. In the test world, Main menu and Exit to Hub ask first (it is not saved).
-- **Main menu** is world select (with a hub session), or offline a screen with Play, Exit to Hub,
-  Controller settings and Full screen. Choosing it from the game saves and reloads into it.
+- **Main menu** is the Exchange Floor. Without a hub session, the large plaque reads Play offline. Choosing it from the game saves and reloads into it.
 - **Controller settings** (game menu, Settings tab, world select, the disconnect screen): every
   key and button and what it does, press-to-bind remapping for the keyboard and the controller (a
   key or button another action had swaps over; Esc or B cancels), the left-stick dead zone and
@@ -147,7 +150,7 @@ fresh and saved on the server (offline saves stay offline).
 - **With a hub session** (entering from the hub portal) the game opens on **world select**: World,
   Players / 100, Quick join (the least full world) and Offline practice. Offline practice never
   writes to the hub: no hub Tickets, Verse exchange, relics or leaderboard XP (the save is in this
-  browser and anyone can edit it). Without a hub session it plays offline as before.
+  browser and anyone can edit it). Without a hub session, enter offline through the office or the Play offline plaque.
 - **`?net=loopback`** (dev): runs a world in the page with bots (`&bots=3`, default 3), so the
   online client can be built and tried without Nakama: `npm run dev`, then
   `http://localhost:5173/play/peoples-bitcoin/?net=loopback&bots=5`. Bots walk and now and then

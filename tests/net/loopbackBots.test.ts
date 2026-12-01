@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LoopbackTransport } from '../../src/net/loopbackTransport';
-import { OP } from '../../src/net/protocol';
+import { OP, PROTOCOL_VERSION } from '../../src/net/protocol';
+import { SIM_VERSION } from '../../src/net/simVersion';
 import { content } from '../helpers';
 
 /** Runs the loopback for `loops` host loops and counts the chat lines we receive. */
@@ -24,4 +25,21 @@ describe('loopback bots', () => {
   it('never chat with chat: false', async () => {
     expect(await chatLines(false, 1500)).toBe(0);
   });
+});
+
+it('delivers the welcome when a world selection retries after leaving a failed attempt', async () => {
+  vi.useFakeTimers();
+  const transport = new LoopbackTransport({ content: content() });
+  try {
+    await transport.leave();
+    const received: number[] = [];
+    transport.onMessage((op) => received.push(op));
+    await transport.join();
+    transport.send(OP.HELLO, { proto: PROTOCOL_VERSION, sim: SIM_VERSION });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(received).toContain(OP.WELCOME);
+  } finally {
+    await transport.leave();
+    vi.useRealTimers();
+  }
 });

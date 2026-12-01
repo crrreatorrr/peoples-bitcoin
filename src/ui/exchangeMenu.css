@@ -1,0 +1,514 @@
+/* The two stages use the original plates. Live text, focus and actions are HTML. */
+.world-select.exchange-floor,
+.world-select.exchange-desk {
+  --cream: #ffe6ae;
+  --brass: #d6a557;
+  --wine: #501b22;
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: center;
+  justify-content: safe center;
+  gap: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  color: var(--cream);
+  background: radial-gradient(ellipse at 50% 32%, #493524, #1c1611 65%, #100e0c);
+  font:
+    500 14px/1.3 system-ui,
+    sans-serif;
+}
+.exchange-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.floor-stage,
+.desk-stage {
+  position: relative;
+  flex: none;
+  container-type: inline-size;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-shadow:
+    0 0 0 1px #714d31,
+    0 12px 32px #07050488;
+}
+.floor-stage {
+  width: min(100%, calc((100dvh - 108px) * 1.777));
+  aspect-ratio: 1672/941;
+  background-image: url('../assets/ui/exchange/floor.webp');
+}
+.desk-stage {
+  width: min(100%, calc(100dvh - 86px));
+  aspect-ratio: 1;
+  background-image: url('../assets/ui/exchange/desk.webp');
+}
+.world-select :where(.floor-stage, .desk-stage) button {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-shadow: none;
+}
+.world-select .floor-stage button:disabled,
+.world-select .desk-stage button:disabled {
+  cursor: default;
+}
+.world-select .floor-stage :is(button:focus-visible, button.pad-focus):not(:disabled),
+.world-select .desk-stage :is(button:focus-visible, button.pad-focus):not(:disabled) {
+  outline: none;
+}
+body:not([data-input='pad']):not([data-input='keys'])
+  .world-select
+  .floor-stage
+  button.pad-focus:not(:focus-visible),
+body:not([data-input='pad']):not([data-input='keys'])
+  .world-select
+  .desk-stage
+  button.pad-focus:not(:focus-visible) {
+  box-shadow: none;
+}
+.exchange-pit,
+.floor-join,
+.floor-office,
+.floor-settings,
+.desk-back {
+  position: absolute;
+}
+.exchange-pit {
+  transform-origin: center;
+}
+.pit-1 {
+  left: 4.6%;
+  top: 35.1%;
+  width: 46.2%;
+  height: 45%;
+  --sign-x: 49.2%;
+  --sign-y: 17.3%;
+  --angle: -2deg;
+  --type: 2.95cqw;
+}
+.pit-2 {
+  left: 53.6%;
+  top: 29%;
+  width: 40.4%;
+  height: 35%;
+  --sign-x: 51.5%;
+  --sign-y: 18.4%;
+  --angle: 5deg;
+  --type: 2.4cqw;
+}
+.pit-3 {
+  left: 30.2%;
+  top: 16.3%;
+  width: 31.2%;
+  height: 16.7%;
+  --sign-x: 48.5%;
+  --sign-y: 30%;
+  --angle: 0deg;
+  --type: 1.93cqw;
+}
+.pit-sign {
+  position: absolute;
+  left: var(--sign-x);
+  top: var(--sign-y);
+  transform: translate(-50%, -50%) rotate(var(--angle));
+  display: grid;
+  padding: 0.18cqw 0.62cqw;
+  gap: 0.06cqw;
+  align-items: center;
+  justify-items: center;
+  color: #ffe4ad;
+  text-transform: uppercase;
+  line-height: 1.03;
+  font:
+    bold var(--type)/1.03 Georgia,
+    serif;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #421b12;
+}
+.pit-sign small {
+  font:
+    bold 0.64em/1.1 system-ui,
+    sans-serif;
+  letter-spacing: 0.005em;
+}
+.pit-sign {
+  border-radius: 3px;
+}
+.exchange-pit[aria-pressed='true'] .pit-sign {
+  box-shadow:
+    0 0 0 2px #fff0ae,
+    0 0 12px #ffca43;
+  background: #611f21;
+}
+.exchange-pit[aria-pressed='true'] .pit-sign::after {
+  content: '✓';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  padding: 0.13em 0.24em;
+  color: #35180c;
+  background: #ffe09b;
+  font:
+    bold 0.66em/1 system-ui,
+    sans-serif;
+  text-shadow: none;
+}
+.exchange-pit:disabled .pit-sign {
+  color: #e1c8ab;
+}
+.world-select .exchange-pit:is(:hover, :focus-visible):not(:disabled) .pit-sign,
+body:is([data-input='pad'], [data-input='keys']) .exchange-pit.pad-focus:not(:disabled) .pit-sign {
+  outline: 3px solid #fff5da;
+  outline-offset: 2px;
+}
+.world-select .floor-join {
+  left: 22.5%;
+  top: 84.5%;
+  width: 54.2%;
+  height: 14.5%;
+  font:
+    bold 4.35cqw/1 Georgia,
+    serif;
+  color: #ffdf9c;
+  text-transform: uppercase;
+}
+.world-select .floor-join:disabled {
+  color: #d6b491;
+}
+.world-select .floor-office {
+  left: 81%;
+  top: 64%;
+  width: 17%;
+  height: 31%;
+}
+.world-select .floor-settings {
+  left: 6%;
+  top: 79%;
+  width: 13%;
+  height: 14%;
+}
+.world-select .floor-office,
+.world-select .floor-settings {
+  font-size: 0;
+}
+.world-select
+  .floor-stage
+  :is(.floor-join, .floor-office, .floor-settings):is(:focus-visible, :hover):not(:disabled),
+body:is([data-input='pad'], [data-input='keys'])
+  .floor-stage
+  :is(.floor-join, .floor-office, .floor-settings).pad-focus,
+.world-select .desk-stage button:is(:focus-visible, :hover):not(:disabled),
+body:is([data-input='pad'], [data-input='keys']) .desk-stage button.pad-focus:not(:disabled) {
+  outline: 3px solid #fff1bf;
+  outline-offset: 1px;
+  background-color: #ffd98c29;
+  box-shadow: 0 0 0 3px #4f2a14;
+}
+.floor-status,
+.floor-notice,
+.desk-note {
+  margin: 0;
+  text-align: center;
+}
+.floor-status {
+  color: #ffe09a;
+  font-weight: 650;
+}
+.floor-notice {
+  color: #d5c7b1;
+  max-width: 95ch;
+  font-size: 12px;
+}
+.exchange-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.world-select .exchange-tools button {
+  padding: 5px 13px;
+  min-height: 35px;
+  border: 1px solid #9d794b;
+  border-radius: 3px;
+  background: #30261d;
+  color: #ffdfab;
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.world-select .exchange-tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.world-select .exchange-tools button:hover:not(:disabled) {
+  background: #59412b;
+}
+.world-select .exchange-tools button:focus-visible {
+  outline: 3px solid #fff0c9;
+}
+.world-select .desk-title,
+.desk-seal,
+.desk-strips,
+.desk-back {
+  position: absolute;
+  margin: 0;
+  text-align: center;
+}
+.world-select .desk-title,
+.desk-seal {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-transform: uppercase;
+}
+.world-select .desk-title {
+  left: 22%;
+  top: 36.6%;
+  width: 58%;
+  height: 7.8%;
+  font:
+    bold 6.1cqw/1 Georgia,
+    serif;
+  color: #ffe7af;
+}
+.desk-seal {
+  left: 30.5%;
+  top: 44.4%;
+  width: 36%;
+  height: 5.5%;
+  color: #ffdfa2;
+  font:
+    bold 3.2cqw/1 Georgia,
+    serif;
+  white-space: nowrap;
+}
+.desk-strips {
+  left: 25%;
+  top: 52.4%;
+  width: 55%;
+  height: 24.6%;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 5.8%;
+}
+.world-select .desk-strips > button,
+.desk-step {
+  width: 100%;
+  color: #252318;
+  font:
+    bold 3.3cqw/1 Georgia,
+    serif;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.desk-step {
+  justify-content: space-between;
+  gap: 0.35cqw;
+  padding: 0 1.2cqw;
+  font-size: 2.65cqw;
+}
+.desk-step span {
+  flex: 1;
+  text-align: left;
+}
+.world-select .desk-step button {
+  width: 7cqw;
+  align-self: stretch;
+  color: #261e14;
+  font:
+    bold 4.6cqw/1 system-ui,
+    sans-serif;
+}
+.world-select .desk-step button:disabled {
+  opacity: 0.35;
+}
+.desk-step output {
+  font:
+    700 3.5cqw/1 Georgia,
+    serif;
+  min-width: 3.2ch;
+}
+.world-select .desk-back {
+  left: 75.7%;
+  top: 84.9%;
+  width: 18.5%;
+  height: 7%;
+  color: #ffdc96;
+  font:
+    bold 3.1cqw/1 Georgia,
+    serif;
+  text-transform: uppercase;
+}
+.desk-note {
+  min-height: 1.3em;
+  color: #f5dba6;
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .floor-stage {
+    width: min(100%, calc((100dvh - 83px) * 1.777));
+  }
+  .desk-stage {
+    width: min(100%, calc(100dvh - 66px));
+  }
+  .floor-notice {
+    font-size: 10px;
+  }
+  .world-select.exchange-floor,
+  .world-select.exchange-desk {
+    gap: 3px;
+    padding: 4px;
+  }
+}
+/* Portrait uses a vertical exchange register: a detail of the same pit beside each world. */
+@media (max-width: 650px) and (orientation: portrait) {
+  .world-select.exchange-floor {
+    justify-content: flex-start;
+    padding: 10px;
+    gap: 10px;
+  }
+  .floor-stage {
+    width: 100%;
+    aspect-ratio: auto;
+    background: #221b16;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0 10px 10px;
+    gap: 7px;
+    border: 1px solid #82623d;
+  }
+  .floor-stage::before {
+    content: '';
+    grid-column: 1/-1;
+    aspect-ratio: 4.7;
+    margin: 0 -10px 4px;
+    background: url('../assets/ui/exchange/floor.webp') center top / 107% auto no-repeat;
+    border-bottom: 2px solid #b48949;
+  }
+  .world-select .floor-stage button {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+  }
+  .world-select .exchange-pit {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    align-items: center;
+    min-height: 64px;
+    border: 1px solid #8c6438;
+    background: linear-gradient(115deg, #3c2620, #4c1d21);
+    overflow: hidden;
+  }
+  .exchange-pit::before {
+    content: '';
+    display: block;
+    height: 100%;
+    min-height: 65px;
+    background-image: url('../assets/ui/exchange/floor.webp');
+    background-size: 320% auto;
+  }
+  .pit-1::before {
+    background-position: 13% 66%;
+  }
+  .pit-2::before {
+    background-position: 90% 49%;
+  }
+  .pit-3::before {
+    background-position: 40% 27%;
+  }
+  .exchange-pit .pit-sign {
+    position: static;
+    transform: none;
+    display: grid;
+    justify-items: start;
+    text-align: left;
+    padding: 8px 14px;
+    font-size: 19px;
+    gap: 4px;
+  }
+  .exchange-pit .pit-sign small {
+    font-size: 13px;
+  }
+  .exchange-pit[aria-pressed='true'] .pit-sign {
+    background: none;
+    box-shadow: none;
+  }
+  .world-select .exchange-pit[aria-pressed='true'] {
+    border: 2px solid #ffdc85;
+  }
+  .world-select .exchange-pit.vacant {
+    display: none;
+  }
+  .floor-stage:has(.pit-1.vacant)::before {
+    aspect-ratio: 1.9;
+    background-size: 100% auto;
+  }
+  .world-select .floor-stage .floor-join,
+  .world-select .floor-stage .floor-office,
+  .world-select .floor-stage .floor-settings {
+    padding: 7px 10px;
+    color: #ffe9bb;
+    text-transform: uppercase;
+    border: 1px solid #ad8548;
+    background: #17372f;
+    font:
+      bold 15px/1.15 Georgia,
+      serif;
+  }
+  .world-select .floor-stage .floor-join {
+    grid-column: 1/-1;
+    background: #62222b;
+    font-size: 23px;
+  }
+  .world-select .exchange-tools button {
+    min-height: 44px;
+  }
+  .world-select .desk-stage {
+    width: 100%;
+    aspect-ratio: 1 / 1.32;
+    min-height: 510px;
+  }
+  .world-select .desk-strips {
+    top: 51.7%;
+    height: 26%;
+    gap: 0;
+  }
+  .world-select .desk-strips > button {
+    font-size: 3.55cqw;
+  }
+  .world-select .desk-step button {
+    min-width: 42px;
+  }
+  .world-select.exchange-desk {
+    padding: 4px;
+  }
+}
+
+@media (max-width: 650px) and (orientation: portrait) {
+  .exchange-pit[aria-pressed='true'] .pit-sign::after {
+    right: 8px;
+  }
+}

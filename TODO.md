@@ -2,6 +2,8 @@
 
 ## Next
 
+- [x] Exchange Floor world selector and matching in-game desk for pause and settings (2026-12-01)
+
 - [ ] Gun specials from DESIGN.md §8: shotgun 3-tile cone, minigun spin-up, railgun Hopium scaling
 - [x] Boss mechanics beyond adds: Sludge Mother floor sludge, Wrong-Namer Chief ticker typing,
       Captain Motion rage-quit run (2026-11-11; DESIGN.md §11 is now out of step: owner to edit)
