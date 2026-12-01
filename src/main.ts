@@ -36,6 +36,7 @@ import { PALETTES } from './render/effects';
 import { dressKeyOf } from './render/entities';
 import { AssetLoader } from './render/loader';
 import { loadZoneModels, zoneModelIds } from './render/zoneAssets';
+import { eventsToShow } from './game/backlog';
 import { createLowResRenderer, fitToContainer } from './render/lowres';
 import type { PickResult } from './render/picking';
 import { ZoneView } from './render/zoneview';
@@ -1180,7 +1181,8 @@ async function boot(): Promise<void> {
     const ticks = driver.advance(now);
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
-    for (const events of ticks) {
+    // A backlog (hidden tab, snap) plays only its newest tick's sounds and effects.
+    for (const events of eventsToShow(ticks)) {
       handleEvents(events, now);
       pendingDestination = null;
       tradeWindow?.refresh();
