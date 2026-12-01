@@ -221,7 +221,7 @@ describe('online chat', () => {
     w.join('a', 'Bob.');
     w.join('b', 'Bob!'); // both clean to "Bob"
     w.join('c', 'Carol');
-    const names = ['a', 'b'].map((u) => w.host.viewOf(u)!.player.displayName);
+    const names = ['a', 'b'].map((u) => w.host.viewOf(u)!.player.displayName ?? '');
     expect(names[0]).toBe('Bob');
     expect(names[1].toLowerCase()).not.toBe('bob');
     for (const u of ['a', 'b', 'c']) w.take(u);
