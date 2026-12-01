@@ -1395,3 +1395,15 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   reward is earned, and the wallet counts it until the next balance read, as it counts pending
   stream Tickets. Not changed here (owner decision).
 
+
+## Fix-all pass (2026-12-01)
+
+- **Kept quest rewards come back too.** Talking to a quest's giver after it is finished hands
+  back its completion reward when that reward is a kept quest item: worth nothing, not
+  stackable, taken by no step or use, and sold, dropped, crafted or handed out nowhere else
+  (today the Overclocked Pick, Golden Rolodex, Diamond Business Cards, Teleprompter, Chamber Key
+  and Archmage's Staff). Same rule as before: only when it is not in the pack, bank or
+  equipment, one at a time.
+- **The Archmage's Staff is worth 0** (was 2690). It is "lent indefinitely" and has no other
+  source, so it now behaves like the other quest rewards: it stays with you on death, cannot be
+  sold or traded, and a free reissue can never be turned into Tickets.

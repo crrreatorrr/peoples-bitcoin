@@ -127,22 +127,82 @@ function reissueLostItems(
                 .map((u) => u.item)
             : [];
     for (const itemId of needed) {
-      const def = ctx.content.items.get(itemId);
-      if (!def || def.value > 0 || giverOf(ctx.content, quest, itemId) !== npcId) continue;
-      const owned =
-        countItem(player.inventory, itemId) +
-        countItem(player.bank, itemId) +
-        Object.values(player.equipment).filter((s) => s?.itemId === itemId).length;
-      if (owned > 0) continue;
-      giveItem(state, ctx, itemId, 1, events);
-      const name = ctx.content.npcs.get(npcId)?.name ?? 'Someone';
-      events.push({
-        type: 'message',
-        kind: 'quest',
-        text: `${name} hands you another ${def.name}. Try not to lose this one.`,
-      });
+      if (giverOf(ctx.content, quest, itemId) !== npcId) continue;
+      reissue(state, ctx, npcId, itemId, events);
     }
   }
+  // A finished quest's kept reward (a tool, a staff, a teleport) that nothing else hands out:
+  // without this, a dropped Overclocked Pick or Chamber Key would be gone for good.
+  for (const [questId, progress] of Object.entries(player.quests)) {
+    const quest = ctx.content.quests.get(questId);
+    if (!quest || !progress.complete || quest.startNpc !== npcId) continue;
+    for (const s of quest.reward?.items ?? []) {
+      if (keptRewards(ctx.content).has(s.item)) reissue(state, ctx, npcId, s.item, events);
+    }
+  }
+}
+
+/** Hands over one `itemId` if it is a quest item (worth nothing) the player no longer has. */
+function reissue(
+  state: GameState,
+  ctx: SimContext,
+  npcId: string,
+  itemId: string,
+  events: SimEvent[],
+): void {
+  const player = state.player;
+  const def = ctx.content.items.get(itemId);
+  if (!def || def.value > 0) return;
+  const owned =
+    countItem(player.inventory, itemId) +
+    countItem(player.bank, itemId) +
+    Object.values(player.equipment).filter((s) => s?.itemId === itemId).length;
+  if (owned > 0) return;
+  giveItem(state, ctx, itemId, 1, events);
+  const name = ctx.content.npcs.get(npcId)?.name ?? 'Someone';
+  events.push({
+    type: 'message',
+    kind: 'quest',
+    text: `${name} hands you another ${def.name}. Try not to lose this one.`,
+  });
+}
+
+const keptRewardCache = new WeakMap<Content, Set<string>>();
+
+/**
+ * Quest-completion rewards worth nothing (untradeable) that are meant to be kept: no step takes
+ * them, nothing uses them up, and no shop, drop, recipe or use hands them out.
+ */
+function keptRewards(content: Content): Set<string> {
+  let kept = keptRewardCache.get(content);
+  if (kept) return kept;
+  const elsewhere = JSON.stringify([
+    [...content.shops.values()],
+    [...content.drops.values()],
+    content.ticketPrices,
+    [...content.recipesBySkill.values()],
+    [...content.gatherByObject.values()],
+    content.uses.map((u) => [u.item, u.give]),
+  ]);
+  const taken = new Set<string>();
+  for (const q of content.quests.values()) {
+    for (const st of q.steps) {
+      const t = st.trigger;
+      if (t.type === 'deliver') for (const i of t.items) taken.add(i.item);
+      if (t.type === 'use') taken.add(t.item);
+    }
+  }
+  kept = new Set<string>();
+  for (const q of content.quests.values()) {
+    for (const { item } of q.reward?.items ?? []) {
+      const def = content.items.get(item);
+      if (!def || def.value > 0 || def.stackable || taken.has(item)) continue;
+      if (elsewhere.includes(`"${item}"`)) continue;
+      kept.add(item);
+    }
+  }
+  keptRewardCache.set(content, kept);
+  return kept;
 }
 
 /** Who hands out `itemId`: the NPC of the step that rewards it, or the quest giver for a quest reward or an earlier 'obtain' step of `quest`. */
