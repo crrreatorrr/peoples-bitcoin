@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Ticket rewards QA (2026-12-01)
+
+Server and sim fixes for online Tickets. `SIM_VERSION` is now `11d0567b710146b1`. Online worlds
+need a fresh `dist-sim/pb-sim.js` (`npm run build:sim`) copied to
+`metaverse-hub/server/modules/vendor/pb-sim.js`; until then this client gets `sim_mismatch`.
+
+- A quest reward the hub's session or daily cap refused is paid in the next hub session. It was
+  never resent, so it was lost.
+- Quest rewards go before stream batches, and paid earns and sales lower the room the next batch
+  is sized to.
+- Earn and shop keys carry a tag of the world's match id, so a hopped-to or restarted world cannot
+  repeat an earlier world's key for a different event.
+- An unaffordable online buy says "You don't have enough Tickets." instead of "The Terminal is
+  offline."
+- A wallet refresh asked for inside its rate limit (two exchanges in a row) is done a moment
+  later, not dropped.
+
 ## Unreleased — Story dialogue (2026-12-01)
 
 Data and a small sim change (a one-time scenery Take). `SIM_VERSION` is now `a557b7ae9244394d`.
