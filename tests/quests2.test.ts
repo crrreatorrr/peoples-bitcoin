@@ -5,8 +5,8 @@ import { effectiveLevel } from '../src/sim/boosts';
 import { damageEnemy } from '../src/sim/combat';
 import { xpMultiplier } from '../src/sim/equipment';
 import { countItem } from '../src/sim/inventory';
-import { atStep } from '../src/sim/quests';
-import { newEnemy, type GameState, type SimContext } from '../src/sim/state';
+import { atStep, progressQuests } from '../src/sim/quests';
+import { newEnemy, type GameState, type SimContext, type SimEvent } from '../src/sim/state';
 import { runTick } from '../src/sim/tick';
 import { changeZone } from '../src/sim/zones';
 import { levelForXp, xpForLevel } from '../src/sim/xp';
@@ -338,5 +338,43 @@ describe('The Way Out', () => {
     expect(state.player.quests.quest_way_out.complete).toBe(true);
     expect(countItem(state.player.inventory, 'item_chamber_key')).toBe(1);
     expect(levelForXp(state.player.skills.lobbying)).toBeGreaterThan(1);
+  });
+});
+
+describe('quest rewards', () => {
+  it('a step reward that finishes its own quest pays the quest reward once', () => {
+    // Step a's reward is the item step b waits for: giveItem re-enters progressQuests, which
+    // completes the quest inside the outer pass.
+    const { state, ctx } = newGame();
+    const base = ctx.content.quests.get('quest_bunker')!;
+    const quest: typeof base = {
+      ...base,
+      id: 'quest_nested',
+      requires: [],
+      ordered: true,
+      reward: { items: [], usd: 400, xp: {} },
+      steps: [
+        {
+          ...base.steps[0],
+          id: 'a',
+          trigger: { type: 'talk', npc: 'npc_contractor' },
+          reward: { items: [{ item: 'item_donor_list', qty: 1 }], usd: 0, xp: {} },
+          choiceRewards: {},
+        },
+        {
+          ...base.steps[0],
+          id: 'b',
+          trigger: { type: 'obtain', item: 'item_donor_list' },
+          reward: undefined,
+          choiceRewards: {},
+        },
+      ],
+    };
+    const nested = { ...ctx, content: { ...ctx.content, quests: new Map([[quest.id, quest]]) } };
+    state.player.quests[quest.id] = { done: [], complete: false, choices: [] };
+    const events: SimEvent[] = [];
+    progressQuests(state, nested, { type: 'talk', npc: 'npc_contractor' }, events);
+    expect(state.player.quests[quest.id].complete).toBe(true);
+    expect(events.filter((e) => e.type === 'questComplete')).toHaveLength(1);
   });
 });
