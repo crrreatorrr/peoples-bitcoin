@@ -1413,3 +1413,9 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   the zone gets both. The loot is still the top damager's alone (as before), and one kill moves
   the market at most once.
 - **Dying cancels a teleport that is still charging,** so the death pile is where you fell.
+- **Nameplates are unique in a world.** A player whose cleaned username (or fallback) another
+  player in the world already shows gets the next free "Citizen ####", so a PM by name has one
+  recipient. A username shaped like "Citizen ####" gets a fallback of its own. A PM to another
+  world resolves the username and is delivered only if that account's nameplate is the name
+  typed; otherwise it reads as offline (a Citizen can be PMed in their own world, or as a
+  friend's reply).

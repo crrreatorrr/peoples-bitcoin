@@ -248,6 +248,16 @@ interface Session {
 let cachedContent: Content | null = null;
 let cachedGrids: Map<string, Grid> | null = null;
 
+/** The shape of a fallback nameplate; no username may show as one. */
+const FALLBACK_NAME = /^citizen \d{4}$/i;
+
+/** "Citizen ####" from the user id; `probe` steps to the next number when one is taken. */
+function citizenName(uid: string, probe: number): string {
+  let h = 0;
+  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return `Citizen ${((h + probe) % 9000) + 1000}`;
+}
+
 /** Content and grids are built on first use, never at bundle load (Contract C12). */
 function sharedContent(given?: Content): { content: Content; grids: Map<string, Grid> } {
   if (given) return { content: given, grids: buildGrids(given) };
@@ -699,7 +709,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       send: (uid, out: ChatOut) => send(uid, OP.CHAT_OUT, out),
       remotePm: (from, toName, text, quick) => {
         const target = safeResolveUsername(toName);
-        if (!target) return 'offline';
+        // A PM goes by nameplate: never to an account that shows another name (a Citizen).
+        if (
+          !target ||
+          baseName(target.username, target.userId).toLowerCase() !== toName.toLowerCase()
+        )
+          return 'offline';
         const entry = safeReadOnline([target.userId])[target.userId];
         if (!entry || !fresh(entry) || entry.matchId === matchId) return 'offline';
         const reply = safeSignal(
@@ -893,13 +908,27 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     send(s.uid, OP.WELCOME, body);
   }
 
-  function displayName(username: string, uid: string): string {
+  /**
+   * The nameplate for a username, as any world would show it: the cleaned username, or
+   * "Citizen ####" (from the user id) for a reserved, unusable or fallback-shaped one.
+   */
+  function baseName(username: string, uid: string): string {
     const base = cleanText(username, SOCIAL.nameMaxLength).replace(/[^A-Za-z0-9 _-]/g, '');
-    if (base && !reservedName(base) && checkText(base).ok) return base;
+    if (base && !reservedName(base) && !FALLBACK_NAME.test(base) && checkText(base).ok) return base;
     // A reserved or unusable name gets a neutral one (never "President <name>").
-    let h = 0;
-    for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
-    return `Citizen ${(h % 9000) + 1000}`;
+    return citizenName(uid, 0);
+  }
+
+  /** `baseName`, unless another player in this world already shows it: then a free Citizen. */
+  function displayName(username: string, uid: string): string {
+    const taken = (name: string) =>
+      live().some((s) => s.uid !== uid && s.name.toLowerCase() === name.toLowerCase());
+    const base = baseName(username, uid);
+    if (!taken(base)) return base;
+    for (let i = 1; ; i++) {
+      const name = citizenName(uid, i);
+      if (!taken(name)) return name;
+    }
   }
 
   /** Kicks a presence that has no session (its character could not be loaded). */
