@@ -74,6 +74,7 @@ async function join(
 ): Promise<OnlineDriver> {
   for (let attempt = 0; ; attempt++) {
     const driver = new OnlineDriver(content, START_ZONE_ID, transport, clock);
+    let stopWaiting = () => {};
     try {
       const welcomed = new Promise<void>((resolve, reject) => {
         const done = () => {
@@ -81,6 +82,7 @@ async function join(
           stopKick();
           stopWelcome();
         };
+        stopWaiting = done;
         const timer = setTimeout(() => {
           done();
           reject(new Error('timeout'));
@@ -102,6 +104,9 @@ async function join(
       await welcomed;
       return driver;
     } catch (err) {
+      // A join that failed before WELCOME leaves `welcomed` unawaited: stop its timeout, or it
+      // rejects later as an unhandled rejection (counted by the crash guard).
+      stopWaiting();
       driver.dispose();
       const code = err instanceof Error ? err.message : String(err);
       if (code.includes('already_online') && attempt < ALREADY_ONLINE_RETRIES) {
