@@ -53,6 +53,26 @@ describe('online exchange', () => {
     expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
   });
 
+  it('keeps the key after an SDK timeout too (the request may have gone through)', async () => {
+    let fail = true;
+    const t = setup(async () => {
+      if (fail) throw new HubSdkError('timeout', 'no answer in 15000 ms');
+      return { verse: 1, balance: 110, receiptId: 'r1' };
+    });
+    await t.ex.request(10);
+    expect(t.said.at(-1)).toMatch(/did not answer/);
+    fail = false;
+    await t.ex.request(10);
+    expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
+  });
+
+  it('announces one receipt once, even if the hub answers it again', async () => {
+    const t = setup(async () => ({ verse: 1, balance: 110, receiptId: 'same' }));
+    await t.ex.request(10);
+    await t.ex.request(10);
+    expect(t.said.filter((l) => /You exchange/.test(l))).toHaveLength(1);
+  });
+
   it('is unavailable without a live hub session', async () => {
     const t = setup(async () => ({}));
     t.state.hubSession.mode = 'standalone';

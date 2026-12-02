@@ -152,6 +152,7 @@ export class HubBridge {
     if (
       code === 'offline' ||
       code === 'rpc_failed' ||
+      code === 'timeout' ||
       code === 'auth_failed' ||
       code === 'unauthorized'
     ) {
