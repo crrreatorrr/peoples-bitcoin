@@ -1393,7 +1393,8 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   the tag is FNV-1a of the match id in base 36. Seals made before keep their old id.
 - **The capped reward stays in the HUD wallet.** "You receive N Tickets." still shows when the
   reward is earned, and the wallet counts it until the next balance read, as it counts pending
-  stream Tickets. Not changed here (owner decision).
+  stream Tickets. Not changed here (owner decision). Since the fix-all pass a cap refusal also
+  puts a system line in chat saying the reward is paid later.
 
 
 ## Fix-all pass (2026-12-01)
@@ -1419,3 +1420,8 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   world resolves the username and is delivered only if that account's nameplate is the name
   typed; otherwise it reads as offline. A Citizen can be PMed only from their own world (as
   before: no lookup goes from a Citizen number to an account).
+- **Hub refusals online.** A daily-cap refusal of a quest reward is resent after the next UTC
+  midnight (the hub's day) as well as on a new sid. A shop buy or sell answered `session_closed`
+  sends the player back to the hub, like an earn. `unknown_reason` and `bad_amount` are parked:
+  the amount stays owed under its key and is resent in the next hub session instead of on every
+  flush.
