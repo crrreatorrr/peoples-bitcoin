@@ -211,3 +211,77 @@ describe('online earn and shop keys', () => {
     expect(io.spends[1].key).not.toBe(io.spends[0].key);
   });
 });
+
+describe('fix-all: hub refusals', () => {
+  it('a shop buy answered session_closed sends the player back to the hub', () => {
+    const w = testWorld();
+    w.join('a');
+    w.io.spendTickets = (who, _s, itemId, packs, key) => {
+      w.io.spends.push({ userId: who.userId, itemId, packs, key });
+      return { error: 'session_closed' };
+    };
+    const view = w.host.viewOf('a')!;
+    view.player.interface = { kind: 'terminal', shopId: 'shop_terminal' };
+    w.send('a', OP.INTENTS, { seq: 1, intents: [{ type: 'buy', itemId: 'item_rounds', qty: 1 }] });
+    w.ticks(1);
+    expect(w.take('a', OP.KICK).some((k) => k.body.reason === 'session_expired')).toBe(true);
+  });
+
+  it('a daily-cap refusal is retried after UTC midnight, in the same hub session', () => {
+    const w = testWorld();
+    w.join('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'daily_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    expect(view.player.ledger.questEarns[0].status).toBe('capped');
+    w.ticks(NET.ticketFlushEveryTicks * 2);
+    expect(w.io.earns.filter((e) => e.reason === 'pb_quest')).toHaveLength(1);
+    w.io.earnReply = () => ({});
+    const day = 86_400_000;
+    w.io.now = (Math.floor(w.io.now / day) + 1) * day + 1000;
+    w.ticks(NET.ticketFlushEveryTicks + 1);
+    expect(w.io.earns.filter((e) => e.reason === 'pb_quest')).toHaveLength(2);
+    expect(view.player.ledger.questEarns[0].status).toBe('acked');
+  });
+
+  it('tells the player when the hub caps a quest reward it already announced', () => {
+    const w = testWorld();
+    w.join('a');
+    w.take('a');
+    const view = w.host.viewOf('a')!;
+    w.io.earnReply = (_a, reason) => (reason === 'pb_quest' ? { error: 'session_ticket_cap' } : {});
+    grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+    w.ticks(1);
+    const lines = w.take('a', OP.CHAT_OUT).map((m) => String(m.body.text));
+    expect(lines.join(' ')).toMatch(/limit.*26 Tickets.*later/i);
+  });
+
+  it.each(['unknown_reason', 'bad_amount'])(
+    'a stream batch refused with %s is not resent every flush in the same session',
+    (code) => {
+      const w = testWorld();
+      w.join('a');
+      w.host.viewOf('a')!.player.ledger.streams.pb_sell.pending = 3;
+      w.io.earnReply = () => ({ error: code });
+      w.ticks(NET.ticketFlushEveryTicks * 4 + 1);
+      expect(w.io.earns.filter((e) => e.reason === 'pb_sell')).toHaveLength(1);
+      // Still owed: a later hub session tries again with the same key.
+      expect(w.host.viewOf('a')!.player.ledger.batches.pb_sell?.amount).toBe(3);
+    },
+  );
+
+  it.each(['unknown_reason', 'bad_amount'])(
+    'a quest reward refused with %s waits for the next hub session',
+    (code) => {
+      const w = testWorld();
+      w.join('a');
+      const view = w.host.viewOf('a')!;
+      w.io.earnReply = () => ({ error: code });
+      grantQuestTickets(view, 'quest_tutorial', TUTORIAL_USD, []);
+      w.ticks(NET.ticketFlushEveryTicks * 4 + 1);
+      expect(w.io.earns.filter((e) => e.reason === 'pb_quest')).toHaveLength(1);
+      expect(view.player.ledger.questEarns[0].status).toBe('capped');
+    },
+  );
+});

@@ -2057,7 +2057,7 @@
     "examine": "Hodlwyn's own staff, lent indefinitely. He has eleven more. Fires COOM.",
     "stackable": false,
     "model": "icon_staff_archmage",
-    "value": 2690,
+    "value": 0,
     "requires": [
       {
         "skill": "shooting",

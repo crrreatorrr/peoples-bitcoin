@@ -79,3 +79,28 @@ export function clearSavedGame(owner: SaveOwner = DEVICE): void {
     // Storage unavailable: there is nothing to clear.
   }
 }
+
+/**
+ * Tells the player when offline saving stops working (storage full or blocked) and when it
+ * works again, once each, instead of every autosave failing in silence.
+ */
+export class SaveWatch {
+  /** The last save failed. */
+  failing = false;
+
+  constructor(private readonly say: (text: string, kind?: 'warning' | 'game') => void) {}
+
+  /** Records one save attempt's result; returns it. */
+  note(ok: boolean): boolean {
+    if (!ok && !this.failing) {
+      this.say(
+        'Your game could not be saved: this browser’s storage is full or blocked. Progress since the last save is lost if you leave.',
+        'warning',
+      );
+    } else if (ok && this.failing) {
+      this.say('Your game is being saved again.', 'game');
+    }
+    this.failing = !ok;
+    return ok;
+  }
+}

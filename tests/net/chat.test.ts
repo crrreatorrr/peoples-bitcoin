@@ -216,6 +216,47 @@ describe('online chat', () => {
     );
   });
 
+  it('two players never share a nameplate in one world, so a PM by name reaches one of them', () => {
+    const w = testWorld();
+    w.join('a', 'Bob.');
+    w.join('b', 'Bob!'); // both clean to "Bob"
+    w.join('c', 'Carol');
+    const names = ['a', 'b'].map((u) => w.host.viewOf(u)!.player.displayName ?? '');
+    expect(names[0]).toBe('Bob');
+    expect(names[1].toLowerCase()).not.toBe('bob');
+    for (const u of ['a', 'b', 'c']) w.take(u);
+    w.send('c', OP.CHAT, { ch: 'pm', to: names[1], text: 'hi second bob' });
+    w.flush();
+    expect(lines(w, 'b')).toContainEqual(expect.objectContaining({ ch: 'pm_in', from: 'Carol' }));
+    expect(lines(w, 'a').filter((l) => l.ch === 'pm_in')).toHaveLength(0);
+  });
+
+  it('a username shaped like a fallback name gets a fallback of its own', () => {
+    const w = testWorld();
+    w.join('a', 'Citizen 1234');
+    expect(w.host.viewOf('a')!.player.displayName).toMatch(/^Citizen \d{4}$/);
+    expect(w.host.viewOf('a')!.player.displayName).not.toBe('Citizen 1234');
+  });
+
+  it('a PM to another world only reaches the account that shows that name', () => {
+    const io = fakeIO();
+    const w1 = testWorld({ io, matchId: 'm1', worldNo: 1 });
+    const w2 = testWorld({ io, matchId: 'm2', worldNo: 2 });
+    io.signalHandler = (matchId, data) =>
+      matchId === 'm2' ? w2.host.signal(data) : w1.host.signal(data);
+    w1.join('a', 'Alice');
+    w2.join('d', 'Obama'); // shown as "Citizen ####"
+    w1.take('a');
+    w2.take('d');
+    w1.send('a', OP.CHAT, { ch: 'pm', to: 'Obama', text: 'hello mr president' });
+    w1.flush();
+    w2.flush();
+    expect(lines(w2, 'd').filter((l) => l.ch === 'pm_in')).toHaveLength(0);
+    expect(lines(w1, 'a')).toContainEqual(
+      expect.objectContaining({ ch: 'system', text: 'Obama is currently offline.' }),
+    );
+  });
+
   it('a reserved username gets a neutral nameplate', () => {
     const w = testWorld();
     w.join('a', 'Obama');

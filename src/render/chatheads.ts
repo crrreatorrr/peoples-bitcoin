@@ -34,6 +34,9 @@ export class ChatHeads {
     const key = new THREE.DirectionalLight('#fff4e0', 1.6);
     key.position.set(1.5, 2, 3);
     this.scene.add(key);
+    // Portraits drawn before a context loss live on as data URLs, but the next ones must be
+    // drawn on the restored context.
+    renderer.domElement.addEventListener('webglcontextrestored', () => this.clear());
   }
 
   /** A portrait facing right (NPCs, drawn on the left) or left (the player, on the right). */
@@ -42,7 +45,8 @@ export class ChatHeads {
     let url = this.cache.get(key);
     if (!url) {
       url = this.render(modelId, dress, facingLeft);
-      this.cache.set(key, url);
+      // Drawn on a lost context it is blank: show it, but draw it again next time.
+      if (!this.renderer.getContext().isContextLost()) this.cache.set(key, url);
     }
     return url;
   }

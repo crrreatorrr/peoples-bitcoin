@@ -63,7 +63,9 @@ export class Minimap {
 
     map.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
-      const tile = this.tileAt(e.offsetX, e.offsetY);
+      // Short windows draw the map smaller (styles.css): map CSS pixels back to canvas pixels.
+      const k = map.clientWidth > 0 ? UI.minimapSize / map.clientWidth : 1;
+      const tile = this.tileAt(e.offsetX * k, e.offsetY * k);
       if (tile) handlers.walk(tile);
     });
     map.addEventListener(

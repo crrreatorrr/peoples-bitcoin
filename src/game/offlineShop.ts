@@ -38,6 +38,7 @@ export class OfflineShop {
   }
 
   buy(shopId: string, itemId: string, packs: number): void {
+    if (!(Math.floor(packs) >= 1)) return;
     if (!shopStocks(this.ctx.content, shopId, itemId)) {
       this.say('Unavailable');
       return;

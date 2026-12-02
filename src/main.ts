@@ -27,7 +27,7 @@ import { BTN } from './input/padlogic';
 import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
 import { attachMouse } from './input/mouse';
-import { clearSavedGame, loadSavedGame, saveGame } from './persist';
+import { clearSavedGame, loadSavedGame, saveGame, SaveWatch } from './persist';
 import { dressFor, PLAYER_MODEL } from './render/actors';
 import { THROW_RELEASE_MS } from './render/animate';
 import { OrbitCamera } from './render/camera';
@@ -35,7 +35,8 @@ import { ChatHeads } from './render/chatheads';
 import { PALETTES } from './render/effects';
 import { dressKeyOf } from './render/entities';
 import { AssetLoader } from './render/loader';
-import { zoneModelIds } from './render/zoneAssets';
+import { loadZoneModels, zoneModelIds } from './render/zoneAssets';
+import { eventsToShow } from './game/backlog';
 import { createLowResRenderer, fitToContainer } from './render/lowres';
 import type { PickResult } from './render/picking';
 import { ZoneView } from './render/zoneview';
@@ -247,7 +248,14 @@ async function boot(): Promise<void> {
   };
   // Online, the server keeps the character and one session per account.
   if (!online) claimWriter(freeze, saveOwner);
-  const persist = () => !online && !resetting && !frozen && saveGame(state, saveOwner);
+  const saveWatch = new SaveWatch((text, kind) => chat.add(text, kind));
+  const persist = () => {
+    if (online || resetting || frozen) return false;
+    const ok = saveGame(state, saveOwner);
+    // A pending owner is never saved, by design (UNSAVED_VISIT says so); anything else failing
+    // is storage full or blocked, which the player must hear about.
+    return saveOwner.kind === 'pending' ? ok : saveWatch.note(ok);
+  };
   // Offline play is practice: it never banks, spends or reports to the hub (src/game/offlineShop.ts).
   const hub = new OfflineShop(
     state,
@@ -268,11 +276,10 @@ async function boot(): Promise<void> {
     loading.className = 'loading-models';
     loading.textContent = `Loading ${content.zones.get(state.zone.id)?.name ?? 'the world'}...`;
     document.body.append(loading);
-    try {
-      await assets.ensure(zoneIds);
-    } finally {
-      loading.remove();
-    }
+    // A failed download must not stop the game: placeholders stand in until the background
+    // load below retries it (as on a zone change).
+    await loadZoneModels(assets, zoneIds);
+    loading.remove();
   }
   assets.warmIcons();
   const viewport = $('#viewport');
@@ -637,10 +644,12 @@ async function boot(): Promise<void> {
                 chat.add('Your character is saved on the server.');
                 return;
               }
+              const wasFailing = saveWatch.failing;
               hub.checkpoint();
               if (persist()) chat.add('Game saved.');
               else if (saveOwner.kind === 'pending') chat.add(UNSAVED_VISIT, 'warning');
-              else chat.add('Saving is unavailable in this browser.');
+              // A first failure was just reported by saveWatch.
+              else if (wasFailing) chat.add('Saving is unavailable in this browser.');
             },
             () => {
               if (online) {
@@ -1172,7 +1181,8 @@ async function boot(): Promise<void> {
     const ticks = driver.advance(now);
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
-    for (const events of ticks) {
+    // A backlog (hidden tab, snap) plays only its newest tick's sounds and effects.
+    for (const events of eventsToShow(ticks)) {
       handleEvents(events, now);
       pendingDestination = null;
       tradeWindow?.refresh();

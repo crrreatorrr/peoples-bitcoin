@@ -11,6 +11,8 @@ import type { GameState, MessageKind } from '../sim/state';
 export class OnlineExchange {
   /** The exchange in flight, or one whose answer was lost: a retry reuses its key. */
   private pending: { key: string; tickets: number; inflight: boolean } | null = null;
+  /** Receipts already announced: a replayed answer for one is not a second exchange. */
+  private readonly announced = new Set<string>();
 
   constructor(
     private readonly state: GameState,
@@ -58,6 +60,10 @@ export class OnlineExchange {
       const result = await this.bridge.exchange(amount, key);
       this.pending = null;
       if (result.verseCapLeft != null) this.state.hubSession.verseCapLeft = result.verseCapLeft;
+      if (result.receiptId) {
+        if (this.announced.has(result.receiptId)) return;
+        this.announced.add(result.receiptId);
+      }
       const verse = Math.floor(amount / TICKETS.exchangeStep);
       this.say(
         `You exchange ${amount.toLocaleString('en-US')} Tickets for ${verse} Verse.`,
@@ -67,8 +73,7 @@ export class OnlineExchange {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
       // A lost answer may have gone through: keep the key so a retry cannot pay twice.
-      if (code === 'offline' || code === 'rpc_failed')
-        this.pending = { key, tickets: amount, inflight: false };
+      if (LOST.has(code)) this.pending = { key, tickets: amount, inflight: false };
       else this.pending = null;
       this.say(exchangeMessage(code), 'warning');
     } finally {
@@ -77,9 +82,12 @@ export class OnlineExchange {
   }
 }
 
+/** No answer came back (hub-sdk 0.12 gives up with `timeout`): the exchange may have happened. */
+const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
+
 function exchangeMessage(code: string): string {
   if (code === 'insufficient_tickets') return 'Not enough Tickets.';
   if (code.endsWith('_cap')) return 'The exchange limit for today is reached.';
-  if (code === 'offline' || code === 'rpc_failed') return 'The exchange did not answer. Try again.';
+  if (LOST.has(code)) return 'The exchange did not answer. Try again.';
   return `The exchange failed (${code}).`;
 }

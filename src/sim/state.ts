@@ -116,12 +116,15 @@ export interface QuestEarn {
   /** UUIDv5 of `name`, filled before the first send and reused. */
   key: string | null;
   /**
-   * `capped` is still owed: `session_ticket_cap` only. It is resent when the
-   * hub session id changes. `acked` includes earns we dropped for good.
+   * `capped` is still owed: a cap refusal, or one a resend in the same session can't fix
+   * (`unknown_reason`, `bad_amount`). It is resent when the hub session id changes, or after
+   * `cappedUntil` for a daily cap. `acked` includes earns we dropped for good.
    */
   status: 'pending' | 'capped' | 'acked';
   /** Hub session id that returned session_ticket_cap, if we know it. */
   cappedSessionId: string | null;
+  /** After a daily-cap refusal: epoch ms of the next UTC midnight, when it is resent. */
+  cappedUntil?: number;
 }
 
 export interface ShopOrder {

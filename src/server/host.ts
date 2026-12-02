@@ -231,6 +231,8 @@ interface Session {
   /** Where this player stood when the last delta was built (idle fast path). */
   lastPos: { x: number; y: number } | null;
   shopSeq: number;
+  /** Stream batch ids the hub refused for a reason a resend in this session can't fix. */
+  parked: Set<string>;
   /** The hub profile was read (so WELCOME and OP.HUB_OUT carry it). */
   hubInfo: HubInfo | null;
   /** Last tick this player asked for a wallet refresh (OP.WALLET). */
@@ -247,6 +249,29 @@ interface Session {
 
 let cachedContent: Content | null = null;
 let cachedGrids: Map<string, Grid> | null = null;
+
+/**
+ * Earn refusals that a resend in the same hub session cannot fix (the hub does not know the
+ * reason, or refuses the amount's shape). The amount stays owed and goes again next session.
+ */
+const PARK_CODES: ReadonlySet<string> = new Set(['unknown_reason', 'bad_amount']);
+
+const DAY_MS = 86_400_000;
+
+/** The next 00:00 UTC after `nowMs`, when the hub's daily Ticket cap resets. */
+function nextUtcMidnight(nowMs: number): number {
+  return (Math.floor(nowMs / DAY_MS) + 1) * DAY_MS;
+}
+
+/** The shape of a fallback nameplate; no username may show as one. */
+const FALLBACK_NAME = /^citizen \d{4}$/i;
+
+/** "Citizen ####" from the user id; `probe` steps to the next number when one is taken. */
+function citizenName(uid: string, probe: number): string {
+  let h = 0;
+  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return `Citizen ${((h + probe) % 9000) + 1000}`;
+}
 
 /** Content and grids are built on first use, never at bundle load (Contract C12). */
 function sharedContent(given?: Content): { content: Content; grids: Map<string, Grid> } {
@@ -360,6 +385,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           : io.sellItem(who(s), shopId, itemId, packs, key);
       if (typeof r.error === 'string') {
         io.log('warn', `${kind} ${s.uid} ${itemId}x${packs}: ${r.error}`);
+        // The hub session is over: send the player back, as an earn answered this way does.
+        if (r.error === 'session_closed') expire(s);
         return { ok: false, error: r.error };
       }
       const balance = typeof r.balance === 'number' ? r.balance : s.view.player.currencies.tickets;
@@ -493,7 +520,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     id: string,
     amount: number,
   ) {
-    if (s.expired) return;
+    if (s.expired || s.parked.has(id)) return;
     let r: EconomyResult;
     try {
       r = io.earnTickets(who(s), amount, reason, id);
@@ -518,6 +545,13 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     if (code === 'idempotency_mismatch' || code === 'amount_over_rule') {
       dropStreamBatch(s.view, reason, id, refreshBalance(s));
       io.log('warn', `earn ${s.uid} ${reason} dropped: ${code}`);
+      return;
+    }
+    if (PARK_CODES.has(code)) {
+      // Resending the same request in this session gets the same answer: keep it sealed (still
+      // owed, same key) and try again in the next hub session, without a request every flush.
+      s.parked.add(id);
+      io.log('warn', `earn ${s.uid} ${reason} parked: ${code}`);
     }
   }
 
@@ -533,13 +567,21 @@ export function createWorldHost(opts: HostOptions): WorldHost {
    * session (TICKETS.questCap: "a rejection retries next session").
    */
   function reopenCappedQuests(s: Session): void {
+    const now = io.nowMs();
     for (const row of s.view.player.ledger.questEarns) {
-      if (row.status === 'capped' && row.cappedSessionId !== s.sid) row.status = 'pending';
+      if (row.status !== 'capped') continue;
+      // A daily-cap refusal also reopens when the hub's day (UTC) turns over.
+      const dayOver = row.cappedUntil !== undefined && now >= row.cappedUntil;
+      if (row.cappedSessionId !== s.sid || dayOver) {
+        row.status = 'pending';
+        delete row.cappedUntil;
+      }
     }
   }
 
   function sendQuestEarns(s: Session): void {
     if (s.expired) return;
+    reopenCappedQuests(s);
     for (const row of s.view.player.ledger.questEarns) {
       if (row.status !== 'pending') continue;
       row.key ??= questEarnWireKey(row.name);
@@ -562,9 +604,17 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       } else if (code === 'session_closed') {
         expire(s);
         return;
-      } else if (code.endsWith('_cap')) {
+      } else if (code.endsWith('_cap') || PARK_CODES.has(code)) {
         row.status = 'capped';
         row.cappedSessionId = s.sid;
+        if (code === 'daily_ticket_cap') row.cappedUntil = nextUtcMidnight(io.nowMs());
+        if (code.endsWith('_cap')) {
+          // "You receive N Tickets." showed when the reward was earned; say it is paid later.
+          send(s.uid, OP.CHAT_OUT, {
+            ch: 'system',
+            text: `The hub's Ticket limit is reached: your ${row.amount.toLocaleString('en-US')} Tickets from this reward will be paid later.`,
+          });
+        } else io.log('warn', `quest earn ${s.uid} parked: ${code}`);
       }
     }
   }
@@ -699,7 +749,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       send: (uid, out: ChatOut) => send(uid, OP.CHAT_OUT, out),
       remotePm: (from, toName, text, quick) => {
         const target = safeResolveUsername(toName);
-        if (!target) return 'offline';
+        // A PM goes by nameplate: never to an account that shows another name (a Citizen).
+        if (
+          !target ||
+          baseName(target.username, target.userId).toLowerCase() !== toName.toLowerCase()
+        )
+          return 'offline';
         const entry = safeReadOnline([target.userId])[target.userId];
         if (!entry || !fresh(entry) || entry.matchId === matchId) return 'offline';
         const reply = safeSignal(
@@ -893,13 +948,27 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     send(s.uid, OP.WELCOME, body);
   }
 
-  function displayName(username: string, uid: string): string {
+  /**
+   * The nameplate for a username, as any world would show it: the cleaned username, or
+   * "Citizen ####" (from the user id) for a reserved, unusable or fallback-shaped one.
+   */
+  function baseName(username: string, uid: string): string {
     const base = cleanText(username, SOCIAL.nameMaxLength).replace(/[^A-Za-z0-9 _-]/g, '');
-    if (base && !reservedName(base) && checkText(base).ok) return base;
+    if (base && !reservedName(base) && !FALLBACK_NAME.test(base) && checkText(base).ok) return base;
     // A reserved or unusable name gets a neutral one (never "President <name>").
-    let h = 0;
-    for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
-    return `Citizen ${(h % 9000) + 1000}`;
+    return citizenName(uid, 0);
+  }
+
+  /** `baseName`, unless another player in this world already shows it: then a free Citizen. */
+  function displayName(username: string, uid: string): string {
+    const taken = (name: string) =>
+      live().some((s) => s.uid !== uid && s.name.toLowerCase() === name.toLowerCase());
+    const base = baseName(username, uid);
+    if (!taken(base)) return base;
+    for (let i = 1; ; i++) {
+      const name = citizenName(uid, i);
+      if (!taken(name)) return name;
+    }
   }
 
   /** Kicks a presence that has no session (its character could not be loaded). */
@@ -921,6 +990,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       existing.aoi = newAoi();
       // The reconnect may bring a new hub session (sid set in joinAttempt): read its room.
       refreshBalance(existing);
+      existing.parked.clear();
       reopenCappedQuests(existing);
       welcome(existing);
       return;
@@ -969,6 +1039,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       expired: false,
       lastPos: null,
       shopSeq: 0,
+      parked: new Set(),
       hubInfo: null,
       walletAt: -Infinity,
       walletWanted: false,

@@ -69,6 +69,7 @@ const LedgerSchema = z.object({
       key: z.string().nullable(),
       status: z.enum(['pending', 'capped', 'acked']),
       cappedSessionId: z.string().nullable().default(null),
+      cappedUntil: z.number().optional(),
     }),
   ),
   purchase: ShopOrderSchema.nullable(),

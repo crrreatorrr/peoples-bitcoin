@@ -1393,5 +1393,35 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   the tag is FNV-1a of the match id in base 36. Seals made before keep their old id.
 - **The capped reward stays in the HUD wallet.** "You receive N Tickets." still shows when the
   reward is earned, and the wallet counts it until the next balance read, as it counts pending
-  stream Tickets. Not changed here (owner decision).
+  stream Tickets. Not changed here (owner decision). Since the fix-all pass a cap refusal also
+  puts a system line in chat saying the reward is paid later.
 
+
+## Fix-all pass (2026-12-01)
+
+- **Kept quest rewards come back too.** Talking to a quest's giver after it is finished hands
+  back its completion reward when that reward is a kept quest item: worth nothing, not
+  stackable, taken by no step or use, and sold, dropped, crafted or handed out nowhere else
+  (today the Overclocked Pick, Golden Rolodex, Diamond Business Cards, Teleprompter, Chamber Key
+  and Archmage's Staff). Same rule as before: only when it is not in the pack, bank or
+  equipment, one at a time.
+- **The Archmage's Staff is worth 0** (was 2690). It is "lent indefinitely" and has no other
+  source, so it now behaves like the other quest rewards: it stays with you on death, cannot be
+  sold or traded, and a free reissue can never be turned into Tickets.
+- **A shared boss is beaten for everyone who hurt it.** Online, a boss outside a private
+  instance is multi-way, but only the player who landed the last hit got its `boss:` unlock (the
+  barricade it guards) and the quest kill step. Now every player who damaged it and is still in
+  the zone gets both. The loot is still the top damager's alone (as before), and one kill moves
+  the market at most once.
+- **Dying cancels a teleport that is still charging,** so the death pile is where you fell.
+- **Nameplates are unique in a world.** A player whose cleaned username (or fallback) another
+  player in the world already shows gets the next free "Citizen ####", so a PM by name has one
+  recipient. A username shaped like "Citizen ####" gets a fallback of its own. A PM to another
+  world resolves the username and is delivered only if that account's nameplate is the name
+  typed; otherwise it reads as offline. A Citizen can be PMed only from their own world (as
+  before: no lookup goes from a Citizen number to an account).
+- **Hub refusals online.** A daily-cap refusal of a quest reward is resent after the next UTC
+  midnight (the hub's day) as well as on a new sid. A shop buy or sell answered `session_closed`
+  sends the player back to the hub, like an earn. `unknown_reason` and `bad_amount` are parked:
+  the amount stays owed under its key and is resent in the next hub session instead of on every
+  flush.

@@ -7,7 +7,7 @@ export { MOCK_TICKET_KEY, mintMockTicket, readTicketParam, stripTicketParam, ver
 export { createHubSdk, installHubSdk } from './createHubSdk';
 export { HubSdkError } from './errors';
 export { HUB_OUTBOX_DB } from './live';
-export { LOCAL_NAKAMA, createNakamaClient, tokenExpiryMs, userIdFromToken, } from './nakama';
+export { DEFAULT_REQUEST_TIMEOUT_MS, LOCAL_NAKAMA, createNakamaClient, tokenExpiryMs, userIdFromToken, } from './nakama';
 export { createRealtime, realtimeFromSdk } from './realtime/client';
 export { createMockRealtimeServer, mockLabelMatches } from './realtime/mock';
 export { CHAT_COLORS, CHAT_EFFECTS, CHAT_RATE, CHAT_RAW_MAX_BYTES, CHAT_RULE_FIXTURES, CHAT_TEXT_MAX, chatRuleOutcome, normalizeChatText, takeChatToken, validateChatContent, } from './realtime/chatRules';

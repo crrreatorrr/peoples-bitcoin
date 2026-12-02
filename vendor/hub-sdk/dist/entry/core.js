@@ -7,4 +7,4 @@ export { MOCK_TICKET_KEY, mintMockTicket, readTicketParam, stripTicketParam, ver
 export { createHubSdk, installHubSdk } from '../createHubSdk';
 export { HubSdkError } from '../errors';
 export { HUB_OUTBOX_DB } from '../live';
-export { LOCAL_NAKAMA, createNakamaClient, tokenExpiryMs, userIdFromToken, } from '../nakama';
+export { DEFAULT_REQUEST_TIMEOUT_MS, LOCAL_NAKAMA, createNakamaClient, tokenExpiryMs, userIdFromToken, } from '../nakama';

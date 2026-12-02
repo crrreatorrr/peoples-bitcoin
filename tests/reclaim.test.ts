@@ -55,7 +55,10 @@ describe('lost quest items', () => {
 
   it('come back from whoever gave them, when your next step needs one', () => {
     const { state, ctx } = atInstallDrive();
-    expect(talkTo(state, ctx, 'npc_party_planner')).toEqual([]); // she never had it
+    // She never had the drive (she does hand back her own lost Golden Rolodex).
+    expect(talkTo(state, ctx, 'npc_party_planner')).not.toContainEqual(
+      expect.objectContaining({ text: expect.stringMatching(/Coordinates Drive/) }),
+    );
     expect(countItem(state.player.inventory, 'item_coordinates_drive')).toBe(0);
 
     const events = talkTo(state, ctx, 'npc_sysadmin');
@@ -137,5 +140,65 @@ describe('the Empty Canister (Server Meltdown)', () => {
     give(state, 'item_coolant_canister');
     talkTo(state, ctx, 'npc_sysadmin');
     expect(countItem(state.player.inventory, 'item_empty_canister')).toBe(0);
+  });
+});
+
+describe('lost quest rewards with no other source', () => {
+  const REWARDS: [quest: string, npc: string, item: string][] = [
+    ['quest_server_meltdown', 'npc_sysadmin', 'item_pick_overclocked'],
+    ['quest_gala_night', 'npc_party_planner', 'item_golden_rolodex'],
+    ['quest_hostile_takeover', 'npc_fixer', 'item_diamond_cards'],
+    ['quest_press_conference', 'npc_spin_doctor', 'item_teleprompter'],
+    ['quest_way_out', 'npc_morelight', 'item_chamber_key'],
+    ['quest_moonward', 'npc_archmage', 'staff_archmage'],
+  ];
+
+  it.each(REWARDS)('%s: its giver hands back a lost %s', (quest, npc, item) => {
+    const { state, ctx } = newGame();
+    state.player.quests.quest_tutorial.complete = true;
+    state.player.quests[quest] = { done: [], complete: true, choices: [] };
+    expect(talkTo(state, ctx, 'npc_someone_else')).toEqual([]);
+    const events = talkTo(state, ctx, npc);
+    expect(countItem(state.player.inventory, item)).toBe(1);
+    expect(events).toContainEqual(
+      expect.objectContaining({ text: expect.stringMatching(/hands you another/) }),
+    );
+    talkTo(state, ctx, npc);
+    expect(countItem(state.player.inventory, item)).toBe(1); // only one
+  });
+
+  it.each(REWARDS)('%s: no reissue while you still have the %s', (quest, npc, item) => {
+    const { state, ctx } = newGame();
+    state.player.quests.quest_tutorial.complete = true;
+    state.player.quests[quest] = { done: [], complete: true, choices: [] };
+    state.player.bank.push({ itemId: item, qty: 1 });
+    talkTo(state, ctx, npc);
+    expect(countItem(state.player.inventory, item)).toBe(0);
+  });
+
+  it('are untradeable, so a reissue cannot be sold or traded for Tickets', () => {
+    for (const [, , item] of REWARDS) expect(content().items.get(item)!.value).toBe(0);
+  });
+
+  it('come back only once the quest is finished', () => {
+    const { state, ctx } = newGame();
+    state.player.quests.quest_tutorial.complete = true;
+    state.player.quests.quest_server_meltdown = { done: ['briefing'], complete: false, choices: [] };
+    talkTo(state, ctx, 'npc_sysadmin');
+    expect(countItem(state.player.inventory, 'item_pick_overclocked')).toBe(0);
+  });
+
+  it('do not include consumed quest items or rewards sold elsewhere', () => {
+    const { state, ctx } = newGame();
+    state.player.quests.quest_tutorial.complete = true;
+    for (const q of content().quests.values())
+      state.player.quests[q.id] = { done: q.steps.map((s) => s.id), complete: true, choices: [] };
+    const events: SimEvent[] = [];
+    for (const npc of content().npcs.keys())
+      progressQuests(state, ctx, { type: 'talk', npc }, events);
+    const handed = new Set(
+      state.player.inventory.flatMap((s) => (s ? [s.itemId] : [])),
+    );
+    expect([...handed].sort()).toEqual(REWARDS.map(([, , item]) => item).sort());
   });
 });

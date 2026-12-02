@@ -6,6 +6,10 @@ export interface KeyValue {
 export declare const DEVICE_ID_KEY = "hub:deviceId";
 export declare function memoryKeyValue(): KeyValue;
 export declare function browserKeyValue(kind: 'local' | 'session'): KeyValue;
+/**
+ * This browser's device id. With storage blocked or full it still returns the same id for the
+ * whole page load (0.12.0); it used to mint a new one on every call.
+ */
 export declare function getOrCreateDeviceId(storage?: KeyValue): string;
 export declare function readNumber(storage: KeyValue, key: string): number;
 export declare function writeNumber(storage: KeyValue, key: string, value: number): void;

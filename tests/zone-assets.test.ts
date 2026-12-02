@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import manifest from '../src/config/assets.manifest.json';
 import { PLAYER_MODEL } from '../src/render/actors';
-import { globalModelIds, zoneModelIds } from '../src/render/zoneAssets';
+import { globalModelIds, loadZoneModels, zoneModelIds } from '../src/render/zoneAssets';
 import { content as loadTestContent } from './helpers';
 
 const content = loadTestContent();
@@ -27,5 +27,19 @@ describe('zone model sets', () => {
     const start = glbIds(zoneModelIds(content, 'zone_treasury'));
     expect(start).toContain(PLAYER_MODEL);
     expect(start.length).toBeLessThan(all.length);
+  });
+});
+
+describe('loading a zone at boot', () => {
+  it('falls back to placeholders when a model download fails, like a zone change', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const loader = { ensure: () => Promise.reject(new Error('404 sp_x.glb')) };
+    await expect(loadZoneModels(loader, ['sp_x'])).resolves.toBe(false);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('reports a clean load', async () => {
+    await expect(loadZoneModels({ ensure: () => Promise.resolve() }, ['a'])).resolves.toBe(true);
   });
 });
