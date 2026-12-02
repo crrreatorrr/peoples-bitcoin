@@ -2358,6 +2358,27 @@ body[data-input='keys'] .world-select button.pad-focus {
   }
 }
 
+/*
+ * Phone landscape (844 × 390): the side panel reaches the top, so the minimap and orbs move to
+ * its left, in the strip between the ticker and the chatbox, with a smaller map.
+ */
+@media (max-height: 560px) and (min-width: 800px) {
+  #mapcluster {
+    right: 265px;
+  }
+
+  .minimap {
+    width: 110px;
+    height: 110px;
+  }
+
+  #orbs {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 150px;
+  }
+}
+
 /* Shown only if the zone's models are still loading when the game starts. */
 .loading-models {
   position: fixed;
