@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased — Fix-all pass (2026-12-01)
+
+Bug fixes from the QA sweeps, and hub SDK 0.12.0 (vendored from the hub's unmerged
+`claude/fix-all-1201`; the hub PR must merge first). `SIM_VERSION` is now `db36caf967984c2a`
+(was `11d0567b710146b1`). Online worlds need a fresh `dist-sim/pb-sim.js` (`npm run build:sim`)
+copied to `metaverse-hub/server/modules/vendor/pb-sim.js`; until then this client gets
+`sim_mismatch`.
+
+- One failed model download at boot no longer stops the game: placeholders stand in.
+- Lost quest rewards with no other source (Overclocked Pick, Golden Rolodex, Diamond Business
+  Cards, Teleprompter, Chamber Key, Archmage's Staff) come back from their giver. The Archmage's
+  Staff is now worth 0 (untradeable, kept on death).
+- A failed offline save (storage full or blocked) is reported in chat.
+- Chat-head portraits drawn while the WebGL context was lost are redrawn.
+- Dying cancels a pending teleport, so the death pile is where you fell.
+- A shared boss counts as beaten for everyone who hurt it (the loot stays the top damager's).
+- Nameplates are unique in a world, and a cross-world PM only reaches the account showing that
+  name.
+- The Terminal refuses a NaN pack count.
+- A backlog of ticks after a hidden tab plays only the newest tick's effects.
+- Online Tickets: a shop `session_closed` sends the player back to the hub; a daily-cap refusal
+  is retried after UTC midnight; `unknown_reason`/`bad_amount` wait for the next session instead
+  of resending every flush; a capped quest reward says it is paid later.
+- Exchange: an SDK timeout keeps the idempotency key, and a receipt is announced once.
+- Phone landscape (844×390): the minimap and orbs no longer sit under the side panel.
+
 ## Unreleased — Ticket rewards QA (2026-12-01)
 
 Server and sim fixes for online Tickets. `SIM_VERSION` is now `11d0567b710146b1`. Online worlds
