@@ -24,6 +24,12 @@ export class Keyboard {
   ) {
     window.addEventListener('keydown', (e) => {
       const key = normalizeKey(e.key);
+      // Cmd+key is the browser's (Cmd+Left is Back on macOS), and macOS sends no keyup for a key
+      // released while Cmd is down: never hold a key pressed with Cmd.
+      if (e.metaKey && key !== 'Meta') {
+        this.shiftTap.cancel();
+        return;
+      }
       const run = opts.keyOf('run');
       if (isTapKey(run)) {
         this.shiftTap.key = run!;
@@ -42,6 +48,8 @@ export class Keyboard {
       e.preventDefault();
     });
     window.addEventListener('keyup', (e) => {
+      // Keys released while Cmd was down sent no keyup: Cmd's own keyup lets go of them all.
+      if (e.key === 'Meta') this.held.clear();
       this.held.delete(normalizeKey(e.key));
       if (this.shiftTap.up(e.key, performance.now()) && opts.active()) onRunKey();
     });
