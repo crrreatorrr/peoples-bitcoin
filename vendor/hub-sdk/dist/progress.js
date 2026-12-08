@@ -1,5 +1,5 @@
 import { HubSdkError } from './errors';
-import { encodeSave } from './save';
+import { conflictSave, encodeSave } from './save';
 import { browserKeyValue } from './storage';
 import { readTicketParam } from './ticket';
 const MAX_RETRY_MS = 120_000;
@@ -8,15 +8,19 @@ function stable(value) {
         ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
         : v);
 }
-/** Errors that a retry cannot fix. */
+/** Errors that a retry cannot fix. `session_closed`: the hub session ended mid-visit (0.13.0). */
 function isFinal(error) {
-    return error instanceof HubSdkError && (error.code === 'bad_save' || error.code === 'save_too_large');
+    return error instanceof HubSdkError && (error.code === 'bad_save' || error.code === 'save_too_large' || error.code === 'session_closed');
 }
+/** Compare-and-set refusals a push merges and retries at once before it backs off. */
+const CONFLICT_RETRIES = 3;
 /**
  * One game's progress, owned by the device or by a hub account.
  *
  * Every copy (this tab, other tabs, the cloud) is combined with `model.merge`, so the
- * order of reads and writes never loses progress. `save.put` has no compare-and-swap: two
+ * order of reads and writes never loses progress. Each write names the cloud version it was
+ * merged with (0.13.0): when another device wrote in between, the server refuses it with the
+ * newer copy, which is merged in and written again. On a server without compare-and-set two
  * devices writing at once can each miss the other's latest win, but the device that lost
  * still holds it locally and puts it back on its next push.
  */
@@ -37,6 +41,13 @@ export function createProgressStore(options) {
     let pushing = null;
     /** Bumped on every owner change, so a push that outlives its account changes nothing. */
     let epoch = 0;
+    /** Bumped on every local change, so a push clears the unsynced mark only if nothing changed meanwhile. */
+    let revision = 0;
+    /**
+     * Version of the cloud save this copy last synced with: `''` for "there was none", undefined
+     * when unknown (never synced, or a server without versions). Sent as `ifVersion`.
+     */
+    let cloudVersion;
     const listeners = new Set();
     const slotKey = (o) => o.kind === 'device' ? key : o.kind === 'account' ? `${key}@${o.playerId}` : null;
     const dirtyKey = (o) => (o.kind === 'account' ? `${key}@${o.playerId}:unsynced` : null);
@@ -134,11 +145,14 @@ export function createProgressStore(options) {
             void push();
         }, delay);
     }
-    /** Read the cloud copy, merge it with ours, store the result here and there. */
-    function push() {
+    /**
+     * Read the cloud copy, merge it with ours, store the result here and there. `force` pushes
+     * even with nothing unsynced (attach: the cloud copy must be read once).
+     */
+    function push(force = false) {
         if (pushing) {
-            // One push at a time; a later update gets a fresh push after this one.
-            return pushing.then(() => (owner.kind === 'account' && isDirty(owner) ? push() : undefined));
+            // One push at a time; a later update (or a later attach) gets a fresh push after this one.
+            return pushing.then(() => (owner.kind === 'account' && (force || isDirty(owner)) ? push(force) : undefined));
         }
         const o = owner;
         const api = cloud;
@@ -147,24 +161,56 @@ export function createProgressStore(options) {
             return Promise.resolve();
         status = 'syncing';
         emit();
+        const startRevision = revision;
         pushing = (async () => {
             try {
-                const remote = await api.loadSave();
+                let remote = await api.loadSave();
                 if (at !== epoch)
                     return;
-                const theirs = remote.data ? fromCloud(remote.data) : null;
-                value = model.merge(readSlot(o), theirs ? model.merge(value, theirs) : value);
-                writeSlot(o, value);
-                const body = toCloud(value);
-                encodeSave(body);
-                // No cloud save and nothing earned: nothing to write.
-                if (stable(body) !== stable(toCloud(theirs ?? model.empty()))) {
-                    await api.writeSave(body);
-                    if (at !== epoch)
-                        return;
+                let fromRemote = false;
+                for (let attempt = 0;; attempt += 1) {
+                    const theirs = remote.data ? fromCloud(remote.data) : null;
+                    const ours = model.merge(readSlot(o), value);
+                    value = theirs ? model.merge(ours, theirs) : ours;
+                    if (theirs && stable(value) !== stable(ours))
+                        fromRemote = true;
+                    writeSlot(o, value);
+                    const body = toCloud(value);
+                    encodeSave(body);
+                    // The version this copy is based on: '' when there was no cloud save, undefined from a server without versions.
+                    const base = remote.data ? remote.version : '';
+                    cloudVersion = base;
+                    // No cloud save and nothing earned, or the cloud already has it all: nothing to write.
+                    if (stable(body) === stable(toCloud(theirs ?? model.empty())))
+                        break;
+                    try {
+                        const saved = await api.writeSave(body, base === undefined ? undefined : { ifVersion: base });
+                        if (at !== epoch)
+                            return;
+                        cloudVersion = saved?.data ? saved.version : undefined;
+                        break;
+                    }
+                    catch (error) {
+                        if (at !== epoch)
+                            return;
+                        // Another device wrote since the read: merge the copy that won and write again.
+                        const current = conflictSave(error);
+                        if (!current || attempt + 1 >= CONFLICT_RETRIES)
+                            throw error;
+                        remote = current;
+                    }
                 }
-                setDirty(o, false);
-                status = 'synced';
+                if (fromRemote)
+                    options.onRemote?.(value);
+                if (revision === startRevision) {
+                    setDirty(o, false);
+                    status = 'synced';
+                }
+                else {
+                    // Updated while this push was in flight: that update is not in the cloud yet (HUB-009).
+                    // It stays unsynced; the push its update scheduled (or the next flush) sends it.
+                    status = 'syncing';
+                }
                 retryMs = retryBase;
             }
             catch (error) {
@@ -195,6 +241,7 @@ export function createProgressStore(options) {
     }
     function moveTo(next) {
         epoch += 1;
+        cloudVersion = undefined;
         clearTimers();
         retryMs = retryBase;
         owner = next;
@@ -208,6 +255,7 @@ export function createProgressStore(options) {
             if (owner.kind !== 'pending')
                 value = model.merge(value, readSlot(owner));
             value = model.merge(value, model.normalize(advance(value)));
+            revision += 1;
             writeSlot(owner, value);
             if (owner.kind === 'account') {
                 setDirty(owner, true);
@@ -255,7 +303,8 @@ export function createProgressStore(options) {
             }
             status = 'local';
             emit();
-            await push();
+            // Forced: even behind a push still in flight for an earlier attach, this one reads the cloud (HUB-015).
+            await push(true);
         },
         release() {
             if (owner.kind === 'device')
@@ -287,7 +336,9 @@ export function createProgressStore(options) {
                 options.onError?.(error);
                 return false;
             }
-            void cloud.writeSave(body, { keepalive: true }).catch((error) => options.onError?.(error));
+            // The version this copy last synced with ('' when it saw no cloud save, also when it never
+            // synced): a newer save from another device is refused, not overwritten (HUB-010).
+            void cloud.writeSave(body, { keepalive: true, ifVersion: cloudVersion ?? '' }).catch((error) => options.onError?.(error));
             return true;
         },
         flush() {

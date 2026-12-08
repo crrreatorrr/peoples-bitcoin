@@ -53,8 +53,8 @@ export function vendoredSdkManifestSha256(root = 'vendor/hub-sdk'): string {
     .digest('hex');
 }
 
-// Source: crrreatorrr/metaverse-hub claude/fix-all-1201 @ 3683dcc (hub-sdk 0.12.0; the hub PR must merge first).
-describe('vendored hub SDK 0.12.0', () => {
+// Source: crrreatorrr/metaverse-hub main @ acb0ffb (hub-sdk 0.13.0).
+describe('vendored hub SDK 0.13.0', () => {
   // Hub main redeems with custom auth plus the server key, then profile.get. It registers
   // no session.claim RPC, so a vendor that calls one never gets a session.
   it('redeems the way the merged hub server expects', () => {
@@ -71,25 +71,25 @@ describe('vendored hub SDK 0.12.0', () => {
     ) as {
       version: string;
     };
-    expect(pkg.version).toBe('0.12.0');
+    expect(pkg.version).toBe('0.13.0');
     const hash = vendoredSdkSha256();
     expect(hash, `byte hash ${hash}`).toBe(
-      'b5af0c0eccf4aea63bd86d314711e462c709abde65b66caa13043214eba2b600',
+      'e0e9ae4c1282705df040543fdd699446f54b3ce5d95e01716f892eaf8a377a60',
     );
     const manifest = vendoredSdkManifestSha256();
     expect(manifest, `manifest ${manifest}`).toBe(
-      '4fb2e80e22e7cb98b7fcf18ceb0e8132b3cf5308c1fd3a6b859bec243cb207c5',
+      '0cef8bef0d4457ebd045dd15865607f7ef3c861ded45f255397004482b5ea6de',
     );
     const iife = createHash('sha256')
       .update(readFileSync('vendor/hub-sdk/dist/hub-sdk.iife.js'))
       .digest('hex');
     expect(iife, `iife ${iife}`).toBe(
-      '019543fa747ab0ee238cb38a414e06d94fff396782fe2217733cd4f82d28fc3c',
+      '919c33b65db72d0dced04b9217b33acea80825593f5f09634ee3889741ef0e5d',
     );
     const pin = JSON.parse(
       new TextDecoder().decode(readFileSync('vendor/hub-sdk/SOURCE.pin.json')),
     ) as { version: string; iifeSha256: string; global: string };
-    expect(pin.version).toBe('0.12.0');
+    expect(pin.version).toBe('0.13.0');
     expect(pin.global).toBe('HubSDK');
     expect(pin.iifeSha256).toBe(iife);
   });
