@@ -780,7 +780,7 @@ async function boot(): Promise<void> {
       (el) => el.id !== 'xpcounter' && el.getClientRects().length > 0,
     );
   // The right-click and quick-chat menus close themselves on Esc before the handler below runs:
-  // note here whether one was open, so that Esc closes it without also opening the game menu.
+  // note here whether one was open, so that Esc closes only that menu (no window, no game menu).
   let escClosedMenu = false;
   window.addEventListener(
     'keydown',
@@ -817,6 +817,7 @@ async function boot(): Promise<void> {
         canContinue: dialogue.canContinue,
         justClosed: performance.now() - dialogue.closedAt < TICK_MS,
       },
+      menuClosed: escClosedMenu,
     });
     switch (route.do) {
       case 'tab':
@@ -826,8 +827,7 @@ async function boot(): Promise<void> {
       case 'escape': {
         // In browser full screen this Esc leaves full screen; the game does nothing with it.
         if (escapeLeavesFullscreen(document) || frozen) return;
-        const busy =
-          escClosedMenu || usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
+        const busy = usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
         escapeAll();
         // Nothing left to close: Esc opens the game menu.
         if (!busy) pauseMenu.open();

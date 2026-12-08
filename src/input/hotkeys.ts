@@ -25,6 +25,8 @@ export interface KeyContext {
     /** The dialogue closed a moment ago (an option or a last line was just picked). */
     justClosed: boolean;
   };
+  /** Esc also closed a right-click or quick-chat menu (they close themselves first). */
+  menuClosed: boolean;
 }
 
 export type KeyRoute =
@@ -47,7 +49,8 @@ export function routeKey(c: KeyContext): KeyRoute {
   // The chat line handles its own keys; another field keeps every key but Esc.
   if (c.focus === 'chat') return { do: 'none' };
   if (c.focus === 'field' && c.key !== 'Escape') return { do: 'none' };
-  if (c.key === 'Escape') return { do: 'escape' };
+  // A menu that Esc just closed is all this press closes: the window under it stays open.
+  if (c.key === 'Escape') return c.menuClosed ? { do: 'none' } : { do: 'escape' };
   const digit = /^[0-9]$/.test(c.key);
   const index = Number(c.key) - 1;
   if (digit && c.dialogue.open && index >= 0 && index < Math.min(c.dialogue.options, 5))

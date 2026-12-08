@@ -17,6 +17,7 @@ function press(key: string, over: Partial<KeyContext> = {}): ReturnType<typeof r
     bound: actionForKey(keys, key),
     focus: 'game',
     dialogue: NO_DIALOGUE,
+    menuClosed: false,
     ...over,
   });
 }
@@ -63,5 +64,16 @@ describe('keys typed into other fields (PB-009)', () => {
   it('the chat line handles its own keys', () => {
     expect(press('7', { focus: 'chat', dialogue: OPTIONS_3 })).toEqual({ do: 'none' });
     expect(press('F1', { focus: 'chat' })).toEqual({ do: 'tab', tab: 'combat' });
+  });
+});
+
+describe('Esc over a right-click menu (PB-013)', () => {
+  it('closes only the menu, not the window under it', () => {
+    expect(press('Escape', { menuClosed: true })).toEqual({ do: 'none' });
+    expect(press('Escape', { menuClosed: true, focus: 'field' })).toEqual({ do: 'none' });
+  });
+
+  it('with no menu open, Esc closes windows', () => {
+    expect(press('Escape')).toEqual({ do: 'escape' });
   });
 });
