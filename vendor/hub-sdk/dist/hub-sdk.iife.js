@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk 0.12.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
+/*! @metaverse/hub-sdk 0.13.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
 "use strict";
 var HubSDK = (() => {
   var __defProp = Object.defineProperty;
@@ -1709,6 +1709,7 @@ var HubSDK = (() => {
     FOUR_LIGHTS_RELIC_IDS: () => FOUR_LIGHTS_RELIC_IDS,
     GAME_IDS: () => GAME_IDS,
     HUB_OUTBOX_DB: () => HUB_OUTBOX_DB,
+    HUB_OUTBOX_DB_SCOPED: () => HUB_OUTBOX_DB_SCOPED,
     HubEvent: () => HubEvent,
     HubSdkError: () => HubSdkError,
     LOCAL_NAKAMA: () => LOCAL_NAKAMA,
@@ -1724,6 +1725,7 @@ var HubSDK = (() => {
     VERSE_DAILY_CAP: () => VERSE_DAILY_CAP,
     canonicalGameId: () => canonicalGameId,
     chatRuleOutcome: () => chatRuleOutcome,
+    conflictSave: () => conflictSave,
     createHubSdk: () => createHubSdk,
     createMockRealtimeServer: () => createMockRealtimeServer,
     createNakamaClient: () => createNakamaClient,
@@ -1965,7 +1967,13 @@ var HubSDK = (() => {
     const raw = body ?? {};
     const data = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : null;
     const updatedAt = typeof raw.updatedAt === "number" && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
-    return { data, updatedAt: data ? updatedAt : 0 };
+    const result = { data, updatedAt: data ? updatedAt : 0 };
+    if (data && typeof raw.version === "string" && raw.version) result.version = raw.version;
+    return result;
+  }
+  function conflictSave(error) {
+    if (!(error instanceof HubSdkError) || error.code !== "save_conflict" || !error.details) return null;
+    return readSaveResult(error.details);
   }
 
   // packages/hub-sdk/src/storage.ts
@@ -2117,8 +2125,9 @@ var HubSDK = (() => {
     );
   }
   function isFinal(error) {
-    return error instanceof HubSdkError && (error.code === "bad_save" || error.code === "save_too_large");
+    return error instanceof HubSdkError && (error.code === "bad_save" || error.code === "save_too_large" || error.code === "session_closed");
   }
+  var CONFLICT_RETRIES = 3;
   function createProgressStore(options) {
     const { key, model } = options;
     const storage = options.storage === void 0 ? browserKeyValue("local") : options.storage;
@@ -2135,6 +2144,8 @@ var HubSDK = (() => {
     let retryMs = retryBase;
     let pushing = null;
     let epoch = 0;
+    let revision = 0;
+    let cloudVersion;
     const listeners = /* @__PURE__ */ new Set();
     const slotKey = (o) => o.kind === "device" ? key : o.kind === "account" ? `${key}@${o.playerId}` : null;
     const dirtyKey = (o) => o.kind === "account" ? `${key}@${o.playerId}:unsynced` : null;
@@ -2211,9 +2222,9 @@ var HubSDK = (() => {
         void push();
       }, delay);
     }
-    function push() {
+    function push(force = false) {
       if (pushing) {
-        return pushing.then(() => owner.kind === "account" && isDirty(owner) ? push() : void 0);
+        return pushing.then(() => owner.kind === "account" && (force || isDirty(owner)) ? push(force) : void 0);
       }
       const o = owner;
       const api = cloud;
@@ -2221,21 +2232,42 @@ var HubSDK = (() => {
       if (o.kind !== "account" || !api?.loadSave || !api.writeSave) return Promise.resolve();
       status = "syncing";
       emit();
+      const startRevision = revision;
       pushing = (async () => {
         try {
-          const remote = await api.loadSave();
+          let remote = await api.loadSave();
           if (at !== epoch) return;
-          const theirs = remote.data ? fromCloud(remote.data) : null;
-          value = model.merge(readSlot(o), theirs ? model.merge(value, theirs) : value);
-          writeSlot(o, value);
-          const body = toCloud(value);
-          encodeSave(body);
-          if (stable(body) !== stable(toCloud(theirs ?? model.empty()))) {
-            await api.writeSave(body);
-            if (at !== epoch) return;
+          let fromRemote = false;
+          for (let attempt = 0; ; attempt += 1) {
+            const theirs = remote.data ? fromCloud(remote.data) : null;
+            const ours = model.merge(readSlot(o), value);
+            value = theirs ? model.merge(ours, theirs) : ours;
+            if (theirs && stable(value) !== stable(ours)) fromRemote = true;
+            writeSlot(o, value);
+            const body = toCloud(value);
+            encodeSave(body);
+            const base = remote.data ? remote.version : "";
+            cloudVersion = base;
+            if (stable(body) === stable(toCloud(theirs ?? model.empty()))) break;
+            try {
+              const saved = await api.writeSave(body, base === void 0 ? void 0 : { ifVersion: base });
+              if (at !== epoch) return;
+              cloudVersion = saved?.data ? saved.version : void 0;
+              break;
+            } catch (error) {
+              if (at !== epoch) return;
+              const current = conflictSave(error);
+              if (!current || attempt + 1 >= CONFLICT_RETRIES) throw error;
+              remote = current;
+            }
           }
-          setDirty(o, false);
-          status = "synced";
+          if (fromRemote) options.onRemote?.(value);
+          if (revision === startRevision) {
+            setDirty(o, false);
+            status = "synced";
+          } else {
+            status = "syncing";
+          }
           retryMs = retryBase;
         } catch (error) {
           if (at !== epoch) return;
@@ -2260,6 +2292,7 @@ var HubSDK = (() => {
     }
     function moveTo(next) {
       epoch += 1;
+      cloudVersion = void 0;
       clearTimers();
       retryMs = retryBase;
       owner = next;
@@ -2272,6 +2305,7 @@ var HubSDK = (() => {
       update(advance) {
         if (owner.kind !== "pending") value = model.merge(value, readSlot(owner));
         value = model.merge(value, model.normalize(advance(value)));
+        revision += 1;
         writeSlot(owner, value);
         if (owner.kind === "account") {
           setDirty(owner, true);
@@ -2316,7 +2350,7 @@ var HubSDK = (() => {
         }
         status = "local";
         emit();
-        await push();
+        await push(true);
       },
       release() {
         if (owner.kind === "device") return;
@@ -2345,7 +2379,7 @@ var HubSDK = (() => {
           options.onError?.(error);
           return false;
         }
-        void cloud.writeSave(body, { keepalive: true }).catch((error) => options.onError?.(error));
+        void cloud.writeSave(body, { keepalive: true, ifVersion: cloudVersion ?? "" }).catch((error) => options.onError?.(error));
         return true;
       },
       flush() {
@@ -2665,6 +2699,7 @@ var HubSDK = (() => {
 
   // packages/hub-sdk/src/live.ts
   var HUB_OUTBOX_DB = "hub-outbox";
+  var HUB_OUTBOX_DB_SCOPED = "hub-outbox-scoped";
   var OUTBOX_STORE = "writes";
   var memoryWrites = /* @__PURE__ */ new Map();
   var NO_SESSION_EARN = Object.freeze({ balance: 0, capped: false, ok: false, reason: "no_session" });
@@ -2706,19 +2741,21 @@ var HubSDK = (() => {
   function useIndexedDb() {
     return typeof indexedDB !== "undefined";
   }
-  var outboxDb = null;
-  function openOutbox() {
-    if (outboxDb) return outboxDb;
+  var outboxDbs = /* @__PURE__ */ new Map();
+  function openOutbox(name) {
+    const open = outboxDbs.get(name);
+    if (open) return open;
     const opening = new Promise((resolve, reject) => {
-      const request = indexedDB.open(HUB_OUTBOX_DB, 1);
+      const request = indexedDB.open(name, 1);
       request.onupgradeneeded = () => {
         const db = request.result;
-        if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath: "key" });
+        const keyPath = name === HUB_OUTBOX_DB ? "key" : "id";
+        if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath });
       };
       request.onsuccess = () => {
         const db = request.result;
         const forget2 = () => {
-          if (outboxDb === opening) outboxDb = null;
+          if (outboxDbs.get(name) === opening) outboxDbs.delete(name);
         };
         db.onversionchange = () => {
           forget2();
@@ -2729,9 +2766,9 @@ var HubSDK = (() => {
       };
       request.onerror = () => reject(request.error ?? new Error("indexedDB open failed"));
     });
-    outboxDb = opening;
+    outboxDbs.set(name, opening);
     opening.catch(() => {
-      if (outboxDb === opening) outboxDb = null;
+      if (outboxDbs.get(name) === opening) outboxDbs.delete(name);
     });
     return opening;
   }
@@ -2748,19 +2785,19 @@ var HubSDK = (() => {
       tx.onabort = () => reject(tx.error ?? new Error("indexedDB transaction aborted"));
     });
   }
-  async function withStore(mode, run) {
-    let db = await openOutbox();
+  async function withStore(name, mode, run) {
+    let db = await openOutbox(name);
     let tx;
     try {
       tx = db.transaction(OUTBOX_STORE, mode);
     } catch (error) {
       if (error?.name !== "InvalidStateError") throw error;
-      outboxDb = null;
+      outboxDbs.delete(name);
       try {
         db.close();
       } catch {
       }
-      db = await openOutbox();
+      db = await openOutbox(name);
       tx = db.transaction(OUTBOX_STORE, mode);
     }
     const done = transactionDone(tx);
@@ -2768,35 +2805,61 @@ var HubSDK = (() => {
     await done;
     return result;
   }
-  async function readWrite(key) {
-    if (!useIndexedDb()) return memoryWrites.get(key) ?? null;
-    return withStore("readonly", (store) => requestDone(store.get(key))).then((row) => row ?? null);
-  }
-  async function listWrites() {
-    if (!useIndexedDb()) return [...memoryWrites.values()];
-    return withStore("readonly", (store) => requestDone(store.getAll()));
-  }
-  async function putWrite(record2) {
-    if (!useIndexedDb()) {
-      memoryWrites.set(record2.key, record2);
-      return;
-    }
-    await withStore("readwrite", (store) => {
-      store.put(record2);
-    });
-  }
-  async function remember(record2) {
-    const existing = await readWrite(record2.key);
-    if (existing) return existing;
-    const stored = { ...record2, body: cloneBody(record2.body) };
-    await putWrite(stored);
-    return stored;
-  }
   function tokenUser(token) {
     try {
       return userIdFromToken(token);
     } catch {
       return null;
+    }
+  }
+  function rowId(record2) {
+    return JSON.stringify([tokenUser(record2.token) ?? "", record2.gameId, record2.key]);
+  }
+  async function readWrite(id) {
+    if (!useIndexedDb()) return memoryWrites.get(id) ?? null;
+    return withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.get(id))).then((row) => row ?? null);
+  }
+  async function listWrites() {
+    if (!useIndexedDb()) return [...memoryWrites.values()];
+    return withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.getAll()));
+  }
+  async function putWrite(record2) {
+    const row = record2.id ? record2 : { ...record2, id: rowId(record2) };
+    if (!useIndexedDb()) {
+      memoryWrites.set(row.id, row);
+      return;
+    }
+    await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
+      store.put(row);
+    });
+  }
+  async function remember(record2) {
+    const id = rowId(record2);
+    const existing = await readWrite(id);
+    if (existing) return existing;
+    const stored = { ...record2, id, body: cloneBody(record2.body) };
+    await putWrite(stored);
+    return stored;
+  }
+  async function adoptLegacyWrites() {
+    if (!useIndexedDb()) return;
+    let rows;
+    try {
+      rows = await withStore(HUB_OUTBOX_DB, "readonly", (store) => requestDone(store.getAll()));
+    } catch (error) {
+      console.warn("hub-sdk: could not read the old outbox; its writes wait for the next init", error);
+      return;
+    }
+    for (const row of rows) {
+      if (!row || typeof row.key !== "string" || typeof row.token !== "string" || typeof row.rpc !== "string") continue;
+      try {
+        await remember({ rpc: row.rpc, body: row.body ?? {}, key: row.key, token: row.token, gameId: typeof row.gameId === "string" ? row.gameId : "" });
+        await withStore(HUB_OUTBOX_DB, "readwrite", (store) => {
+          store.delete(row.key);
+        });
+      } catch (error) {
+        console.warn(`hub-sdk: could not move old outbox row ${row.key}; left queued`, error);
+      }
     }
   }
   function deadSession(error) {
@@ -2814,19 +2877,20 @@ var HubSDK = (() => {
     if (error.status !== void 0) return error.status >= 400 && error.status < 500;
     return error.code === "auth_failed" || error.code === "bad_token" || error.code === "unauthorized";
   }
-  var RETRY_CODES = /* @__PURE__ */ new Set(["rate_limited", "too_soon", "timeout", "missing_ticket_key", "missing_recovery_pepper"]);
+  var RETRY_CODES = /* @__PURE__ */ new Set(["rate_limited", "too_soon", "timeout", "maintenance", "missing_ticket_key", "missing_recovery_pepper"]);
   function finalRefusal(error) {
     if (!(error instanceof HubSdkError)) return false;
-    if (error.status !== void 0 || error.code === "rpc_failed") return false;
+    if (error.status !== void 0 || error.code === "rpc_failed" || error.retryable) return false;
     return !deadSession(error) && !RETRY_CODES.has(error.code);
   }
-  async function forget(key) {
+  async function forget(row) {
+    const id = row.id ?? rowId(row);
     if (!useIndexedDb()) {
-      memoryWrites.delete(key);
+      memoryWrites.delete(id);
       return;
     }
-    await withStore("readwrite", (store) => {
-      store.delete(key);
+    await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
+      store.delete(id);
     });
   }
   function createLiveHubSdk(env, client) {
@@ -2862,6 +2926,8 @@ var HubSDK = (() => {
       for (const game of GAME_IDS) resolved.session.removeItem(sessionKey(game));
       resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
       active = session;
+      ended = null;
+      scheduleRenew(session);
     }
     function sessionInfo(session) {
       return {
@@ -2919,6 +2985,7 @@ var HubSDK = (() => {
     }
     function standalone(serverTime) {
       active = null;
+      clearRenew();
       return {
         playerId: getOrCreateDeviceId(resolved.local),
         ranked: false,
@@ -2948,10 +3015,10 @@ var HubSDK = (() => {
       try {
         response = await client.rpc(row.rpc, { ...row.body, key: row.key }, { token: row.token });
       } catch (error) {
-        if (finalRefusal(error)) await forget(row.key).catch(() => void 0);
+        if (finalRefusal(error)) await forget(row).catch(() => void 0);
         throw error;
       }
-      await forget(row.key);
+      await forget(row);
       if (active && row.gameId === active.game && row.rpc === "session.event") noteGrant(active, response);
       return response;
     }
@@ -2964,14 +3031,15 @@ var HubSDK = (() => {
       return next;
     }
     async function sendOnce(session, rpc, key, body) {
-      const row = await rebind(await remember({ rpc, body, key, token: session.token, gameId: session.game }));
-      return transmit(row);
+      const row = await remember({ rpc, body, key, token: session.token, gameId: session.game });
+      return authed(session, async () => transmit(await rebind(row)));
     }
     function dropActive() {
       if (active) resolved.session.removeItem(sessionKey(active.game));
       active = null;
       shownItems = void 0;
       shownGates = void 0;
+      clearRenew();
     }
     let refreshing = null;
     function refreshShared(refreshToken) {
@@ -2988,11 +3056,82 @@ var HubSDK = (() => {
       const cached = readCached(game);
       return cached && cached.token !== staleToken ? cached : null;
     }
+    let ended = null;
+    const REFRESH_AHEAD_MS = 3e5;
+    const RENEW_TIMER_AHEAD_MS = 6e5;
+    let renewTimer = null;
+    function clearRenew() {
+      if (renewTimer !== null) clearTimeout(renewTimer);
+      renewTimer = null;
+    }
+    function scheduleRenew(session) {
+      clearRenew();
+      const expiresAt = tokenExpiryMs(session.token);
+      if (!expiresAt || !session.refreshToken || !client.sessionRefresh || typeof setTimeout !== "function") return;
+      const delay = expiresAt - RENEW_TIMER_AHEAD_MS - resolved.now();
+      if (delay < 0) return;
+      renewTimer = setTimeout(() => {
+        renewTimer = null;
+        if (active === session) void renew(session, session.token, false).catch(() => void 0);
+      }, delay);
+      renewTimer.unref?.();
+    }
+    async function renew(session, staleToken, expired) {
+      if (session.token !== staleToken) return true;
+      if (!session.refreshToken || !client.sessionRefresh) return false;
+      let fresh;
+      try {
+        fresh = await refreshShared(session.refreshToken);
+      } catch (error) {
+        if (session.token !== staleToken) return true;
+        if (!refreshRefused(error)) return false;
+        const newer = newerSession(session.game, staleToken);
+        if (newer && newer !== session) {
+          session.token = newer.token;
+          session.refreshToken = newer.refreshToken ?? session.refreshToken;
+          if (active === session) writeCached(session);
+          return true;
+        }
+        if (!expired) return false;
+        const closed = new HubSdkError("session_closed", "The hub session has ended; re-enter from the hub to keep saving");
+        if (active === session) {
+          dropActive();
+          ended = closed;
+        }
+        throw closed;
+      }
+      if (session.token === staleToken) {
+        session.token = fresh.token;
+        session.refreshToken = fresh.refreshToken || session.refreshToken;
+        if (active === session) writeCached(session);
+      }
+      return true;
+    }
+    async function authed(session, run) {
+      const expiresAt = tokenExpiryMs(session.token);
+      if (expiresAt && expiresAt - resolved.now() <= REFRESH_AHEAD_MS) {
+        await renew(session, session.token, expiresAt <= resolved.now());
+      }
+      const token = session.token;
+      try {
+        return await run(token);
+      } catch (error) {
+        if (!expiredToken(error)) throw error;
+        if (!await renew(session, token, true)) throw error;
+        return run(session.token);
+      }
+    }
+    function saveSession() {
+      if (active) return active;
+      if (ended) throw ended;
+      return null;
+    }
     function warnRow(what, error) {
       if (error instanceof HubSdkError) return;
       console.warn(`hub-sdk: ${what}; left queued`, error);
     }
     async function drain(game) {
+      await adoptLegacyWrites();
       let rows;
       try {
         rows = await listWrites();
@@ -3010,14 +3149,16 @@ var HubSDK = (() => {
           if (expiresAt && expiresAt <= resolved.now()) continue;
         }
         let row = queued;
+        const session = active;
         try {
           if (own) row = await rebind(queued);
           if (deadToken !== null && row.token === deadToken) continue;
-          await transmit(row);
+          if (own && session && row.token === session.token) await authed(session, async () => transmit(await rebind(row)));
+          else await transmit(row);
         } catch (error) {
-          if (own && active && row.token === active.token && deadSession(error)) {
-            deadToken = active.token;
-            dropActive();
+          if (own && session && row.token === session.token && deadSession(error)) {
+            deadToken = session.token;
+            if (active === session) dropActive();
             continue;
           }
           if (error instanceof HubSdkError && error.code === "timeout") timedOut = true;
@@ -3081,6 +3222,7 @@ var HubSDK = (() => {
         let serverTime = 0;
         shownItems = void 0;
         shownGates = void 0;
+        ended = null;
         if (token) {
           resolved.writeHash(stripTicketParam(resolved.readHash()));
           const redeemed = await redeemCustom(game, token);
@@ -3129,6 +3271,7 @@ var HubSDK = (() => {
             if (dead) {
               resolved.session.removeItem(sessionKey(game));
               active = null;
+              clearRenew();
             } else if (profile) {
               const loaded = profile;
               current.relics = asRelics(loaded.relics);
@@ -3175,7 +3318,7 @@ var HubSDK = (() => {
         if (!Number.isFinite(value) || value < 0) throw new HubSdkError("bad_score", "Score must be a non-negative number");
         if (!active) return;
         const godMode = meta?.godMode === true;
-        return client.rpc("score.submit", { boardId, value, meta: meta ?? {}, godMode }, { token: active.token });
+        return authed(active, (token) => client.rpc("score.submit", { boardId, value, meta: meta ?? {}, godMode }, { token }));
       },
       getSession() {
         return active ? sessionInfo(active) : null;
@@ -3209,22 +3352,24 @@ var HubSDK = (() => {
         const body = { boardId };
         if (opts?.variant !== void 0) body.variant = opts.variant;
         if (opts?.limit !== void 0) body.limit = opts.limit;
-        return client.rpc("leaderboard.top", body, { token: active.token });
+        return authed(active, (token) => client.rpc("leaderboard.top", body, { token }));
       },
       async loadSave() {
-        if (!active) return { ...EMPTY_SAVE };
-        return readSaveResult(await client.rpc("save.get", {}, { token: active.token }));
+        const session = saveSession();
+        if (!session) return { ...EMPTY_SAVE };
+        return readSaveResult(await authed(session, (token) => client.rpc("save.get", {}, { token })));
       },
       async writeSave(data, opts) {
         encodeSave(data);
-        if (!active) return { ...EMPTY_SAVE };
-        const rpcOpts = opts?.keepalive ? { token: active.token, keepalive: true } : { token: active.token };
-        return readSaveResult(await client.rpc("save.put", { data }, rpcOpts));
+        const session = saveSession();
+        if (!session) return { ...EMPTY_SAVE };
+        const body = typeof opts?.ifVersion === "string" ? { data, ifVersion: opts.ifVersion } : { data };
+        return readSaveResult(await authed(session, (token) => client.rpc("save.put", body, opts?.keepalive ? { token, keepalive: true } : { token })));
       },
       async feedbackAccess() {
         if (!active) return { ok: false, reason: "standalone" };
         try {
-          const result = await client.rpc("feedback.can", {}, { token: active.token });
+          const result = await authed(active, (token) => client.rpc("feedback.can", {}, { token }));
           return { ok: true, username: result.username };
         } catch (error) {
           if (error instanceof HubSdkError && error.code !== "rpc_failed") return { ok: false, reason: error.code };
@@ -3233,7 +3378,7 @@ var HubSDK = (() => {
       },
       async submitFeedback(input) {
         if (!active) throw new HubSdkError("standalone", "Feedback needs a hub session");
-        const result = await client.rpc("feedback.submit", input, { token: active.token, timeoutMs: 0 });
+        const result = await authed(active, (token) => client.rpc("feedback.submit", input, { token, timeoutMs: 0 }));
         return { id: result.id };
       },
       async earnTickets(amount, reason, key, opts) {
@@ -3285,7 +3430,8 @@ var HubSDK = (() => {
       },
       async getTicketBalance() {
         if (!active) return { balance: 0, sessionCapLeft: 0, dailyCapLeft: 0, serverTime: 0 };
-        const body = await client.rpc("tickets.balance", { game: active.game }, { token: active.token });
+        const session = active;
+        const body = await authed(session, (token) => client.rpc("tickets.balance", { game: session.game }, { token }));
         return {
           balance: typeof body.balance === "number" ? body.balance : 0,
           sessionCapLeft: typeof body.sessionCapLeft === "number" ? body.sessionCapLeft : 0,
@@ -3299,6 +3445,7 @@ var HubSDK = (() => {
         const token = active.token;
         resolved.session.removeItem(sessionKey(game));
         active = null;
+        clearRenew();
         resolved.clearBeforeUnload();
         resolved.releasePointer();
         void client.rpc("session.close", { reason: reason ?? "" }, { token, keepalive: true }).catch(() => void 0);
@@ -3936,7 +4083,6 @@ var HubSDK = (() => {
     let wanted = false;
     let reconnectTimer = null;
     let connecting = null;
-    let lastToken = "";
     let restoring = false;
     let downSince = 0;
     let generation = 0;
@@ -4174,7 +4320,6 @@ var HubSDK = (() => {
     async function openSocketNow(gen, abandoned = () => false) {
       const token = await options.getToken();
       if (!isCurrent(gen) || abandoned()) throw superseded();
-      lastToken = token;
       const Impl = options.WebSocketImpl ?? globalThis.WebSocket;
       if (!Impl) throw new HubSdkError("rt_unavailable", "WebSocket is not available");
       const ws = new Impl(wsUrl(token));
@@ -4426,7 +4571,7 @@ var HubSDK = (() => {
     }
     async function rest(path) {
       const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
-      const token = lastToken || await options.getToken();
+      const token = await options.getToken();
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       let timer;
       let response;

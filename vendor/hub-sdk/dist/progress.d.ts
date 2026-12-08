@@ -53,6 +53,13 @@ export interface ProgressStoreOptions<T> {
     retryDelayMs?: number;
     /** Called when a cloud read or write fails. */
     onError?(error: unknown): void;
+    /**
+     * Called after a sync took progress from the cloud copy that this copy did not have: another
+     * device or tab played on (0.13.0). `get()` already holds the merged progress; a game that keeps
+     * its own copy in memory (a running level, a sim) reloads it from there, or the next save would
+     * be based on stale state.
+     */
+    onRemote?(value: T): void;
 }
 export interface ProgressStore<T> {
     /** The current progress. Treat it as read-only. */
@@ -85,6 +92,9 @@ export interface ProgressStore<T> {
      * `save.put` with `keepalive`, so the write outlives the page (0.9.0). It skips the cloud
      * read, so it writes this tab's merged copy; the unsynced mark stays set and the next
      * visit's push merges with the cloud as usual. Returns false when there was nothing to send.
+     * From 0.13.0 it sends the version of the cloud save this copy last synced with, so the server
+     * refuses it (`save_conflict`, reported to `onError`) instead of overwriting a newer save from
+     * another device; the next visit then merges both.
      */
     flushKeepalive(): boolean;
 }
@@ -92,7 +102,9 @@ export interface ProgressStore<T> {
  * One game's progress, owned by the device or by a hub account.
  *
  * Every copy (this tab, other tabs, the cloud) is combined with `model.merge`, so the
- * order of reads and writes never loses progress. `save.put` has no compare-and-swap: two
+ * order of reads and writes never loses progress. Each write names the cloud version it was
+ * merged with (0.13.0): when another device wrote in between, the server refuses it with the
+ * newer copy, which is merged in and written again. On a server without compare-and-set two
  * devices writing at once can each miss the other's latest win, but the device that lost
  * still holds it locally and puts it back on its next push.
  */
