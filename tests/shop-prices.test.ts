@@ -9,11 +9,12 @@ import { runTick } from '../src/sim/tick';
 import { content, messages, newGame } from './helpers';
 
 /**
- * Hub per-game shop_price list from hub #12, commit 262c809.
- * The hub repo is not readable from this checkout, so the rows live in this
- * fixture once that seed is copied in. CSV (shop_id, item_id) or JSON.
+ * A copy of the hub's shop_price seed for this game: metaverse-hub
+ * `server/data/pb_shop_prices.csv` (copied from origin/main 69bdddf; that file last
+ * changed in 656beb1). The hub repo is not readable from this checkout, so the rows
+ * live here. When the hub changes its seed, copy the file over this one again.
  */
-const HUB_SHOP_FIXTURE = 'tests/fixtures/hub-pb-shop-262c809.csv';
+const HUB_SHOP_FIXTURE = 'tests/fixtures/hub-pb-shop-prices.csv';
 const COFFEE = 'item_blue_sproto_coffee';
 
 interface CsvRow {
@@ -180,8 +181,8 @@ describe('Gameplay v3 shop prices', () => {
     expect((await sdk.getTicketBalance()).balance).toBe(20);
   });
 
-  it('matches client shop stock to hub shop_price 262c809 both ways', () => {
-    const server = hubShopKeys(readHubShopFixture());
+  it('matches client shop stock to the hub shop_price seed both ways', () => {
+    const server = new Set(hubShopRows(readHubShopFixture()).keys());
     const client = new Set<string>();
     for (const shop of content().shops.values()) {
       for (const line of shop.stock) client.add(`${shop.id}:${line.item}`);
@@ -191,6 +192,22 @@ describe('Gameplay v3 shop prices', () => {
     expect(stockWithoutServerRow, 'client stock with no hub shop_price row').toEqual([]);
     expect(serverRowNotStocked, 'hub shop_price row missing from client stock').toEqual([]);
   });
+
+  it('charges and pays the hub shop_price seed price for every row', () => {
+    const server = hubShopRows(readHubShopFixture());
+    const client = new Map(
+      content().ticketPrices.map((row) => [`${row.shopId}:${row.itemId}`, row]),
+    );
+    expect(server.size).toBe(client.size);
+    for (const [key, hub] of server) {
+      const row = client.get(key);
+      expect(row, `${key} has no game price row`).toBeDefined();
+      expect(
+        { packSize: row!.packSize, price: row!.price, sellPrice: row!.sellPrice },
+        key,
+      ).toEqual(hub);
+    }
+  });
 });
 
 function readHubShopFixture(): string {
@@ -198,41 +215,48 @@ function readHubShopFixture(): string {
     return new TextDecoder().decode(readFileSync(HUB_SHOP_FIXTURE));
   } catch {
     throw new Error(
-      `Missing ${HUB_SHOP_FIXTURE}. That file is the peoples-bitcoin shop_price seed from hub #12 commit 262c809.`,
+      `Missing ${HUB_SHOP_FIXTURE}. Copy it from metaverse-hub server/data/pb_shop_prices.csv.`,
     );
   }
 }
 
-/** Rows from the hub seed: CSV with shop_id and item_id, or JSON rows / PB_SHOP map. */
-function hubShopKeys(text: string): Set<string> {
-  const trimmed = text.trim();
-  const keys = new Set<string>();
-  const add = (shopId: unknown, itemId: unknown) => {
-    if (typeof shopId === 'string' && typeof itemId === 'string') keys.add(`${shopId}:${itemId}`);
-  };
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    const parsed = JSON.parse(trimmed) as unknown;
-    const rows = Array.isArray(parsed) ? parsed : Object.values(parsed as Record<string, unknown>);
-    for (const row of rows) {
-      if (!row || typeof row !== 'object') continue;
-      const record = row as Record<string, unknown>;
-      add(record.shopId ?? record.shop_id, record.itemId ?? record.item_id);
-    }
-    return keys;
-  }
-  const [header, ...lines] = trimmed.split(/\n/);
+interface HubPrice {
+  packSize: number;
+  price: number;
+  sellPrice: number;
+}
+
+/** This game's rows of the hub seed, keyed `shop_id:item_id`. */
+function hubShopRows(text: string): Map<string, HubPrice> {
+  const [header, ...lines] = text.trim().split(/\r?\n/);
   const cols = header.split(',').map((name) => name.trim());
-  const shopCol = cols.indexOf('shop_id');
-  const itemCol = cols.indexOf('item_id');
-  const gameCol = cols.indexOf('game');
-  if (shopCol < 0 || itemCol < 0) throw new Error(`${HUB_SHOP_FIXTURE} needs shop_id and item_id`);
+  const col = (name: string) => {
+    const i = cols.indexOf(name);
+    if (i < 0) throw new Error(`${HUB_SHOP_FIXTURE} needs a ${name} column`);
+    return i;
+  };
+  const [game, shop, item, pack, ticket, sell] = [
+    'game',
+    'shop_id',
+    'item_id',
+    'pack_size',
+    'ticket_price',
+    'sell_price',
+  ].map(col);
+  const rows = new Map<string, HubPrice>();
   for (const line of lines) {
     if (!line.trim()) continue;
     const cells = line.split(',').map((cell) => cell.trim());
-    if (gameCol >= 0 && cells[gameCol] && cells[gameCol] !== 'peoples-bitcoin') continue;
-    add(cells[shopCol], cells[itemCol]);
+    if (cells[game] !== 'peoples-bitcoin') continue;
+    const key = `${cells[shop]}:${cells[item]}`;
+    if (rows.has(key)) throw new Error(`${HUB_SHOP_FIXTURE} repeats ${key}`);
+    rows.set(key, {
+      packSize: Number(cells[pack]),
+      price: Number(cells[ticket]),
+      sellPrice: Number(cells[sell]),
+    });
   }
-  return keys;
+  return rows;
 }
 
 describe('a bad pack count', () => {
