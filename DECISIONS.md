@@ -1452,3 +1452,13 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   on joining a world the timers are moved onto its clock: the ticks that had passed when the
   character was saved, plus the wall time since the save (production keeps filling while you are
   away, up to its cap, as it did in a world that stayed up).
+- **The world reports every hub-rewarded quest** (PB-002). The hub rewards four
+  `pb.quest_complete {questId}` events: `quest_tutorial` (genesis_shard), `quest_moonward`
+  (pet_moon_sproto), `quest_hatchery` (pet_sproto_pup) and `quest_way_out` (hub_v_coin, which the
+  hub grants only when pb_space_goggles is already owned). `HUB_QUESTS` in `src/server/host.ts`
+  lists them; each is reported on completion, on join (so quests finished earlier are backfilled)
+  and on every ticket flush until the hub answers, like the tutorial was. The tutorial keeps its
+  key (`uuidv5('pb.quest_complete:<uid>')`) and its `relic*` ledger fields, so events sent before
+  this change stay idempotent; the others use `uuidv5('pb.quest_complete:<uid>:<questId>')` and
+  the new `ledger.questReports` (tick sent, acked), which loads as `{}` from older saves, so no
+  save version bump.

@@ -81,6 +81,9 @@ const LedgerSchema = z.object({
   relicKey: z.string().nullable(),
   relicTick: z.number().nullable(),
   relicAcked: z.boolean(),
+  questReports: z
+    .record(z.string(), z.object({ tick: z.number(), acked: z.boolean() }))
+    .default({}),
   submittedXp: z.number().nonnegative(),
 });
 
@@ -263,6 +266,9 @@ export function serialize(state: GameState, now: number): SaveData {
         relicKey: p.ledger.relicKey,
         relicTick: p.ledger.relicTick,
         relicAcked: p.ledger.relicAcked,
+        questReports: Object.fromEntries(
+          Object.entries(p.ledger.questReports).map(([id, r]) => [id, { ...r }]),
+        ),
         submittedXp: p.ledger.submittedXp,
       },
       quests: Object.fromEntries(
@@ -363,6 +369,9 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
     relicKey: savedLedger.relicKey,
     relicTick: savedLedger.relicTick,
     relicAcked: savedLedger.relicAcked,
+    questReports: Object.fromEntries(
+      Object.entries(savedLedger.questReports).map(([id, r]) => [id, { ...r }]),
+    ),
     submittedXp: savedLedger.submittedXp,
   };
   for (const [id, q] of Object.entries(save.player.quests)) {
