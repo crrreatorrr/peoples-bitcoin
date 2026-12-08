@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Test gaps (2026-12-08)
+
+Tests only; no game change (`SIM_VERSION` stays `db36caf967984c2a`).
+
+- `npm run test:e2e`: a Playwright smoke test boots the client offline (no hub, no Nakama),
+  talks to Morelight, opens and closes the bank and the Trading Terminal and enters the
+  Trenches. It allows loopback requests only. Not part of `npm test` (it needs Chromium).
+- `npm run coverage` also measures `src/server` and `src/net`.
+- The hub shop fixture is a fresh copy of the hub's `server/data/pb_shop_prices.csv`
+  (`tests/fixtures/hub-pb-shop-prices.csv`; the old copy still had the Campaign Pistol at 25/11),
+  and the test now checks every row's pack size and prices, not only its keys.
+
 ## Unreleased — Fix-all pass (2026-12-01)
 
 Bug fixes from the QA sweeps, and hub SDK 0.12.0 (vendored from the hub's unmerged
