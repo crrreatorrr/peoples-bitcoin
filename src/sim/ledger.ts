@@ -4,6 +4,7 @@
  * so those Tickets cannot be uploaded later.
  */
 import { TICKETS } from '../config/balance';
+import { formatNumber } from './format';
 import type { EarnBatch, GameState, SimEvent, StreamReason } from './state';
 
 /**
@@ -62,14 +63,14 @@ export function streamTickets(usd: number): number {
 export function formatTickets(amount: number): string {
   if (!(amount > 0)) return '0 Tickets';
   if (Number.isInteger(amount)) {
-    return `${amount.toLocaleString('en-US')} ${amount === 1 ? 'Ticket' : 'Tickets'}`;
+    return `${formatNumber(amount)} ${amount === 1 ? 'Ticket' : 'Tickets'}`;
   }
   const rounded = Math.round(amount * 100) / 100;
   if (rounded <= 0) return 'less than 0.01 Tickets';
   if (Number.isInteger(rounded)) {
-    return `${rounded.toLocaleString('en-US')} ${rounded === 1 ? 'Ticket' : 'Tickets'}`;
+    return `${formatNumber(rounded)} ${rounded === 1 ? 'Ticket' : 'Tickets'}`;
   }
-  return `${rounded.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tickets`;
+  return `${formatNumber(rounded, 2, 2)} Tickets`;
 }
 
 /**
@@ -124,7 +125,7 @@ export function grantQuestTickets(
   events.push({
     type: 'message',
     kind: 'quest',
-    text: `You receive ${amount.toLocaleString('en-US')} Tickets.`,
+    text: `You receive ${formatNumber(amount)} Tickets.`,
   });
   return amount;
 }

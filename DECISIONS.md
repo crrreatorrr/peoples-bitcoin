@@ -1425,3 +1425,10 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   sends the player back to the hub, like an earn. `unknown_reason` and `bad_amount` are parked:
   the amount stays owed under its key and is resent in the next hub session instead of on every
   flush.
+- **A hub wallet trade saves the character in the same tick** (PB-ON-002). The hub commits a
+  Terminal sale or buy at once, and the bag change used to wait for the periodic save, so a world
+  that died in between kept the item and the Tickets, or lost a paid-for item. The host now saves
+  every player whose sale or buy went through right after that sim tick (a failed save is tried
+  again next tick). Chosen over recording receipts and reconciling them on load because it needs
+  no new hub call or save field, and it closes the gap to the rest of one tick; a JS error in that
+  gap is covered by the hub shell, which saves everyone via `host.shutdown()` when the loop throws.
