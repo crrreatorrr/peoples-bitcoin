@@ -15,7 +15,7 @@ import {
 import { hubVisitStarting } from '@metaverse/hub-sdk';
 import { HUB_GAME_ID, HubBridge } from './hub/bridge';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
-import { claimWriter } from './hub/singleWriter';
+import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
 import { GAME_TITLE, PARODY_NOTICE, PRESIDENT_NAME } from './config/branding';
@@ -249,6 +249,11 @@ async function boot(): Promise<void> {
   };
   // Online, the server keeps the character and one session per account.
   if (!online) claimWriter(freeze, saveOwner);
+  // "Play here instead": the live tab stops and saves, then this one reloads that save.
+  tabLock?.querySelector('.tab-lock-take')?.addEventListener('click', () => {
+    takeOverWriter(saveOwner);
+    setTimeout(() => location.reload(), TAKEOVER_RELOAD_MS);
+  });
   const saveWatch = new SaveWatch((text, kind) => chat.add(text, kind));
   const persist = () => {
     if (online || resetting || frozen) return false;
