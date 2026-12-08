@@ -10,6 +10,7 @@ import quickchat from '../data/quickchat.json';
 import type { Content } from '../sim/content';
 import { answerShout } from '../sim/bossMechanics';
 import { combatLevel, mailbox } from '../sim/combat';
+import { formatNumber } from '../sim/format';
 import type { ChatFilter, GameState } from '../sim/state';
 import { levelForXp } from '../sim/xp';
 import type { ChatIn, ChatOut } from '../net/protocol';
@@ -108,7 +109,7 @@ export function quickText(env: ChatEnv, who: ChatMember, phrase: string): string
       return def.text.replace('{total}', String(total));
     }
     case 'tickets':
-      return def.text.replace('{tickets}', p.currencies.tickets.toLocaleString('en-US'));
+      return def.text.replace('{tickets}', formatNumber(p.currencies.tickets));
     case 'skill': {
       const skill = arg ? env.content.skills.get(arg) : undefined;
       if (!skill) return null;

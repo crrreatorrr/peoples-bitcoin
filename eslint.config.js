@@ -12,7 +12,12 @@ export default defineConfig(
   { files: ['scripts/**/*.mjs'], languageOptions: { globals: { ...globals.node } } },
   {
     // The simulation, server host and protocol must stay pure: they run in Nakama's JS runtime.
-    files: ['src/sim/**/*.ts', 'src/server/**/*.ts', 'src/net/protocol.ts', 'src/net/simVersion.ts'],
+    files: [
+      'src/sim/**/*.ts',
+      'src/server/**/*.ts',
+      'src/net/protocol.ts',
+      'src/net/simVersion.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -34,6 +39,31 @@ export default defineConfig(
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // Nakama's goja runtime has no Intl, and its Number#toLocaleString(arg) is toString(radix),
+    // so locale APIs throw or differ on the server. Use src/sim/format.ts instead.
+    files: ['src/sim/**/*.ts', 'src/server/**/*.ts', 'src/net/**/*.ts', 'src/config/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'Intl', message: 'No Intl in goja (Nakama). Use src/sim/format.ts.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        ...[
+          'toLocaleString',
+          'toLocaleDateString',
+          'toLocaleTimeString',
+          'toLocaleUpperCase',
+          'toLocaleLowerCase',
+          'localeCompare',
+        ].map((property) => ({
+          property,
+          message: `${property} throws or differs in goja (Nakama). Use src/sim/format.ts or a plain comparison.`,
+        })),
       ],
     },
   },

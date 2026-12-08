@@ -11,6 +11,7 @@ import { NET, SOCIAL, START_ZONE_ID } from '../config/balance';
 import type { Content } from '../sim/content';
 import { loadContent } from '../sim/content';
 import { buildGrids, type Grid } from '../sim/grid';
+import { formatNumber } from '../sim/format';
 import {
   ackStreamBatch,
   dropStreamBatch,
@@ -612,7 +613,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           // "You receive N Tickets." showed when the reward was earned; say it is paid later.
           send(s.uid, OP.CHAT_OUT, {
             ch: 'system',
-            text: `The hub's Ticket limit is reached: your ${row.amount.toLocaleString('en-US')} Tickets from this reward will be paid later.`,
+            text: `The hub's Ticket limit is reached: your ${formatNumber(row.amount)} Tickets from this reward will be paid later.`,
           });
         } else io.log('warn', `quest earn ${s.uid} parked: ${code}`);
       }
