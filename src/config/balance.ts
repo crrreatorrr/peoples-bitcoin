@@ -289,6 +289,8 @@ export const NET = {
   maxMessagesPerLoop: 8,
   maxMessageBytes: 4096,
   floodStrikesToKick: 5,
+  /** An accepted join that has not arrived after this many loops (10 s) frees its place. */
+  pendingJoinLoops: 50,
   /** A dropped connection keeps the character in the world this long (about 10 s). */
   logoutGraceTicks: 17,
   saveEveryTicks: 100,

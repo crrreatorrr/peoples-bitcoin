@@ -92,6 +92,12 @@ export function fakeIO(): FakeIO {
       if (entry) io.online.set(id, entry);
       else io.online.delete(id);
     },
+    claimOnline(id, entry, replace) {
+      const holder = io.online.get(id) ?? null;
+      if (holder && !replace(holder)) return { ok: false, holder };
+      io.online.set(id, entry);
+      return { ok: true, holder };
+    },
     signalWorld(matchId, data) {
       io.signals.push({ matchId, data });
       return io.signalHandler(matchId, data);
