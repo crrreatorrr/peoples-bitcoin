@@ -80,6 +80,7 @@ import { BankWindow } from './ui/bank';
 import { ExchangeWindow } from './ui/exchange';
 import { BuildWindow } from './ui/build';
 import { Chat } from './ui/chat';
+import { pmCommandFor } from './ui/pmCommand';
 import { ClickCross } from './ui/clickcross';
 import { ContextMenu, type MenuOption } from './ui/contextmenu';
 import { DialogueBox, type DialogueLine } from './ui/dialogue';
@@ -517,7 +518,7 @@ async function boot(): Promise<void> {
     ? new FriendsPanel(
         (op) => online.sendSocial(op),
         (name) => {
-          chat.input.value = `/m ${name} `;
+          chat.input.value = pmCommandFor(name);
           chat.input.focus();
         },
       )
@@ -539,6 +540,7 @@ async function boot(): Promise<void> {
   };
   if (online) {
     const myName = online.welcome?.name ?? 'You';
+    let friendNames: string[] = [];
     const quick = new QuickChatMenu(content, (phrase) => online.say({ ch: 'quick', phrase }));
     chat.goOnline(
       {
@@ -552,11 +554,16 @@ async function boot(): Promise<void> {
             trade: f.trade,
           }),
         quickChat: (anchor) => quick.open(anchor),
+        knownNames: () => [
+          ...friendNames,
+          ...[...online.replica.others.values()].flatMap((o) => (o.kind === 'p' ? [o.name] : [])),
+        ],
       },
       myName,
     );
     online.chat.add((c: ChatOut) => showChat(chat, c, myName));
     online.social.add((s) => {
+      friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
       chat.setFilters(s.filters);
     });
@@ -577,7 +584,7 @@ async function boot(): Promise<void> {
     const name = info.name;
     if (action === 'Trade with') online.sendTrade({ op: 'request', to: info.id });
     else if (action === 'Message') {
-      chat.input.value = `/m ${name} `;
+      chat.input.value = pmCommandFor(name);
       chat.input.focus();
     } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name });
     else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name });
@@ -1509,7 +1516,7 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
   chat.add(PARODY_NOTICE, 'examine');
   chat.add(`Welcome to world ${session.world}, ${session.driver.welcome?.name ?? PRESIDENT_NAME}.`);
   chat.add(
-    'Chat: Enter to talk, /m name text for a private message, Tab to reply. Right-click a player to trade, message or add them as a friend.',
+    'Chat: Enter to talk, /m name text for a private message (a name with a space goes in quotes), Tab to reply. Right-click a player to trade, message or add them as a friend.',
   );
 }
 

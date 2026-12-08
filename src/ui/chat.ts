@@ -6,11 +6,13 @@
  *
  * Online, clicking the active Public, Private or Trade tab cycles its filter
  * (On, Friends, Off), which the server enforces. Typing `/m name text` sends a
- * private message; `/r text`, or Tab, answers the last one.
+ * private message (a name with a space is quoted or known: src/ui/pmCommand.ts); `/r text`, or
+ * Tab, answers the last one.
  */
 import { CHAT, UI } from '../config/balance';
 import type { ChatFilter, MessageKind } from '../sim/state';
 import { maskProfanity } from '../server/chatfilter';
+import { parsePm, pmCommandFor } from './pmCommand';
 
 export type ChatKind = MessageKind | 'examine' | 'private' | 'trade';
 
@@ -31,6 +33,8 @@ export interface OnlineChat {
   /** Server-side filters changed. */
   filters(f: { public: ChatFilter; private: ChatFilter; trade: ChatFilter }): void;
   quickChat(anchor: HTMLElement): void;
+  /** Names an unquoted `/m` may mean: friends and players nearby. */
+  knownNames(): string[];
 }
 
 const NEXT_FILTER: Record<ChatFilter, ChatFilter> = { on: 'friends', friends: 'off', off: 'on' };
@@ -77,14 +81,17 @@ export class Chat {
       if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
       if (e.key === 'Tab' && this.online && this.replyName) {
         e.preventDefault();
-        this.input.value = `/m ${this.replyName} `;
+        this.input.value = pmCommandFor(this.replyName);
         return;
       }
       if (e.key === 'Enter') {
         const text = this.input.value.trim();
-        const pm = /^\/(?:m|w|pm)\s+(\S+)\s+(.+)$/i.exec(text);
+        const known = this.online
+          ? [...this.online.knownNames(), ...(this.replyName ? [this.replyName] : [])]
+          : [];
+        const pm = this.online ? parsePm(text, known) : null;
         const reply = /^\/r\s+(.+)$/i.exec(text);
-        if (this.online && pm) this.online.pm(pm[1], pm[2]);
+        if (this.online && pm) this.online.pm(pm.to, pm.text);
         else if (this.online && reply) this.online.reply(reply[1]);
         else if (text) onSend(this.input.value);
         this.input.value = '';
