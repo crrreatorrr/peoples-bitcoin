@@ -5,7 +5,8 @@
  * respawn bed, a summoning circle, and production stations that fill up over
  * time (server farms, an ammo crate).
  */
-import { SUMMONING, TERMINAL_SHOP_ID } from '../config/balance';
+import { SUMMONING, TERMINAL_SHOP_ID, TICK_MS } from '../config/balance';
+import type { Content } from './content';
 import { giveItem } from './ground';
 import { bestTool, countItem, removeItem } from './inventory';
 import { progressQuests } from './quests';
@@ -15,6 +16,7 @@ import {
   maxHp,
   type GameState,
   type ObjectInstance,
+  type PlayerState,
   type SimContext,
   type SimEvent,
 } from './state';
@@ -153,14 +155,33 @@ export function useStation(
   }
 }
 
-/** True if a respawn bed is built anywhere in the bunker. */
-export function hasRespawnBed(state: GameState, ctx: SimContext): boolean {
-  const zone = ctx.content.zones.get(BUNKER_ZONE_ID);
+/** True if a respawn bed is built anywhere in the bunker (`bunker` is PlayerState.bunker). */
+export function hasRespawnBed(bunker: Record<string, string>, content: Content): boolean {
+  const zone = content.zones.get(BUNKER_ZONE_ID);
   if (!zone) return false;
   return zone.objects.some((o, i) => {
-    const built = state.player.bunker[`${BUNKER_ZONE_ID}:o${i}`];
-    return ctx.content.objects
+    const built = bunker[`${BUNKER_ZONE_ID}:o${i}`];
+    return content.objects
       .get(o.objectId)
       ?.builds.some((b) => b.id === built && b.provides === 'respawn');
   });
+}
+
+/**
+ * Re-bases production timers (`collected`, ticks of the clock that saved them) on another clock.
+ * Online, every world counts its own ticks, so a character moving to a world with a later tick
+ * would find all of the gap elapsed (PB-005). Keeps the ticks that had passed at save time, plus
+ * the wall time since the save (`savedAtMs`), never less than zero.
+ */
+export function rebaseProduction(
+  player: PlayerState,
+  savedTick: number,
+  savedAtMs: number,
+  nowTick: number,
+  nowMs: number,
+): void {
+  const away = Math.max(0, Math.floor((nowMs - savedAtMs) / TICK_MS));
+  for (const [key, at] of Object.entries(player.collected)) {
+    player.collected[key] = nowTick - (Math.max(0, savedTick - at) + away);
+  }
 }
