@@ -368,6 +368,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     sell: (pid, shopId, itemId, packs) => shopCall(pid, 'sell', shopId, itemId, packs),
   };
   const ctx: SimContext = { content, grids, wallet };
+  /**
+   * Players whose hub wallet sale or buy went through this tick. The hub has already committed it,
+   * so the character is saved right after the sim tick, not at the next periodic save: a world that
+   * dies in between must not keep both the item and the Tickets (PB-ON-002).
+   */
+  const shopSaves = new Set<string>();
 
   function shopCall(
     pid: string,
@@ -393,6 +399,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       const balance = typeof r.balance === 'number' ? r.balance : s.view.player.currencies.tickets;
       s.view.hubSession.serverBalance = balance;
       if (kind === 'sell' && typeof r.credited === 'number') useRoom(s, r.credited);
+      shopSaves.add(s.uid);
       return { ok: true, balance };
     } catch (err) {
       io.log('error', `${kind} ${s.uid}: ${String(err)}`);
@@ -1116,6 +1123,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       s.intents = [];
     }
     const events = timed('sim', () => runWorldTick(world, ctx, intents));
+    if (shopSaves.size > 0) {
+      const traded = [...shopSaves].flatMap((uid) => sessions.get(uid) ?? []);
+      shopSaves.clear();
+      // A failed save is tried again next tick (a refused one has dropped the session).
+      if (!saveRows(traded)) for (const s of traded) if (sessions.has(s.uid)) shopSaves.add(s.uid);
+    }
     const acted = new Set(Object.keys(intents));
     trades.tick(tradeEnv());
     for (const [uid, list] of Object.entries(events)) {
