@@ -16,7 +16,9 @@ import {
   PLAYER_ID,
   zoneKeyFor,
   type GameState,
+  type InventorySlot,
   type ObjectInstance,
+  type PlayerState,
   type SimContext,
   type SimEvent,
   type Tile,
@@ -156,32 +158,21 @@ export function handleDeath(state: GameState, ctx: SimContext, events: SimEvent[
   });
   if (DEATH.dropInventory) {
     const until = state.tick + DEATH.pileDespawnTicks;
-    // Units a pending hub sale is waiting for stay with you too, or the pile would sell twice.
-    const sale = player.ledger.sale;
-    let held = sale ? saleHeldUnits(player, ctx.content, sale.itemId) : 0;
-    player.inventory.forEach((s, i) => {
-      if (!s) return;
-      const def = ctx.content.items.get(s.itemId);
-      if (def?.value === 0) return; // untradeables (quest items) stay with you, as in OSRS
-      const keep = s.itemId === sale?.itemId ? Math.min(s.qty, held) : 0;
-      held -= keep;
-      if (keep === s.qty) return;
-      const stackable = def?.stackable ?? false;
-      // Online, a death pile is only ever yours.
-      const owner = state.pid === PLAYER_ID ? undefined : { owner: state.pid };
+    // Online, a death pile is only ever yours.
+    const owner = state.pid === PLAYER_ID ? undefined : { owner: state.pid };
+    for (const s of takeDeathPile(player, ctx.content)) {
+      const stackable = ctx.content.items.get(s.itemId)?.stackable ?? false;
       spawnGroundItem(
         state.zone,
         s.itemId,
-        s.qty - keep,
+        s.qty,
         player.pos.x,
         player.pos.y,
         until,
         stackable,
         owner,
       );
-      if (keep > 0) s.qty = keep;
-      else player.inventory[i] = null;
-    });
+    }
     // Offline, zones are not saved: the pile does not survive leaving or reloading the page.
     const offline = state.pid === PLAYER_ID;
     events.push({
@@ -196,7 +187,36 @@ export function handleDeath(state: GameState, ctx: SimContext, events: SimEvent[
   player.sproto = null;
   player.hp = maxHp(player);
   player.runEnergy = MOVEMENT.runEnergyMax;
-  const home = hasRespawnBed(state, ctx) ? BUNKER_ZONE_ID : START_ZONE_ID;
+  const home = respawnZoneId(player.bunker, ctx.content);
   const spawn = ctx.content.zones.get(home)!.spawn;
   changeZone(state, ctx, home, spawn, events);
+}
+
+/**
+ * Takes what a death leaves on the ground out of the inventory and returns it: every tradeable
+ * stack, in slot order. Untradeables (quest items) stay, and so do the units a pending hub sale
+ * is waiting for, or the pile would sell twice. Shared by the fall and by a save loaded mid-fall.
+ */
+export function takeDeathPile(player: PlayerState, content: Content): InventorySlot[] {
+  const pile: InventorySlot[] = [];
+  if (!DEATH.dropInventory) return pile;
+  const sale = player.ledger.sale;
+  let held = sale ? saleHeldUnits(player, content, sale.itemId) : 0;
+  player.inventory.forEach((s, i) => {
+    if (!s) return;
+    const def = content.items.get(s.itemId);
+    if (def?.value === 0) return; // untradeables (quest items) stay with you, as in OSRS
+    const keep = s.itemId === sale?.itemId ? Math.min(s.qty, held) : 0;
+    held -= keep;
+    if (keep === s.qty) return;
+    pile.push({ itemId: s.itemId, qty: s.qty - keep });
+    if (keep > 0) s.qty = keep;
+    else player.inventory[i] = null;
+  });
+  return pile;
+}
+
+/** Where a death wakes you: the bunker if a respawn bed is built there, else the Treasury. */
+export function respawnZoneId(bunker: Record<string, string>, content: Content): string {
+  return hasRespawnBed(bunker, content) ? BUNKER_ZONE_ID : START_ZONE_ID;
 }

@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { NET } from '../../src/config/balance';
 import { IntentSchema, OP } from '../../src/net/protocol';
-import { RELIC_EVENT, XP_BOARD, type EconomyResult, type HubProfile } from '../../src/server/host';
+import {
+  HUB_QUESTS,
+  RELIC_EVENT,
+  XP_BOARD,
+  type EconomyResult,
+  type HubProfile,
+} from '../../src/server/host';
+import { uuidv5 } from '../../src/server/uuid';
 import { fakeIO, testWorld, type FakeIO } from './helpers';
 
 interface HubCalls {
@@ -110,6 +117,98 @@ describe('the tutorial relic event', () => {
     expect(io.events[1]!.key).toBe(io.events[0]!.key);
     expect(w.host.viewOf('a')!.hubSession.relics).toContain('genesis_shard');
     expect(w.peek('a', OP.HUB_OUT).at(-1)?.body.relics).toContain('genesis_shard');
+  });
+});
+
+describe('the other hub quest rewards (PB-002)', () => {
+  // The hub's pb.quest_complete rules: genesis_shard (event_rule), pet_moon_sproto and
+  // pet_sproto_pup (item_rule, item_grant.ts RULES), hub_v_coin (item_rule 0035).
+  const REWARDED = ['quest_moonward', 'quest_hatchery', 'quest_way_out'] as const;
+  const finish = (w: ReturnType<typeof testWorld>, uid: string, questId: string) => {
+    w.host.viewOf(uid)!.player.quests[questId] = { done: [], complete: true, choices: [] };
+  };
+
+  it('lists every quest with a hub reward, the tutorial first', () => {
+    expect(HUB_QUESTS).toEqual(['quest_tutorial', ...REWARDED]);
+  });
+
+  it('reports each rewarded quest once, with its own stable key, and saves it as acked', () => {
+    const io = hubIO(null);
+    const w = testWorld({ io });
+    w.join('a');
+    for (const q of REWARDED) finish(w, 'a', q);
+    w.ticks(NET.ticketFlushEveryTicks);
+    expect(io.events.map((e) => e.data.questId)).toEqual([...REWARDED]);
+    for (const e of io.events) expect(e).toMatchObject({ userId: 'a', eventId: RELIC_EVENT });
+    const keys = io.events.map((e) => e.key);
+    expect(new Set(keys).size).toBe(REWARDED.length);
+    expect(keys).toEqual(REWARDED.map((q) => uuidv5(`${RELIC_EVENT}:a:${q}`)));
+    // The tutorial keeps the key it always had, so events sent before this fix stay idempotent.
+    expect(keys).not.toContain(uuidv5(`${RELIC_EVENT}:a`));
+    w.ticks(NET.ticketFlushEveryTicks * 2);
+    expect(io.events).toHaveLength(REWARDED.length);
+  });
+
+  it('keeps the tutorial key unchanged', () => {
+    const io = hubIO(null);
+    const w = testWorld({ io });
+    w.join('a');
+    finish(w, 'a', 'quest_tutorial');
+    w.ticks(NET.ticketFlushEveryTicks);
+    expect(io.events.map((e) => e.key)).toEqual([uuidv5(`${RELIC_EVENT}:a`)]);
+  });
+
+  it('backfills a quest finished before the fix when the character joins', () => {
+    const io = hubIO(null);
+    const first = testWorld({ io });
+    first.join('a');
+    first.host.viewOf('a')!.player.quests.quest_hatchery = {
+      done: [],
+      complete: true,
+      choices: [],
+    };
+    io.reportEvent = undefined; // the old shell: nothing reported, still saved complete
+    first.leave('a');
+    first.ticks(NET.logoutGraceTicks + 1);
+    const reports = hubIO(null);
+    reports.storage = io.storage;
+    const w = testWorld({ io: reports });
+    w.join('a');
+    expect(reports.events.map((e) => e.data.questId)).toEqual(['quest_hatchery']);
+  });
+
+  it('retries a failed report after relog with the same key and data, and never after an ack', () => {
+    let fail = true;
+    const io = hubIO(null, { event: () => (fail ? { error: 'rpc_failed' } : {}) });
+    const w = testWorld({ io });
+    w.join('a');
+    finish(w, 'a', 'quest_moonward');
+    w.ticks(NET.ticketFlushEveryTicks);
+    expect(io.events).toHaveLength(1);
+    w.leave('a');
+    w.ticks(NET.logoutGraceTicks + 1);
+    w.ticks(10);
+    fail = false;
+    w.join('a');
+    const sent = io.events.length;
+    expect(sent).toBeGreaterThanOrEqual(2);
+    for (const e of io.events) expect(e).toEqual(io.events[0]);
+    expect(w.host.viewOf('a')!.player.ledger.questReports.quest_moonward?.acked).toBe(true);
+    w.leave('a');
+    w.ticks(NET.logoutGraceTicks + 1);
+    w.join('a');
+    w.ticks(NET.ticketFlushEveryTicks);
+    expect(io.events).toHaveLength(sent);
+  });
+
+  it('expires the session on session_closed and sends nothing more', () => {
+    const io = hubIO(null, { event: () => ({ error: 'session_closed' }) });
+    const w = testWorld({ io });
+    w.join('a');
+    for (const q of REWARDED) finish(w, 'a', q);
+    w.ticks(NET.ticketFlushEveryTicks);
+    expect(io.events).toHaveLength(1);
+    expect(w.kicked).toContain('a');
   });
 });
 

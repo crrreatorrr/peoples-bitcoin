@@ -25,7 +25,7 @@ import {
   type PlayerState,
 } from './state';
 import { EQUIP_SLOTS } from './schemas';
-import { showUnlockedNpcs } from './zones';
+import { respawnZoneId, showUnlockedNpcs, takeDeathPile } from './zones';
 
 export const SAVE_VERSION = 7;
 
@@ -81,6 +81,9 @@ const LedgerSchema = z.object({
   relicKey: z.string().nullable(),
   relicTick: z.number().nullable(),
   relicAcked: z.boolean(),
+  questReports: z
+    .record(z.string(), z.object({ tick: z.number(), acked: z.boolean() }))
+    .default({}),
   submittedXp: z.number().nonnegative(),
 });
 
@@ -159,7 +162,8 @@ const MIGRATIONS: Record<number, (save: RawSave) => RawSave> = {
       player: {
         ...player,
         skills,
-        hp: 0, // filled with max HP on load
+        // Any number above max HP loads as full HP. Not 0: a saved HP of 0 or less is a death.
+        hp: Number.MAX_SAFE_INTEGER,
         style: 'accurate',
         equipment: {},
         quests: {},
@@ -262,6 +266,9 @@ export function serialize(state: GameState, now: number): SaveData {
         relicKey: p.ledger.relicKey,
         relicTick: p.ledger.relicTick,
         relicAcked: p.ledger.relicAcked,
+        questReports: Object.fromEntries(
+          Object.entries(p.ledger.questReports).map(([id, r]) => [id, { ...r }]),
+        ),
         submittedXp: p.ledger.submittedXp,
       },
       quests: Object.fromEntries(
@@ -308,17 +315,22 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
   const parsed = SaveSchema.safeParse(migrate(raw));
   if (!parsed.success) return null;
   const save = parsed.data;
-  const zone = content.zones.get(save.zoneId);
-  if (!zone) return null;
+  if (!content.zones.has(save.zoneId)) return null;
+  // HP 0 or less: the save was taken during the death fall (an autosave, a closed page, a world
+  // that kicked or shut down). Load the outcome of that death, not a free escape (PB-003).
+  const died = save.player.hp <= 0;
+  const zoneId = died ? respawnZoneId(save.player.bunker, content) : save.zoneId;
+  const zone = content.zones.get(zoneId)!;
 
-  const state = createGameState(content, save.zoneId, save.rngState);
+  const state = createGameState(content, zoneId, save.rngState);
   state.tick = save.tick;
   state.zone = createZoneState(zone, content);
 
   const p = state.player;
   const known = (s: InventorySlot | null | undefined) =>
     s && content.items.has(s.itemId) ? { ...s } : null;
-  if (isWalkable(buildZoneGrid(zone, content), save.player.pos.x, save.player.pos.y)) {
+  if (died) p.pos = { ...zone.spawn };
+  else if (isWalkable(buildZoneGrid(zone, content), save.player.pos.x, save.player.pos.y)) {
     p.pos = { ...save.player.pos };
   }
   p.stepsThisTick = [{ ...p.pos }];
@@ -357,6 +369,9 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
     relicKey: savedLedger.relicKey,
     relicTick: savedLedger.relicTick,
     relicAcked: savedLedger.relicAcked,
+    questReports: Object.fromEntries(
+      Object.entries(savedLedger.questReports).map(([id, r]) => [id, { ...r }]),
+    ),
     submittedXp: savedLedger.submittedXp,
   };
   for (const [id, q] of Object.entries(save.player.quests)) {
@@ -368,6 +383,11 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
   p.bunker = { ...save.player.bunker };
   p.collected = { ...save.player.collected };
   p.summoning.points = clamp(save.player.summoningPoints, 0, SUMMONING.pointsMax);
+  if (died) {
+    // The pile would lie where you fell, but zones are not saved: it is lost, as on a reload.
+    takeDeathPile(p, content);
+    p.runEnergy = MOVEMENT.runEnergyMax;
+  }
   p.autoRetaliate = save.player.autoRetaliate;
   const social = save.player.social;
   p.social = social
@@ -385,7 +405,8 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
   };
   if (state.economy.history.length === 0) state.economy.history = [state.economy.priceUsd];
 
-  const savedObjects = new Map(save.objects.map((o) => [o.id, o.depletedUntil]));
+  // Object ids are per zone: a death that moved you leaves the saved zone's timers behind.
+  const savedObjects = new Map(died ? [] : save.objects.map((o) => [o.id, o.depletedUntil]));
   for (const obj of state.zone.objects) obj.depletedUntil = savedObjects.get(obj.id) ?? null;
   showUnlockedNpcs(state, content);
 
@@ -403,11 +424,22 @@ function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
 
-/** One online character: the player and the zone they were in, or null if unreadable. */
+/**
+ * One online character: the player, the zone they were in, and the tick and time of the save
+ * (`savedTick` is on the clock of the world that saved it; `savedAt` is null if unknown).
+ * Null if unreadable.
+ */
 export function deserializePlayer(
   raw: unknown,
   content: Content,
-): { player: PlayerState; zoneId: string } | null {
+): { player: PlayerState; zoneId: string; savedTick: number; savedAt: number | null } | null {
   const state = deserialize(raw, content);
-  return state ? { player: state.player, zoneId: state.zone.id } : null;
+  if (!state) return null;
+  const savedAt = (raw as { savedAt?: unknown }).savedAt;
+  return {
+    player: state.player,
+    zoneId: state.zone.id,
+    savedTick: state.tick,
+    savedAt: typeof savedAt === 'number' && Number.isFinite(savedAt) ? savedAt : null,
+  };
 }

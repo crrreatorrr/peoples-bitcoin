@@ -1432,3 +1432,33 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   again next tick). Chosen over recording receipts and reconciling them on load because it needs
   no new hub call or save field, and it closes the gap to the rest of one tick; a JS error in that
   gap is covered by the hub shell, which saves everyone via `host.shutdown()` when the loop throws.
+- **A save taken during the death fall loads as that death** (PB-003, PB-ON-005). A saved HP of 0
+  or less now means "died": the character loads at the respawn point (the bunker bed if built,
+  else the Treasury) at full HP, without the tradeable stacks the fall would have dropped (the
+  pile is lost, as it is on any reload; untradeables and units a pending hub sale holds stay).
+  Online, a world that drops a dying player (a kick from another world, a logout) finishes the
+  death first, so the pile lies on that world's ground and the save is the respawn. The v2 → v3
+  migration's HP placeholder is now a number above max HP instead of 0.
+- **One world per account is an atomic claim** (PB-004, PB-ON-004). `joinAttempt` claims the
+  `pb_online` row with a compare-and-set (`HostIO.claimOnline`; create-only if there is no row)
+  instead of reading it and writing it at join. Losing the race, or a live row of another world,
+  refuses `already_online` (the client retries). A kick signal also revokes an accepted join still
+  to arrive, and a join with no matching accept is refused, so the two worlds can never both seat
+  the character. A shell without `claimOnline` keeps the old read-then-check.
+- **Accepted joins hold a place** (PB-010, PB-ON-009). The world cap and the label's `open` count
+  joined players plus accepts still to arrive; an accept that never joins frees its place after
+  `NET.pendingJoinLoops` (10 s).
+- **Bunker production keeps its age across worlds** (PB-005). Each world counts its own ticks, so
+  on joining a world the timers are moved onto its clock: the ticks that had passed when the
+  character was saved, plus the wall time since the save (production keeps filling while you are
+  away, up to its cap, as it did in a world that stayed up).
+- **The world reports every hub-rewarded quest** (PB-002). The hub rewards four
+  `pb.quest_complete {questId}` events: `quest_tutorial` (genesis_shard), `quest_moonward`
+  (pet_moon_sproto), `quest_hatchery` (pet_sproto_pup) and `quest_way_out` (hub_v_coin, which the
+  hub grants only when pb_space_goggles is already owned). `HUB_QUESTS` in `src/server/host.ts`
+  lists them; each is reported on completion, on join (so quests finished earlier are backfilled)
+  and on every ticket flush until the hub answers, like the tutorial was. The tutorial keeps its
+  key (`uuidv5('pb.quest_complete:<uid>')`) and its `relic*` ledger fields, so events sent before
+  this change stay idempotent; the others use `uuidv5('pb.quest_complete:<uid>:<questId>')` and
+  the new `ledger.questReports` (tick sent, acked), which loads as `{}` from older saves, so no
+  save version bump.
