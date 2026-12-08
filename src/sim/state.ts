@@ -163,6 +163,11 @@ export interface HubLedger {
   relicKey: string | null;
   relicTick: number | null;
   relicAcked: boolean;
+  /**
+   * The other hub-rewarded quests (pet, V Coin) reported to the hub, by quest id: the tick sent,
+   * so a retry is the same request, and whether the hub answered. The tutorial uses relic*.
+   */
+  questReports: Record<string, { tick: number; acked: boolean }>;
   submittedXp: number;
 }
 
@@ -513,6 +518,7 @@ export function emptyLedger(): HubLedger {
     relicKey: null,
     relicTick: null,
     relicAcked: false,
+    questReports: {},
     submittedXp: 0,
   };
 }

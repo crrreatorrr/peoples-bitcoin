@@ -186,6 +186,17 @@ export interface HubProfile {
 /** The hub event a finished tutorial reports; the hub grants its relic. */
 export const RELIC_EVENT = 'pb.quest_complete';
 export const RELIC_QUEST = 'quest_tutorial';
+/**
+ * Every quest the hub rewards on `pb.quest_complete {questId}`: the tutorial's genesis_shard
+ * relic, pet_moon_sproto, pet_sproto_pup and hub_v_coin (metaverse-hub item_grant.ts RULES and
+ * migration 0035). The world is the only sender once trust_pb_server_economy is on.
+ */
+export const HUB_QUESTS: readonly string[] = [
+  RELIC_QUEST,
+  'quest_moonward',
+  'quest_hatchery',
+  'quest_way_out',
+];
 /** The hub leaderboard for total XP. */
 export const XP_BOARD = 'pb_total_xp';
 
@@ -543,7 +554,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         const batch = s.view.player.ledger.batches[reason];
         if (batch) sendBatch(s, reason, batch.id, batch.amount);
       }
-      if (s.view.player.quests[RELIC_QUEST]?.complete) reportRelic(s, world.tick);
+      reportQuests(s, world.tick);
     }
   }
 
@@ -675,33 +686,46 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     s.hubInfo = { relics: [...relics], effects: { ...effects } };
   }
 
-  /** Reports the finished tutorial once per character (the hub grants the relic). Saved as acked. */
-  function reportRelic(s: Session, tick: number): void {
+  /** Reports every finished hub-rewarded quest not yet acked (on join, flush and completion). */
+  function reportQuests(s: Session, tick: number): void {
+    for (const questId of HUB_QUESTS) {
+      if (s.view.player.quests[questId]?.complete) reportQuest(s, questId, tick);
+    }
+  }
+
+  /** Reports a finished quest once per character (the hub grants its reward). Saved as acked. */
+  function reportQuest(s: Session, questId: string, tick: number): void {
     if (!io.reportEvent || s.expired || s.sid === '') return;
     const ledger = s.view.player.ledger;
-    if (ledger.relicAcked) return;
-    // One key per character, so a retry from any world is the same event.
-    ledger.relicKey ??= uuidv5(`${RELIC_EVENT}:${s.uid}`);
-    ledger.relicTick ??= tick;
+    // One key per character and quest, so a retry from any world is the same event. The
+    // tutorial keeps the key and ledger fields it had before the other quests were reported.
+    let key: string;
+    let sentTick: number;
+    if (questId === RELIC_QUEST) {
+      if (ledger.relicAcked) return;
+      key = ledger.relicKey ??= uuidv5(`${RELIC_EVENT}:${s.uid}`);
+      sentTick = ledger.relicTick ??= tick;
+    } else {
+      const row = (ledger.questReports[questId] ??= { tick, acked: false });
+      if (row.acked) return;
+      key = uuidv5(`${RELIC_EVENT}:${s.uid}:${questId}`);
+      sentTick = row.tick;
+    }
     let r: EconomyResult;
     try {
-      r = io.reportEvent(
-        who(s),
-        RELIC_EVENT,
-        { questId: RELIC_QUEST, tick: ledger.relicTick },
-        ledger.relicKey,
-      );
+      r = io.reportEvent(who(s), RELIC_EVENT, { questId, tick: sentTick }, key);
     } catch (err) {
-      io.log('warn', `relic ${s.uid}: ${String(err)}`);
+      io.log('warn', `quest event ${s.uid} ${questId}: ${String(err)}`);
       return; // retried on the next join or ticket flush
     }
     const code = typeof r.error === 'string' ? r.error : null;
     if (code === 'session_closed') return expire(s);
     if (code !== null && code !== 'idempotency_mismatch') {
-      io.log('warn', `relic ${s.uid}: ${code}`);
+      io.log('warn', `quest event ${s.uid} ${questId}: ${code}`);
       return;
     }
-    ledger.relicAcked = true;
+    if (questId === RELIC_QUEST) ledger.relicAcked = true;
+    else ledger.questReports[questId]!.acked = true;
     const granted = typeof r.granted === 'string' ? r.granted : null;
     if (granted && !s.view.hubSession.relics.includes(granted)) {
       s.view.hubSession.relics = [...s.view.hubSession.relics, granted];
@@ -1112,7 +1136,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     loadHubProfile(s);
     writeOnlineSafe(s);
     welcome(s);
-    if (s.view.player.quests[RELIC_QUEST]?.complete) reportRelic(s, world.tick);
+    reportQuests(s, world.tick);
     io.log('info', `join ${s.uid} as ${name} (world ${worldNo}, ${sessions.size} online)`);
   }
 
@@ -1189,7 +1213,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       if (!s) continue;
       let levelled = false;
       for (const e of list) {
-        if (e.type === 'questComplete' && e.questId === RELIC_QUEST) reportRelic(s, e.tick);
+        if (e.type === 'questComplete' && HUB_QUESTS.includes(e.questId))
+          reportQuest(s, e.questId, e.tick);
         else if (e.type === 'levelUp') levelled = true;
       }
       if (levelled) submitXp(s);
