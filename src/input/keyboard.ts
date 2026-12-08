@@ -1,5 +1,6 @@
 import { isTapKey, normalizeKey, type KeyAction } from './bindings';
 import { KEYS } from './config';
+import { isEditable } from './hotkeys';
 
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const CAMERA: readonly KeyAction[] = ['cameraLeft', 'cameraRight', 'cameraUp', 'cameraDown'];
@@ -117,11 +118,11 @@ export class ShiftTap {
 }
 
 /**
- * Arrows still turn the camera from the chat line, as in OSRS; other fields keep them.
+ * Arrows still turn the camera from the chat line, as in OSRS; other fields (and selects) keep them.
  * `anyField`: count the chat line too (letters and Shift there are for typing).
  */
 function isTyping(target: EventTarget | null, anyField = false): boolean {
   if (!anyField && target instanceof HTMLInputElement && target.classList.contains('chat-input'))
     return false;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  return isEditable(target as Element | null);
 }

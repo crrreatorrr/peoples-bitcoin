@@ -19,7 +19,8 @@ import { claimWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
 import { GAME_TITLE, PARODY_NOTICE, PRESIDENT_NAME } from './config/branding';
-import { buttonLabel, physicalFor, TAB_OF_ACTION } from './input/bindings';
+import { buttonLabel, physicalFor } from './input/bindings';
+import { isEditable, routeKey } from './input/hotkeys';
 import { PAD } from './input/config';
 import { Controls, controlsStore } from './input/controls';
 import { GamepadInput, type InputDevice } from './input/gamepad';
@@ -802,38 +803,52 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('keydown', (e) => {
     if (overlays.isOpen) return; // the game menu or Controller settings has the keyboard
-    const typing = document.activeElement === chat.input;
-    const bound = controls.actionForKey(e.key);
-    const tab = bound ? TAB_OF_ACTION[bound] : undefined;
-    // Tab keys (F-keys by default, as in OSRS) work from the chat line too, letters don't.
-    if (tab && !(typing && e.key.length === 1)) {
-      e.preventDefault(); // F5 must not reload
-      sidePanel.select(tab);
-      return;
-    }
-    if (typing) return;
-    if (e.key === 'Escape') {
-      // In browser full screen this Esc leaves full screen; the game does nothing with it.
-      if (escapeLeavesFullscreen(document) || frozen) return;
-      const busy =
-        escClosedMenu || usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
-      escapeAll();
-      // Nothing left to close: Esc opens the game menu.
-      if (!busy) pauseMenu.open();
-    } else if (/^[1-5]$/.test(e.key) && dialogue.choose(Number(e.key) - 1)) {
-      e.preventDefault();
-    } else if (bound === 'continue' && dialogue.isOpen) {
-      e.preventDefault();
-      dialogue.continue();
-    } else if (e.key === 'Enter' && dialogue.canContinue) {
-      e.preventDefault(); // Enter continues too; with no dialogue it opens the chat line
-      dialogue.continue();
-    } else if (e.key === 'Enter') {
-      chat.input.focus();
-    } else if (bound) {
-      // A rebound camera or run key (Keyboard handles it): it doesn't start a chat message.
-    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      chat.input.focus(); // typing anywhere starts a chat message
+    const focused = document.activeElement;
+    const route = routeKey({
+      key: e.key,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      bound: controls.actionForKey(e.key),
+      focus: focused === chat.input ? 'chat' : isEditable(focused) ? 'field' : 'game',
+      dialogue: {
+        open: dialogue.isOpen,
+        options: dialogue.optionCount,
+        canContinue: dialogue.canContinue,
+        justClosed: performance.now() - dialogue.closedAt < TICK_MS,
+      },
+    });
+    switch (route.do) {
+      case 'tab':
+        e.preventDefault(); // F5 must not reload
+        sidePanel.select(route.tab);
+        return;
+      case 'escape': {
+        // In browser full screen this Esc leaves full screen; the game does nothing with it.
+        if (escapeLeavesFullscreen(document) || frozen) return;
+        const busy =
+          escClosedMenu || usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
+        escapeAll();
+        // Nothing left to close: Esc opens the game menu.
+        if (!busy) pauseMenu.open();
+        return;
+      }
+      case 'choose':
+        e.preventDefault();
+        dialogue.choose(route.index);
+        return;
+      case 'continue':
+        e.preventDefault(); // Enter continues too; with no dialogue it opens the chat line
+        dialogue.continue();
+        return;
+      case 'swallow':
+        e.preventDefault();
+        return;
+      case 'chat':
+        chat.input.focus(); // typing anywhere starts a chat message
+        return;
+      case 'none':
+        return;
     }
   });
 
