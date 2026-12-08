@@ -30,6 +30,8 @@ export class DialogueBox {
   private unreadText = '';
   private nextPageText = '';
   private waiting = false;
+  /** performance.now() when the box last closed (number keys pressed just after it stay out of chat). */
+  closedAt = -Infinity;
 
   constructor(
     host: HTMLElement,
@@ -67,6 +69,11 @@ export class DialogueBox {
     return this.isOpen && this.options === 0;
   }
 
+  /** Options on the "Select an Option" menu showing (0 for a line of text). */
+  get optionCount(): number {
+    return this.isOpen ? this.options : 0;
+  }
+
   /** The continue prompt follows the last device used ("Click to continue" / "Press A to continue"). */
   setContinuePrompt(text: string): void {
     this.more.textContent = text;
@@ -100,6 +107,7 @@ export class DialogueBox {
     this.key = key;
     this.waiting = false;
     this.el.classList.remove('waiting');
+    if (!line && this.isOpen) this.closedAt = performance.now();
     this.el.hidden = !line;
     if (!line) return;
     this.el.classList.toggle('player', line.player === true);

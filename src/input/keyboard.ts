@@ -1,5 +1,6 @@
 import { isTapKey, normalizeKey, type KeyAction } from './bindings';
 import { KEYS } from './config';
+import { isEditable } from './hotkeys';
 
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 const CAMERA: readonly KeyAction[] = ['cameraLeft', 'cameraRight', 'cameraUp', 'cameraDown'];
@@ -23,6 +24,12 @@ export class Keyboard {
   ) {
     window.addEventListener('keydown', (e) => {
       const key = normalizeKey(e.key);
+      // Cmd+key is the browser's (Cmd+Left is Back on macOS), and macOS sends no keyup for a key
+      // released while Cmd is down: never hold a key pressed with Cmd.
+      if (e.metaKey && key !== 'Meta') {
+        this.shiftTap.cancel();
+        return;
+      }
       const run = opts.keyOf('run');
       if (isTapKey(run)) {
         this.shiftTap.key = run!;
@@ -41,6 +48,8 @@ export class Keyboard {
       e.preventDefault();
     });
     window.addEventListener('keyup', (e) => {
+      // Keys released while Cmd was down sent no keyup: Cmd's own keyup lets go of them all.
+      if (e.key === 'Meta') this.held.clear();
       this.held.delete(normalizeKey(e.key));
       if (this.shiftTap.up(e.key, performance.now()) && opts.active()) onRunKey();
     });
@@ -117,11 +126,11 @@ export class ShiftTap {
 }
 
 /**
- * Arrows still turn the camera from the chat line, as in OSRS; other fields keep them.
+ * Arrows still turn the camera from the chat line, as in OSRS; other fields (and selects) keep them.
  * `anyField`: count the chat line too (letters and Shift there are for typing).
  */
 function isTyping(target: EventTarget | null, anyField = false): boolean {
   if (!anyField && target instanceof HTMLInputElement && target.classList.contains('chat-input'))
     return false;
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  return isEditable(target as Element | null);
 }

@@ -21,6 +21,9 @@ export class ContextMenu {
       if (this.isOpen && !el.contains(e.target as Node)) this.close();
     });
     window.addEventListener('keydown', (e) => e.key === 'Escape' && this.close());
+    // An option runs on press; the press must not then move focus (the "Message" option has just
+    // focused the chat line, which the press's default focus change would blur again).
+    el.addEventListener('mousedown', (e) => e.preventDefault());
   }
 
   get isOpen(): boolean {

@@ -41,6 +41,8 @@ export interface GamepadLike {
   readonly connected: boolean;
   readonly buttons: readonly ButtonLike[];
   readonly axes: readonly number[];
+  /** "standard" for the W3C layout; "" when the browser does not know the pad's layout. */
+  readonly mapping?: string;
 }
 
 export interface Stick {
@@ -158,7 +160,13 @@ export class PadTracker {
       const ly = axis(1);
       frame.leftRaw = bigger(frame.leftRaw, { x: lx, y: ly });
       frame.left = bigger(frame.left, radialDeadzone(lx, ly, this.opts.leftDeadzone));
-      frame.right = bigger(frame.right, radialDeadzone(axis(2), axis(3), this.opts.rightDeadzone));
+      // Without the standard mapping, axes 2 and 3 are often triggers resting at -1, not a right
+      // stick: reading them would spin the camera. Only the left stick (axes 0 and 1) is safe.
+      if (pad.mapping === undefined || pad.mapping === 'standard')
+        frame.right = bigger(
+          frame.right,
+          radialDeadzone(axis(2), axis(3), this.opts.rightDeadzone),
+        );
       const trigger = (i: number) => (slot.latched[i] ? 0 : (pad.buttons[i]?.value ?? 0));
       frame.lt = Math.max(frame.lt, trigger(BTN.LT));
       frame.rt = Math.max(frame.rt, trigger(BTN.RT));

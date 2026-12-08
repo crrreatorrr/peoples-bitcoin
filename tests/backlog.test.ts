@@ -27,3 +27,30 @@ describe('a backlog of ticks in one frame', () => {
     expect(eventsToShow([tick(1)])).toEqual([tick(1)]);
   });
 });
+
+describe('what a backlog keeps from its earlier ticks (PB-024)', () => {
+  const telegraph = (landsAtTick: number): SimEvent => ({
+    type: 'telegraph',
+    kind: 'sludge',
+    tiles: [[1, 1]],
+    landsAtTick,
+  });
+
+  it('a level-up during the stall still shows its banner, once per skill', () => {
+    const shown = eventsToShow([
+      [{ type: 'levelUp', skillId: 'mining', level: 2 }],
+      [{ type: 'levelUp', skillId: 'mining', level: 3 }],
+      [{ type: 'levelUp', skillId: 'shooting', level: 5 }],
+      [{ type: 'hitsplat', targetId: 'e1', damage: 1 }],
+    ]);
+    const ups = shown
+      .flat()
+      .flatMap((e) => (e.type === 'levelUp' ? [`${e.skillId} ${e.level}`] : []));
+    expect(ups).toEqual(['mining 3', 'shooting 5']);
+  });
+
+  it('a boss telegraph that has not landed yet is still marked; a landed one is not', () => {
+    const shown = eventsToShow([[telegraph(12)], [telegraph(9)], []], 10);
+    expect(shown.flat()).toEqual([telegraph(12)]);
+  });
+});

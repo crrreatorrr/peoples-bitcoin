@@ -15,11 +15,12 @@ import {
 import { hubVisitStarting } from '@metaverse/hub-sdk';
 import { HUB_GAME_ID, HubBridge } from './hub/bridge';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
-import { claimWriter } from './hub/singleWriter';
+import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
 import { GAME_TITLE, PARODY_NOTICE, PRESIDENT_NAME } from './config/branding';
-import { buttonLabel, physicalFor, TAB_OF_ACTION } from './input/bindings';
+import { buttonLabel, physicalFor } from './input/bindings';
+import { isEditable, routeKey } from './input/hotkeys';
 import { PAD } from './input/config';
 import { Controls, controlsStore } from './input/controls';
 import { GamepadInput, type InputDevice } from './input/gamepad';
@@ -79,6 +80,7 @@ import { BankWindow } from './ui/bank';
 import { ExchangeWindow } from './ui/exchange';
 import { BuildWindow } from './ui/build';
 import { Chat } from './ui/chat';
+import { pmCommandFor } from './ui/pmCommand';
 import { ClickCross } from './ui/clickcross';
 import { ContextMenu, type MenuOption } from './ui/contextmenu';
 import { DialogueBox, type DialogueLine } from './ui/dialogue';
@@ -248,6 +250,11 @@ async function boot(): Promise<void> {
   };
   // Online, the server keeps the character and one session per account.
   if (!online) claimWriter(freeze, saveOwner);
+  // "Play here instead": the live tab stops and saves, then this one reloads that save.
+  tabLock?.querySelector('.tab-lock-take')?.addEventListener('click', () => {
+    takeOverWriter(saveOwner);
+    setTimeout(() => location.reload(), TAKEOVER_RELOAD_MS);
+  });
   const saveWatch = new SaveWatch((text, kind) => chat.add(text, kind));
   const persist = () => {
     if (online || resetting || frozen) return false;
@@ -511,7 +518,7 @@ async function boot(): Promise<void> {
     ? new FriendsPanel(
         (op) => online.sendSocial(op),
         (name) => {
-          chat.input.value = `/m ${name} `;
+          chat.input.value = pmCommandFor(name);
           chat.input.focus();
         },
       )
@@ -533,6 +540,7 @@ async function boot(): Promise<void> {
   };
   if (online) {
     const myName = online.welcome?.name ?? 'You';
+    let friendNames: string[] = [];
     const quick = new QuickChatMenu(content, (phrase) => online.say({ ch: 'quick', phrase }));
     chat.goOnline(
       {
@@ -546,11 +554,16 @@ async function boot(): Promise<void> {
             trade: f.trade,
           }),
         quickChat: (anchor) => quick.open(anchor),
+        knownNames: () => [
+          ...friendNames,
+          ...[...online.replica.others.values()].flatMap((o) => (o.kind === 'p' ? [o.name] : [])),
+        ],
       },
       myName,
     );
     online.chat.add((c: ChatOut) => showChat(chat, c, myName));
     online.social.add((s) => {
+      friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
       chat.setFilters(s.filters);
     });
@@ -571,7 +584,7 @@ async function boot(): Promise<void> {
     const name = info.name;
     if (action === 'Trade with') online.sendTrade({ op: 'request', to: info.id });
     else if (action === 'Message') {
-      chat.input.value = `/m ${name} `;
+      chat.input.value = pmCommandFor(name);
       chat.input.focus();
     } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name });
     else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name });
@@ -779,7 +792,7 @@ async function boot(): Promise<void> {
       (el) => el.id !== 'xpcounter' && el.getClientRects().length > 0,
     );
   // The right-click and quick-chat menus close themselves on Esc before the handler below runs:
-  // note here whether one was open, so that Esc closes it without also opening the game menu.
+  // note here whether one was open, so that Esc closes only that menu (no window, no game menu).
   let escClosedMenu = false;
   window.addEventListener(
     'keydown',
@@ -802,38 +815,52 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('keydown', (e) => {
     if (overlays.isOpen) return; // the game menu or Controller settings has the keyboard
-    const typing = document.activeElement === chat.input;
-    const bound = controls.actionForKey(e.key);
-    const tab = bound ? TAB_OF_ACTION[bound] : undefined;
-    // Tab keys (F-keys by default, as in OSRS) work from the chat line too, letters don't.
-    if (tab && !(typing && e.key.length === 1)) {
-      e.preventDefault(); // F5 must not reload
-      sidePanel.select(tab);
-      return;
-    }
-    if (typing) return;
-    if (e.key === 'Escape') {
-      // In browser full screen this Esc leaves full screen; the game does nothing with it.
-      if (escapeLeavesFullscreen(document) || frozen) return;
-      const busy =
-        escClosedMenu || usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
-      escapeAll();
-      // Nothing left to close: Esc opens the game menu.
-      if (!busy) pauseMenu.open();
-    } else if (/^[1-5]$/.test(e.key) && dialogue.choose(Number(e.key) - 1)) {
-      e.preventDefault();
-    } else if (bound === 'continue' && dialogue.isOpen) {
-      e.preventDefault();
-      dialogue.continue();
-    } else if (e.key === 'Enter' && dialogue.canContinue) {
-      e.preventDefault(); // Enter continues too; with no dialogue it opens the chat line
-      dialogue.continue();
-    } else if (e.key === 'Enter') {
-      chat.input.focus();
-    } else if (bound) {
-      // A rebound camera or run key (Keyboard handles it): it doesn't start a chat message.
-    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      chat.input.focus(); // typing anywhere starts a chat message
+    const focused = document.activeElement;
+    const route = routeKey({
+      key: e.key,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      bound: controls.actionForKey(e.key),
+      focus: focused === chat.input ? 'chat' : isEditable(focused) ? 'field' : 'game',
+      dialogue: {
+        open: dialogue.isOpen,
+        options: dialogue.optionCount,
+        canContinue: dialogue.canContinue,
+        justClosed: performance.now() - dialogue.closedAt < TICK_MS,
+      },
+      menuClosed: escClosedMenu,
+    });
+    switch (route.do) {
+      case 'tab':
+        e.preventDefault(); // F5 must not reload
+        sidePanel.select(route.tab);
+        return;
+      case 'escape': {
+        // In browser full screen this Esc leaves full screen; the game does nothing with it.
+        if (escapeLeavesFullscreen(document) || frozen) return;
+        const busy = usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
+        escapeAll();
+        // Nothing left to close: Esc opens the game menu.
+        if (!busy) pauseMenu.open();
+        return;
+      }
+      case 'choose':
+        e.preventDefault();
+        dialogue.choose(route.index);
+        return;
+      case 'continue':
+        e.preventDefault(); // Enter continues too; with no dialogue it opens the chat line
+        dialogue.continue();
+        return;
+      case 'swallow':
+        e.preventDefault();
+        return;
+      case 'chat':
+        chat.input.focus(); // typing anywhere starts a chat message
+        return;
+      case 'none':
+        return;
     }
   });
 
@@ -1182,7 +1209,7 @@ async function boot(): Promise<void> {
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
     // A backlog (hidden tab, snap) plays only its newest tick's sounds and effects.
-    for (const events of eventsToShow(ticks)) {
+    for (const events of eventsToShow(ticks, state.tick)) {
       handleEvents(events, now);
       pendingDestination = null;
       tradeWindow?.refresh();
@@ -1489,7 +1516,7 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
   chat.add(PARODY_NOTICE, 'examine');
   chat.add(`Welcome to world ${session.world}, ${session.driver.welcome?.name ?? PRESIDENT_NAME}.`);
   chat.add(
-    'Chat: Enter to talk, /m name text for a private message, Tab to reply. Right-click a player to trade, message or add them as a friend.',
+    'Chat: Enter to talk, /m name text for a private message (a name with a space goes in quotes), Tab to reply. Right-click a player to trade, message or add them as a friend.',
   );
 }
 
