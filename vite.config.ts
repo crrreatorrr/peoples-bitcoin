@@ -73,7 +73,8 @@ export default defineConfig(({ command, mode }) => ({
     include: ['tests/**/*.test.ts'],
     environment: 'node',
     coverage: {
-      include: ['src/sim/**'],
+      // The shared sim plus the authoritative world host and the client/server netcode.
+      include: ['src/sim/**', 'src/server/**', 'src/net/**'],
       reporter: ['text', 'html'],
     },
   },

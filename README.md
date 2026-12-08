@@ -27,7 +27,8 @@ Then open the URL Vite prints (default http://localhost:5173).
 | `npm run build:sim`               | Build the server bundle (`dist-sim/pb-sim.js`, or `-- --out <path>`) |
 | `npm run preview`                 | Serve the production build                              |
 | `npm test`                        | Run the Vitest suite (sim, server host, net, bundle)    |
-| `npm run coverage`                | Tests with a coverage report for `src/sim`              |
+| `npm run test:e2e`                | Browser smoke test (Playwright, offline; needs `npx playwright install chromium` once) |
+| `npm run coverage`                | Tests with a coverage report for `src/sim`, `src/server` and `src/net` |
 | `npm run lint` / `npm run format` | ESLint / Prettier                                       |
 
 ## Controls

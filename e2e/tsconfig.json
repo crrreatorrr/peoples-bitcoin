@@ -1,0 +1,8 @@
+{
+  // The Playwright smoke test: Node-side test code plus functions that run in the page.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["."]
+}
