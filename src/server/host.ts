@@ -36,6 +36,8 @@ import {
   type WorldState,
 } from '../sim/state';
 import { runWorldTick } from '../sim/tick';
+import { rebaseProduction } from '../sim/bunker';
+import { handleDeath } from '../sim/zones';
 import {
   ChatInSchema,
   decode,
@@ -132,6 +134,17 @@ export interface HostIO {
   ticketBalance(who: Who): EconomyResult;
   readOnline(userIds: string[]): Record<string, OnlineEntry | null>;
   writeOnline(userId: string, entry: OnlineEntry | null): void;
+  /**
+   * Atomic claim of the user's online row (one world per account, PB-004): writes `entry` if
+   * there is no row, or if `replace` accepts the row found and it is still unchanged at write time
+   * (compare-and-set). `holder` is the row found (null if none or unknown). A shell without it
+   * falls back to read-then-check, which two worlds can both pass at once.
+   */
+  claimOnline?(
+    userId: string,
+    entry: OnlineEntry,
+    replace: (current: OnlineEntry) => boolean,
+  ): { ok: boolean; holder: OnlineEntry | null };
   /** Sends `data` to another world's match signal handler; returns its reply. */
   signalWorld(matchId: string, data: string): string | null;
   /** Account lookup by username (case-insensitive). */
@@ -313,8 +326,17 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   const { content, grids } = sharedContent(opts.content);
   const world = createWorldState(opts.seed >>> 0);
   const sessions = new Map<string, Session>();
-  /** sid from joinAttempt, until join. */
-  const pendingSid = new Map<string, string>();
+  /**
+   * Accepted joins not yet joined: the hub sid and the loop of the accept. They hold a place in
+   * the world (PB-010) until join, a kick signal or NET.pendingJoinLoops.
+   */
+  const pending = new Map<string, { sid: string; loop: number }>();
+  /** Joined players plus accepted joins still to arrive. */
+  const occupancy = () => {
+    let n = sessions.size;
+    for (const uid of pending.keys()) if (!sessions.has(uid)) n += 1;
+    return n;
+  };
   let nextSlot = 0;
   /** This player's turn for a job that runs every `every` ticks (see Session.slot). */
   const due = (s: Session, every: number) => (world.tick + s.slot) % every === 0;
@@ -443,6 +465,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
 
   function dropSession(s: Session, save: boolean): void {
     trades.cancelFor(tradeEnv(), s.uid, 'left');
+    // Leaving during the death fall (a kick, a logout): the death happens here first, so the pile
+    // stays on this world's ground and the save is the respawn (PB-003, PB-ON-005).
+    if (save && s.view.player.dyingUntil !== null) handleDeath(s.view, ctx, []);
     if (save) {
       flushTickets(s);
       submitXp(s);
@@ -927,6 +952,25 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     pushSocial(s);
   }
 
+  /**
+   * Claims this account's online row for this world. A row of this world, or one too old to be
+   * live, may be replaced; another live world's row is returned as the holder.
+   */
+  function claimOnline(uid: string): { ok: boolean; holder: OnlineEntry | null } {
+    const replace = (e: OnlineEntry) => e.matchId === matchId || !fresh(e);
+    if (!io.claimOnline) {
+      const entry = safeReadOnline([uid])[uid];
+      return entry && !replace(entry) ? { ok: false, holder: entry } : { ok: true, holder: entry };
+    }
+    try {
+      return io.claimOnline(uid, { world: worldNo, matchId, at: io.nowMs() }, replace);
+    } catch (err) {
+      // Fail closed: the client retries already_online.
+      io.log('warn', `claimOnline: ${String(err)}`);
+      return { ok: false, holder: null };
+    }
+  }
+
   function writeOnlineSafe(s: Session): void {
     try {
       io.writeOnline(s.uid, onlineEntry(s));
@@ -979,11 +1023,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
   }
 
-  /** Kicks a presence that has no session (its character could not be loaded). */
-  function refuseJoin(uid: string): void {
-    send(uid, OP.KICK, { reason: 'load_failed' satisfies KickReason });
+  /** Kicks a presence that has no session (its character could not be loaded, or another world took it). */
+  function refuseJoin(uid: string, reason: KickReason = 'load_failed'): void {
+    send(uid, OP.KICK, { reason });
     kicks.push(uid);
-    io.log('warn', `kick ${uid} load_failed`);
+    io.log('warn', `kick ${uid} ${reason}`);
   }
 
   function joinOne(p: Presence): void {
@@ -1001,10 +1045,14 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       existing.parked.clear();
       reopenCappedQuests(existing);
       welcome(existing);
+      pending.delete(p.userId);
       return;
     }
-    const sid = pendingSid.get(p.userId) ?? '';
-    pendingSid.delete(p.userId);
+    const claim = pending.get(p.userId);
+    pending.delete(p.userId);
+    // No accepted join to match: another world's kick signal revoked it after the accept.
+    if (!claim) return refuseJoin(p.userId, 'already_online');
+    const sid = claim.sid;
     let loaded: { data: unknown; version: string } | null;
     try {
       loaded = io.loadCharacters([p.userId])[p.userId] ?? null;
@@ -1022,6 +1070,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       return;
     }
     const player = restored?.player ?? createPlayer(content, START_ZONE_ID);
+    // Bunker timers came from the saving world's clock: move them onto this one (PB-005).
+    if (restored) {
+      const now = io.nowMs();
+      rebaseProduction(player, restored.savedTick, restored.savedAt ?? now, world.tick, now);
+    }
     const zoneId = restored && content.zones.has(restored.zoneId) ? restored.zoneId : START_ZONE_ID;
     const name = displayName(p.username, p.userId);
     player.displayName = name;
@@ -1390,22 +1443,25 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         return { accept: false, reason: 'not_game_session' };
       if (!vars.sid) return { accept: false, reason: 'no_session' };
       const existing = sessions.get(p.userId);
-      if (!existing && sessions.size >= NET.maxPlayersPerWorld)
+      if (!existing && !pending.has(p.userId) && occupancy() >= NET.maxPlayersPerWorld)
         return { accept: false, reason: 'world_full' };
       if (!existing) {
-        const entry = safeReadOnline([p.userId])[p.userId];
-        if (entry && entry.matchId !== matchId && fresh(entry)) {
-          // One world per account: ask the other world to log them out, then the client retries.
-          safeSignal(entry.matchId, encode({ t: 'kick', uid: p.userId }));
-          try {
-            io.writeOnline(p.userId, null);
-          } catch (err) {
-            io.log('warn', `writeOnline: ${String(err)}`);
+        const claim = claimOnline(p.userId);
+        if (!claim.ok) {
+          if (claim.holder) {
+            // One world per account: ask the other world to log them out, then the client retries.
+            safeSignal(claim.holder.matchId, encode({ t: 'kick', uid: p.userId }));
+            try {
+              io.writeOnline(p.userId, null);
+            } catch (err) {
+              io.log('warn', `writeOnline: ${String(err)}`);
+            }
           }
+          // No holder: another world claimed the row between our read and write. Leave it.
           return { accept: false, reason: 'already_online' };
         }
       }
-      pendingSid.set(p.userId, vars.sid);
+      pending.set(p.userId, { sid: vars.sid, loop: loops });
       if (existing) existing.sid = vars.sid;
       return { accept: true };
     },
@@ -1460,6 +1516,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     },
     loop() {
       loops += 1;
+      for (const [uid, at] of pending)
+        if (loops - at.loop > NET.pendingJoinLoops && !sessions.has(uid)) pending.delete(uid);
       for (const s of sessions.values()) s.messagesThisLoop = 0;
       if (loops % NET.loopsPerTick === 0) simTick();
       return takeLoop();
@@ -1468,6 +1526,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       const body = decode(data) as Record<string, unknown> | null;
       if (!body || typeof body !== 'object') return 'bad';
       if (body.t === 'kick' && typeof body.uid === 'string') {
+        // An accepted join still to arrive is revoked too, or it would come in after the other
+        // world's retry and both would hold the character.
+        pending.delete(body.uid);
         const s = sessions.get(body.uid);
         if (s) {
           kick(s, 'already_online');
@@ -1519,7 +1580,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         world: worldNo,
         players: sessions.size,
         max: NET.maxPlayersPerWorld,
-        open: sessions.size < NET.maxPlayersPerWorld,
+        open: occupancy() < NET.maxPlayersPerWorld,
         sim: SIM_VERSION,
       });
     },
