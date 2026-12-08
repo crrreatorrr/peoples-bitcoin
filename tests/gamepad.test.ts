@@ -307,3 +307,31 @@ describe('soft targeting', () => {
     expect(cycleTarget([], null, 1)).toBe(null);
   });
 });
+
+describe('a pad without the standard mapping (PB-024)', () => {
+  // A typical DirectInput / Firefox-on-Linux layout: axes 2 and 5 are triggers resting at -1.
+  const generic = (axes: number[]): GamepadLike => ({
+    ...pad({ id: 'Generic USB Joystick', axes }),
+    mapping: '',
+  });
+
+  it('does not read its other axes as a right stick (the camera would spin)', () => {
+    const t = tracker();
+    t.update([generic([0, 0, -1, 0, 0, -1])]);
+    const f = t.update([generic([0, 0, -1, 0, 0, -1])]);
+    expect(f.right).toEqual({ x: 0, y: 0 });
+    expect(f.active).toBe(false);
+  });
+
+  it('still walks with its left stick', () => {
+    const t = tracker();
+    const f = t.update([generic([1, 0, -1, 0, 0, -1])]);
+    expect(f.left.x).toBeCloseTo(1, 6);
+  });
+
+  it('a standard pad keeps its right stick', () => {
+    const t = tracker();
+    const f = t.update([{ ...pad({ axes: [0, 0, 1, 0] }), mapping: 'standard' }]);
+    expect(f.right.x).toBeCloseTo(1, 6);
+  });
+});

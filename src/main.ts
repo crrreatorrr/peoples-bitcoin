@@ -1209,7 +1209,7 @@ async function boot(): Promise<void> {
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
     // A backlog (hidden tab, snap) plays only its newest tick's sounds and effects.
-    for (const events of eventsToShow(ticks)) {
+    for (const events of eventsToShow(ticks, state.tick)) {
       handleEvents(events, now);
       pendingDestination = null;
       tradeWindow?.refresh();
