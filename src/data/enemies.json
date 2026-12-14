@@ -845,7 +845,7 @@
     "id": "enemy_grizz",
     "name": "The Grizz",
     "examine": "A bear. Definitely a bear. The zip down its back is a normal bear feature. Sent to make Morelight's disappearance look natural.",
-    "model": "enemy_bear_raider",
+    "model": "enemy_grizz",
     "level": 62,
     "hp": 240,
     "attack": 60,
