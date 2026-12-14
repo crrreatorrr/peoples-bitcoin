@@ -1,3 +1,5 @@
+import { UI_SOUNDS } from '../audio/config';
+import { uiSound } from '../audio/uiSound';
 import { PARODY_NOTICE } from '../config/branding';
 import { standardButtons } from './menuOptions';
 import { buildTestWorldPanel } from './testworld';
@@ -10,45 +12,169 @@ export interface SoundControls {
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
   onChange(listener: () => void): void;
-  /** Plays a sample so a change can be heard. */
-  preview(): void;
+  /**
+   * Plays a sample so a change can be heard. With a channel (audio overhaul): `ui.volume_tick`
+   * on that bus.
+   */
+  preview(channel?: SoundChannel): void;
+  /** Per-channel level, 0..1 (`master` is `volume`). Optional until the audio overhaul lands. */
+  level?(channel: SoundChannel): number;
+  setLevel?(channel: SoundChannel, level: number): void;
 }
 
-/** A row of buttons (no slider, so a controller can use it): Sound on/off, quieter, louder. */
+/** The user-adjustable sound channels (docs/audio/SOUND_ARCHITECTURE.md §2.13). */
+export type SoundChannel = 'master' | 'music' | 'ambience' | 'sfx' | 'voice';
+
+/** Labels for the channel rows, in the order the menus show them. */
+export const CHANNEL_LABELS: Record<SoundChannel, string> = {
+  master: 'Master',
+  music: 'Music',
+  sfx: 'Effects',
+  voice: 'Voices',
+  ambience: 'Ambience',
+};
+
+/** The channels these controls can set: all of them, or only master before the audio overhaul. */
+export function soundChannels(sound: SoundControls): SoundChannel[] {
+  return sound.level && sound.setLevel
+    ? ['master', 'music', 'sfx', 'voice', 'ambience']
+    : ['master'];
+}
+
+/** A channel's level, 0..1 (`master` is `volume`). */
+export function channelLevel(sound: SoundControls, channel: SoundChannel): number {
+  if (channel === 'master') return sound.volume;
+  return sound.level?.(channel) ?? sound.volume;
+}
+
+/**
+ * One press of a channel's − or + (`direction` −1 or 1): steps the level, unmutes, and previews
+ * the channel (`ui.volume_tick` on its bus). Returns false at the end of the range.
+ */
+export function nudgeChannel(
+  sound: SoundControls,
+  channel: SoundChannel,
+  direction: number,
+): boolean {
+  const before = channelLevel(sound, channel);
+  const level = Math.round(Math.min(1, Math.max(0, before + direction * sound.step)) * 100) / 100;
+  if (level === before) return false;
+  if (channel === 'master') sound.setVolume(level);
+  else sound.setLevel?.(channel, level);
+  if (sound.muted) sound.setMuted(false);
+  sound.preview(channel);
+  return true;
+}
+
+/** Flips mute with a toggle sound (played before muting, so it can still be heard). */
+export function toggleMute(sound: SoundControls): void {
+  const muting = !sound.muted;
+  if (muting) uiSound('ui.toggle_off');
+  sound.setMuted(muting);
+  if (!muting) uiSound('ui.toggle_on');
+}
+
+/** The one-time hint for a controller player whose sound has not started (§2.13). */
+export const SOUND_HINT_TEXT = 'Click or press any key to turn on sound';
+/** How long into the game the hint waits for the sound to start. */
+export const SOUND_HINT_DELAY_MS = UI_SOUNDS.soundHintDelayMs;
+
+export interface SoundHintDeps {
+  /** The audio context's state (`audio.debug().context`): 'running', 'suspended', 'none'... */
+  contextState(): string;
+  /** A gamepad is connected. */
+  padConnected(): boolean;
+  /** Shows the hint (a HUD banner or toast). */
+  show(text: string): void;
+  setTimer?(fn: () => void, ms: number): unknown;
+}
+
+/**
+ * Browsers start sound only after a click or key press, and a gamepad press does not count. Call
+ * once when the game starts: if after `SOUND_HINT_DELAY_MS` the sound is still not running and a
+ * pad is connected, shows `SOUND_HINT_TEXT` once. Never throws.
+ */
+export function scheduleSoundHint(deps: SoundHintDeps, delayMs = SOUND_HINT_DELAY_MS): void {
+  const check = () => {
+    try {
+      if (deps.contextState() !== 'running' && deps.padConnected()) deps.show(SOUND_HINT_TEXT);
+    } catch {
+      // A hint is best effort.
+    }
+  };
+  try {
+    (deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)))(check, delayMs);
+  } catch {
+    // No timers: no hint.
+  }
+}
+
+/**
+ * Sound buttons (no slider, so a controller can use it): Sound on/off, then one compact
+ * `− Music 60% +` row per channel.
+ */
 function buildSoundRow(sound: SoundControls): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'settings-sound-box';
+  // Inline layout keeps this self-contained (styles.css styles `.settings-sound` rows only).
+  Object.assign(box.style, { display: 'flex', flexDirection: 'column', gap: '4px' });
   const row = document.createElement('div');
   row.className = 'settings-sound';
   const mute = document.createElement('button');
   mute.className = 'stone-btn';
-  const down = document.createElement('button');
-  down.className = 'stone-btn';
-  down.textContent = 'Vol −';
-  down.title = 'Quieter';
-  const up = document.createElement('button');
-  up.className = 'stone-btn';
-  up.textContent = 'Vol +';
-  up.title = 'Louder';
+  mute.addEventListener('click', () => {
+    toggleMute(sound);
+    paint();
+  });
+  row.append(mute);
+  box.append(row);
+
+  const levels = soundChannels(sound).map((channel) => {
+    const label = CHANNEL_LABELS[channel];
+    const line = document.createElement('div');
+    line.className = 'settings-sound settings-level';
+    line.setAttribute('role', 'group');
+    line.setAttribute('aria-label', `${label} volume`);
+    const down = document.createElement('button');
+    down.className = 'stone-btn';
+    down.textContent = '−';
+    down.title = `${label} quieter`;
+    down.setAttribute('aria-label', `${label} quieter`);
+    const value = document.createElement('span');
+    value.className = 'settings-level-value';
+    Object.assign(value.style, { flex: '1', textAlign: 'center', alignSelf: 'center' });
+    const up = document.createElement('button');
+    up.className = 'stone-btn';
+    up.textContent = '+';
+    up.title = `${label} louder`;
+    up.setAttribute('aria-label', `${label} louder`);
+    down.style.flex = '0 0 2.4em';
+    up.style.flex = '0 0 2.4em';
+    const press = (direction: number) => () => {
+      if (!nudgeChannel(sound, channel, direction)) uiSound('ui.error_soft');
+      paint();
+    };
+    down.addEventListener('click', press(-1));
+    up.addEventListener('click', press(1));
+    line.append(down, value, up);
+    box.append(line);
+    return { channel, label, value, down, up };
+  });
+
   const paint = () => {
     mute.textContent = sound.muted ? 'Sound: off' : `Sound: ${Math.round(sound.volume * 100)}%`;
     mute.title = sound.muted ? 'Turn sound on' : 'Turn sound off';
+    mute.setAttribute('aria-pressed', String(!sound.muted));
+    for (const l of levels) {
+      const level = channelLevel(sound, l.channel);
+      l.value.textContent = `${l.label} ${Math.round(level * 100)}%`;
+      l.down.disabled = level <= 0;
+      l.up.disabled = level >= 1;
+    }
   };
-  mute.addEventListener('click', () => {
-    sound.setMuted(!sound.muted);
-    paint();
-    sound.preview();
-  });
-  const nudge = (by: number) => () => {
-    sound.setVolume(sound.volume + by);
-    if (sound.muted) sound.setMuted(false);
-    paint();
-    sound.preview();
-  };
-  down.addEventListener('click', nudge(-sound.step));
-  up.addEventListener('click', nudge(sound.step));
   sound.onChange(paint);
   paint();
-  row.append(mute, down, up);
-  return row;
+  return box;
 }
 
 /** Main menu and Controller settings, which the Settings tab offers next to Exit to Hub. */
@@ -78,7 +204,10 @@ export function buildSettingsPanel(
   const save = document.createElement('button');
   save.className = 'stone-btn';
   save.textContent = 'Save now';
-  save.addEventListener('click', onSave);
+  save.addEventListener('click', () => {
+    uiSound('ui.save');
+    onSave();
+  });
 
   const reset = document.createElement('button');
   reset.className = 'stone-btn danger';
@@ -100,7 +229,10 @@ export function buildSettingsPanel(
   const feedback = document.createElement('button');
   feedback.className = 'stone-btn';
   feedback.textContent = 'Send feedback';
-  feedback.addEventListener('click', () => onFeedback?.());
+  feedback.addEventListener('click', () => {
+    uiSound('ui.click');
+    onFeedback?.();
+  });
 
   const notice = document.createElement('p');
   notice.className = 'parody-notice';

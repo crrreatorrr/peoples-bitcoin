@@ -5,6 +5,7 @@
  * `toggleFullscreen` straight from their click handler. Every toggle on the page relabels on
  * `fullscreenchange`, so F11, Esc or the browser's own exit leave the labels right.
  */
+import { uiSound } from '../audio/uiSound';
 
 /** The parts of `document` this uses (a fake in tests). */
 export interface FullscreenDoc {
@@ -58,7 +59,10 @@ export function fullscreenButton(className: string): HTMLButtonElement {
   b.textContent = fullscreenLabel(isFullscreen(document));
   b.setAttribute('aria-pressed', String(isFullscreen(document)));
   b.hidden = !fullscreenSupported(document);
-  b.addEventListener('click', () => void toggleFullscreen(document));
+  b.addEventListener('click', () => {
+    uiSound(isFullscreen(document) ? 'ui.toggle_off' : 'ui.toggle_on');
+    void toggleFullscreen(document);
+  });
   return b;
 }
 

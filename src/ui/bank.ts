@@ -1,7 +1,9 @@
 /**
  * Bank window. Left-click withdraws the selected quantity (1/5/10/All buttons),
  * right-click lists every option. While open, the inventory deposits instead.
+ * Open, close, deposit and withdraw sounds come from the state diff (src/audio/uiTriggers.ts).
  */
+import { uiSound } from '../audio/uiSound';
 import { BANK } from '../config/balance';
 import type { Content } from '../sim/content';
 import type { InventorySlot, Quantity } from '../sim/state';
@@ -118,6 +120,7 @@ export class BankWindow {
       btn.textContent = qtyLabel(q);
       btn.title = `Left-click moves ${qtyLabel(q)}`;
       btn.addEventListener('click', () => {
+        if (this.quantity !== q) uiSound('ui.select');
         this.quantity = q;
         for (const b of qtyButtons) b.classList.toggle('active', b === btn);
       });

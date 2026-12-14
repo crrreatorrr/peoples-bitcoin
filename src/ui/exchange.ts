@@ -1,7 +1,10 @@
 /**
  * Ticket → Verse window. Amounts are steps of 10 up to 500, limited by the
  * server balance when we know it. An unacked exchange blocks new amounts.
+ * Open and close sounds come from the state diff (src/audio/uiTriggers.ts); the result's sound
+ * from the exchange itself (src/game/onlineExchange.ts).
  */
+import { uiSound } from '../audio/uiSound';
 import { span } from './tooltips';
 
 export class ExchangeWindow {
@@ -78,7 +81,10 @@ export class ExchangeWindow {
       const button = document.createElement('button');
       button.className = 'stone-btn';
       button.textContent = amount.toLocaleString('en-US');
-      button.addEventListener('click', () => this.onExchange(amount));
+      button.addEventListener('click', () => {
+        uiSound('ui.click');
+        this.onExchange(amount);
+      });
       this.amounts.append(button);
     }
     if (amounts.length === 0) this.status.textContent = 'Not enough Tickets.';

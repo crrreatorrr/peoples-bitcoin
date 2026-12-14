@@ -35,7 +35,30 @@ export interface AnimInput {
   diedAt: number;
 }
 
-const ATTACK_MS = 520;
+// Timing constants, exported for sound sync (src/audio/triggers.ts, animSounds.ts; mirrored
+// in src/audio/config.ts TIMING). The pose code below reads them; changing one moves both.
+/** One attack animation (swing, shot, lunge), ms. */
+export const ATTACK_MS = 520;
+/** Melee club swing: the arm is fully raised at this fraction of ATTACK_MS (the whoosh)... */
+export const MELEE_SWING_K = 0.35;
+/** ...and strikes at this one (the impact). */
+export const MELEE_IMPACT_K = 0.55;
+/** An unarmed jab is fully extended at this fraction. */
+export const JAB_PEAK_K = 0.3;
+/** A blob, wraith or sock lunge reaches furthest at this fraction. */
+export const LUNGE_PEAK_K = 0.5;
+/** A death fall hits the ground this long after it starts. */
+export const FALL_MS = 450;
+/** Pick swing cycles per second, and the cycle point where the pick strikes. */
+export const SWING_HZ = 1.1;
+export const SWING_STRIKE_U = 0.78;
+/** Hammer cycles per second, and the cycle point where the hammer lands. */
+export const HAMMER_HZ = 1.8;
+export const HAMMER_STRIKE_U = 0.75;
+/** Hand gestures (fundraising, lobbying, spin): the arm's beat (sin(t × 2.3)) per second... */
+export const GESTURE_HZ = 2.3 / (2 * Math.PI);
+/** ...and the beat point: the top of the arm's rise. */
+export const GESTURE_BEAT_U = 0.25;
 const HIT_MS = 320;
 /** How long a death plays before the body is hidden. */
 export const DEATH_MS = 1100;
@@ -398,7 +421,7 @@ function work(p: Pose, actor: ActorModel, kind: WorkAnim, t: number): void {
     case 'swing': {
       // One-handed pick: the tool arm (right) does a slow raise overhead, a fast
       // strike and a short rest; the other arm stays down, bobbing a little.
-      const u = (t * 1.1) % 1;
+      const u = (t * SWING_HZ) % 1;
       const raise = swingRaise(u);
       p.armRx = -0.35 - 2.3 * raise;
       // The elbow cocks on the way up and snaps straight on the strike.
@@ -411,7 +434,7 @@ function work(p: Pose, actor: ActorModel, kind: WorkAnim, t: number): void {
       break;
     }
     case 'hammer': {
-      const s = Math.sin(t * Math.PI * 2 * 1.8);
+      const s = Math.sin(t * Math.PI * 2 * HAMMER_HZ);
       p.armRx = -1.1 - 0.6 * s;
       p.foreRx = -0.9 + 0.4 * s;
       p.torsoX += 0.3;
@@ -457,19 +480,19 @@ function attack(p: Pose, actor: ActorModel, style: AttackStyle, k: number): void
   }
   const armRest = p.armRx;
   const foreRest = p.foreRx;
-  if (k < 0.35) {
-    const e = easeOut(k / 0.35);
+  if (k < MELEE_SWING_K) {
+    const e = easeOut(k / MELEE_SWING_K);
     p.armRx = lerp(armRest, -2.7, e);
     p.foreRx = lerp(foreRest, -0.6, e);
     p.torsoY = 0.25 * e;
-  } else if (k < 0.55) {
-    const e = easeIn((k - 0.35) / 0.2);
+  } else if (k < MELEE_IMPACT_K) {
+    const e = easeIn((k - MELEE_SWING_K) / 0.2);
     p.armRx = lerp(-2.7, -0.35, e);
     p.foreRx = lerp(-0.6, -0.1, e);
     p.torsoX += 0.22 * e;
     p.torsoY = lerp(0.25, -0.2, e);
   } else {
-    const e = easeInOut((k - 0.55) / 0.45);
+    const e = easeInOut((k - MELEE_IMPACT_K) / 0.45);
     p.armRx = lerp(-0.35, armRest, e);
     p.foreRx = lerp(-0.1, foreRest, e);
     p.torsoX += 0.22 * (1 - e);
@@ -587,7 +610,7 @@ function poseBody(actor: ActorModel, a: AnimInput): void {
 }
 
 function fall(actor: ActorModel, ms: number): void {
-  const e = easeIn(Math.min(1, ms / 450));
+  const e = easeIn(Math.min(1, ms / FALL_MS));
   const sink = Math.max(0, Math.min(1, (ms - 650) / 450));
   if (actor.joints) {
     actor.root.rotation.x = (-Math.PI / 2) * e;
@@ -599,12 +622,54 @@ function fall(actor: ActorModel, ms: number): void {
   actor.root.position.y = -0.3 * sink;
 }
 
+/** How an actor's feet meet the ground: legs (heel strikes), walking or hopping bodies, floaters. */
+export type FootMotion = 'legs' | 'walk' | 'hop' | 'float';
+
+/**
+ * Footfalls as the gait phase advances from `before` to `after` (π per tile, so one per tile).
+ * Legs strike at the heel, when `floor((phase − π/2)/π)` steps up (gait.ts, foot() u=0); walking
+ * and hopping bodies land when `floor(phase/π)` steps up; floaters never touch down.
+ */
+export function footfallsBetween(before: number, after: number, motion: FootMotion): number {
+  if (motion === 'float' || after <= before) return 0;
+  const offset = motion === 'legs' ? Math.PI / 2 : 0;
+  return (
+    Math.floor((after - offset) / STRIDE_RAD_PER_TILE) -
+    Math.floor((before - offset) / STRIDE_RAD_PER_TILE)
+  );
+}
+
+/**
+ * True when a cycle of `hz` per second passes its point `at` (0..1) between times `t0` and `t1`
+ * (seconds): frac(t × hz) crosses `at`. Used for pick strikes and hammer blows.
+ */
+export function crossed(t0: number, t1: number, hz: number, at: number): boolean {
+  if (t1 <= t0) return false;
+  return Math.floor(t1 * hz - at) > Math.floor(t0 * hz - at);
+}
+
+/** How an actor's melee attack lands: a club swing, an unarmed jab, or a body lunge. */
+export type MeleeStrike = 'club' | 'jab' | 'lunge';
+
+/** Which melee animation `attack()` / `poseBody()` play for this actor (see humanPose). */
+export function meleeStrikeOf(actor: Pick<ActorModel, 'joints' | 'right'>): MeleeStrike {
+  if (!actor.joints) return 'lunge';
+  return actor.right === null ? 'jab' : 'club';
+}
+
+/** The fraction of ATTACK_MS at which each melee animation connects. */
+export const MELEE_STRIKE_K: Readonly<Record<MeleeStrike, number>> = {
+  club: MELEE_IMPACT_K,
+  jab: JAB_PEAK_K,
+  lunge: LUNGE_PEAK_K,
+};
+
 /** How far the off arm drifts back (radians, + is backward) at the top of a pick swing. */
 export const SWING_OFF_ARM_BOB = 0.15;
 
 /** Pick swing height through one cycle `u` (0..1): slow raise, fast strike, short rest. */
 export function swingRaise(u: number): number {
-  return u < 0.6 ? easeInOut(u / 0.6) : u < 0.78 ? 1 - easeIn((u - 0.6) / 0.18) : 0;
+  return u < 0.6 ? easeInOut(u / 0.6) : u < SWING_STRIKE_U ? 1 - easeIn((u - 0.6) / 0.18) : 0;
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

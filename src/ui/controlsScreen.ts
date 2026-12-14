@@ -6,6 +6,8 @@
  *
  * Usable with the mouse, the keyboard (arrows / Enter, Esc back) and a controller (D-pad, A, B
  * back). While a binding waits for its key or button, Esc or the Cancel / back button cancels.
+ * Sounds: listening (`ui.select`), bound (`ui.confirm`), refused (`ui.error_soft`), cancelled or
+ * Back (`ui.back`); the screen's open and close are the overlay's.
  */
 import {
   buttonLabel,
@@ -17,7 +19,9 @@ import {
 } from '../input/bindings';
 import type { Controls } from '../input/controls';
 import type { GamepadInput } from '../input/gamepad';
+import { uiSound } from '../audio/uiSound';
 import { fullscreenButton } from './fullscreen';
+import { backedRecently, playBack } from './menuSound';
 import type { Overlay, OverlayStack } from './overlay';
 
 /** Keys and buttons that keep their job, shown so the screen lists every action. */
@@ -112,11 +116,15 @@ export class ControlsScreen implements Overlay {
     actions.append(
       button('Reset to defaults', () => {
         this.stopWaiting();
+        uiSound('ui.confirm');
         deps.controls.reset();
         this.say('Controls reset to the defaults.');
       }),
       fullscreenButton(''),
-      button('Back', () => this.back()),
+      button('Back', () => {
+        playBack();
+        this.back();
+      }),
     );
     panel.append(title, this.status, scroll, actions);
     this.root.append(panel);
@@ -131,6 +139,7 @@ export class ControlsScreen implements Overlay {
 
   back(): void {
     if (this.waiting) {
+      if (!backedRecently()) playBack();
       this.stopWaiting();
       this.say('Cancelled.');
       return;
@@ -145,6 +154,7 @@ export class ControlsScreen implements Overlay {
 
   private nudge(steps: number): void {
     this.stopWaiting();
+    uiSound('ui.click');
     this.deps.controls.nudgeDeadzone(steps);
   }
 
@@ -165,9 +175,11 @@ export class ControlsScreen implements Overlay {
       this.waiting && this.waiting.kind === next.kind && this.waiting.action === next.action;
     this.stopWaiting();
     if (same) {
+      uiSound('ui.back');
       this.say('Cancelled.');
       return; // a second click on the same button cancels
     }
+    uiSound('ui.select');
     this.waiting = next;
     const label = labelOf(next);
     const backButton = buttonLabel(this.deps.controls.pad.back);
@@ -197,9 +209,11 @@ export class ControlsScreen implements Overlay {
     if (w.kind !== 'key') return; // a controller row waits for a button
     const result = this.deps.controls.setKey(w.action, e.key);
     if (!result.ok) {
+      uiSound('ui.error_soft');
       this.say(`${result.error} Try another key, or Esc to cancel.`);
       return;
     }
+    uiSound('ui.confirm');
     this.stopWaiting();
     const key = keyLabel(this.deps.controls.keyOf(w.action));
     const swapped = result.swapped as KeyAction | null;
@@ -219,9 +233,11 @@ export class ControlsScreen implements Overlay {
     if (w.kind !== 'pad') return;
     const result = this.deps.controls.setButton(w.action, index);
     if (!result.ok) {
+      uiSound('ui.error_soft');
       this.say(`${result.error} Try another button.`);
       return;
     }
+    uiSound('ui.confirm');
     this.stopWaiting();
     const swapped = result.swapped as PadAction | null;
     let text = `${labelOf(w)}: ${buttonLabel(index)}.`;

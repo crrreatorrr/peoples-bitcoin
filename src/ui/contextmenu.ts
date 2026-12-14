@@ -1,4 +1,10 @@
-/** OSRS-style right-click menu: "Choose Option", one row per action, then Cancel. */
+/**
+ * OSRS-style right-click menu: "Choose Option", one row per action, then Cancel. Opening plays a
+ * small open, picking an option a click (unless the option makes its own sound), Cancel a small
+ * close; closing by moving away is silent.
+ */
+import { uiSound } from '../audio/uiSound';
+import { pressSound } from './menuSound';
 import { optionParts, span, type TargetKind, type TooltipContent } from './tooltips';
 
 export interface MenuOption {
@@ -39,11 +45,14 @@ export class ContextMenu {
       row.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         this.close();
-        opt.run?.();
+        // An option whose action makes its own sound (Use's select, a refusal) skips the click.
+        if (opt.run) pressSound('ui.click', opt.run);
+        else uiSound('ui.menu_close_small');
       });
       return row;
     });
     this.el.replaceChildren(span('menu-title', 'Choose Option'), ...rows);
+    if (this.el.hidden) uiSound('ui.menu_open_small');
     this.el.hidden = false;
 
     const w = this.el.offsetWidth;

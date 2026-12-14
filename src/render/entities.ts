@@ -24,7 +24,24 @@ import {
 } from '../sim/state';
 import { levelForXp } from '../sim/xp';
 import { dressFor, holdRight, PLAYER_MODEL, type ActorModel } from './actors';
-import { DEATH_MS, poseActor, STRIDE_RAD_PER_TILE, type WorkAnim } from './animate';
+import {
+  crossed,
+  DEATH_MS,
+  footfallsBetween,
+  GESTURE_BEAT_U,
+  GESTURE_HZ,
+  HAMMER_HZ,
+  HAMMER_STRIKE_U,
+  meleeStrikeOf,
+  poseActor,
+  STRIDE_RAD_PER_TILE,
+  SWING_HZ,
+  SWING_STRIKE_U,
+  type FootMotion,
+  type MeleeStrike,
+  type WorkAnim,
+} from './animate';
+import { emitAnim } from './animEvents';
 import { canvasRect } from './canvasRect';
 import { releaseObject } from './kit';
 import { HpBar } from './effects';
@@ -41,6 +58,10 @@ const HP_BAR_MS = 4000;
 const WORK_BURST_MS = 1400;
 /** Moving further than this in one frame is a teleport, not a step. */
 const TELEPORT_DISTANCE = 2.5;
+/** A frame gap longer than this (a hidden tab) reports no work beats for the time skipped. */
+const WORK_BEAT_MAX_GAP_S = 0.25;
+/** At most this many footfalls are reported for one frame (a long frame mid-run). */
+const MAX_FOOTFALLS_PER_FRAME = 2;
 const PLAYER_TURN_SPEED = RENDER.turnSpeed * 1.55;
 
 interface ActorView {
@@ -72,6 +93,15 @@ interface ObjectView {
   model: THREE.Group;
   modelId: string;
   instance: ObjectInstance;
+  /** Depleted when last drawn (for the deplete / respawn beat). */
+  depleted: boolean;
+}
+
+/** A skilling loop: its pose, the tool it shows, and the skill (for its sounds). */
+interface Work {
+  anim: WorkAnim;
+  tool: string | null;
+  skillId: string;
 }
 
 export class EntityRenderer {
@@ -91,7 +121,13 @@ export class EntityRenderer {
   private readonly groundGeometry = new THREE.PlaneGeometry(GROUND_ITEM_SIZE, GROUND_ITEM_SIZE);
   private readonly segment = { dx: 0, dz: 0 };
   private readonly scratch = new THREE.Vector3();
-  private workBurst: { anim: WorkAnim; tool: string | null; until: number } | null = null;
+  private workBurst: (Work & { until: number }) | null = null;
+  /** Time (s) of the last frame a work loop was posed, for its strike beats. */
+  private workT: number | null = null;
+  /** The gesture skill looping now (workLoop beats). */
+  private loopSkill: string | null = null;
+  /** Ground items already drawn once: those that exist when the zone is built make no beat. */
+  private groundPrimed = false;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -119,7 +155,13 @@ export class EntityRenderer {
       root.add(model);
       scene.add(root);
       this.pickables.push(root);
-      this.objects.push({ root, model, modelId, instance: obj });
+      this.objects.push({
+        root,
+        model,
+        modelId,
+        instance: obj,
+        depleted: obj.depletedUntil !== null,
+      });
     }
   }
 
@@ -144,7 +186,7 @@ export class EntityRenderer {
       }
       const talking = state.player.dialogue?.npcId === npc.id;
       const facing = talking || state.player.action?.targetId === npc.id;
-      this.drive(view, [npc.from, npc], t, dt, now, npc, {
+      this.drive(view, npc.id, [npc.from, npc], t, dt, now, npc, {
         combat: false,
         work: talking ? 'gesture' : null,
         face: facing ? state.player.pos : null,
@@ -169,6 +211,12 @@ export class EntityRenderer {
     view.attackStyle = style;
   }
 
+  /** The melee animation an attacker plays (for impact sound timing), or null if not drawn. */
+  meleeStrikeOf(entityId: string): MeleeStrike | null {
+    const actor = this.viewOf(entityId)?.actor;
+    return actor ? meleeStrikeOf(actor) : null;
+  }
+
   /** World position of the weapon on the currently posed actor. */
   projectileOrigin(attackerId: string, style: AttackStyle): THREE.Vector3 | null {
     const actor = this.viewOf(attackerId)?.actor;
@@ -189,6 +237,7 @@ export class EntityRenderer {
     this.workBurst = {
       anim: 'hammer',
       tool: this.toolFor(state.player, skillId),
+      skillId,
       until: now + WORK_BURST_MS,
     };
   }
@@ -276,7 +325,7 @@ export class EntityRenderer {
       if (o.kind === 'p') holdRight(view.actor, parts[3] || null);
       if (!o.dying) view.diedAt = -Infinity;
       const target = o.target ? this.positionOf(o.target) : null;
-      this.drive(view, o.steps.length > 0 ? o.steps : [o], t, dt, now, o, {
+      this.drive(view, o.id, o.steps.length > 0 ? o.steps : [o], t, dt, now, o, {
         combat: target !== null,
         work: null,
         face: target ? { x: target.x - 0.5, y: target.z - 0.5 } : null,
@@ -309,6 +358,16 @@ export class EntityRenderer {
         view.root.add(view.model);
         view.modelId = modelId;
       }
+      const depleted = view.instance.depletedUntil !== null;
+      if (depleted !== view.depleted) {
+        view.depleted = depleted;
+        emitAnim({
+          kind: 'objectState',
+          id: view.instance.id,
+          defId: view.instance.defId,
+          depleted,
+        });
+      }
       const smoke = view.model.getObjectByName('smoke');
       if (smoke) smoke.position.y = Math.sin((now / 1000) * 3) * SMOKE_BOB;
       const actor = view.model.userData.actor as ActorModel | undefined;
@@ -318,9 +377,12 @@ export class EntityRenderer {
 
   private updateGroundItems(items: GroundItem[]): void {
     const live = new Set<string>();
+    const primed = this.groundPrimed;
+    this.groundPrimed = true;
     for (const item of items) {
       live.add(item.id);
       if (this.groundItems.has(item.id)) continue;
+      if (primed) emitAnim({ kind: 'groundItem', id: item.id, x: item.x + 0.5, z: item.y + 0.5 });
       const model = this.content.items.get(item.itemId)?.model ?? '';
       // Lying flat on the ground, like OSRS drops: never pokes through walls.
       const mesh = new THREE.Mesh(
@@ -363,12 +425,13 @@ export class EntityRenderer {
     const targetId = p.action?.targetId ?? p.dialogue?.npcId;
     const target = targetId ? this.entityCenter(state, targetId) : null;
     const face = target ? { x: target.x - 0.5, y: target.z - 0.5 } : null;
-    this.drive(this.player, p.stepsThisTick, t, dt, now, p.pos, {
+    const moving = this.drive(this.player, PLAYER_ID, p.stepsThisTick, t, dt, now, p.pos, {
       combat: fighting && p.path.length === 0,
       work: work?.anim ?? null,
       face,
     });
     this.playerPosition.copy(this.player.root.position);
+    this.workBeats(moving ? null : work, now);
     this.player.hpBar.set(p.hp / maxHp(p), now - this.player.hitAt < HP_BAR_MS);
   }
 
@@ -396,7 +459,7 @@ export class EntityRenderer {
     const view = this.ensureSproto(state);
     if (!s || !view) return;
     const target = s.target ? state.zone.enemies.find((e) => e.id === s.target) : null;
-    this.drive(view, [s.from, s], t, dt, now, s, {
+    this.drive(view, SPROTO_ID, [s.from, s], t, dt, now, s, {
       combat: target != null,
       work: null,
       face: target ?? null,
@@ -424,6 +487,13 @@ export class EntityRenderer {
         view.hitAt = -Infinity;
         view.glide.reset();
         interpolateSteps([enemy], 1, view.root.position, this.segment);
+        emitAnim({
+          kind: 'enemyRespawn',
+          id: enemy.id,
+          defId: enemy.defId,
+          x: view.root.position.x,
+          z: view.root.position.z,
+        });
       }
       view.root.visible = !dead || now - view.diedAt < DEATH_MS;
       if (!view.root.visible) continue;
@@ -440,7 +510,7 @@ export class EntityRenderer {
             : other
               ? { x: other.root.position.x - 0.5, y: other.root.position.z - 0.5 }
               : null;
-      this.drive(view, [enemy.from, enemy], t, dt, now, enemy, {
+      this.drive(view, enemy.id, [enemy.from, enemy], t, dt, now, enemy, {
         combat: target != null,
         work: null,
         face: target ?? null,
@@ -462,24 +532,42 @@ export class EntityRenderer {
     }
   }
 
-  /** Moves an actor along this tick's steps, turns it and poses it. */
+  /**
+   * Moves an actor along this tick's steps, turns it and poses it. Reports footfalls and snaps
+   * (animEvents.ts). Returns whether it is walking.
+   */
   private drive(
     view: ActorView,
+    id: string,
     steps: readonly Tile[],
     t: number,
     dt: number,
     now: number,
     here: Tile,
     doing: Doing,
-  ): void {
+  ): boolean {
     const before = this.scratch.copy(view.root.position);
     const moving = view.glide.place(steps, t, now, view.root.position, this.segment);
     const distance = before.distanceTo(view.root.position);
-    if (distance < TELEPORT_DISTANCE) view.phase += distance * STRIDE_RAD_PER_TILE;
-    else if (view.actor.playerLocomotion) {
-      view.phase = 0;
-      view.actor.gaitBlend = view.actor.runBlend = 0;
-      view.actor.settleBlend = 0;
+    const { x, z } = view.root.position;
+    if (distance < TELEPORT_DISTANCE) {
+      const phase = view.phase;
+      view.phase += distance * STRIDE_RAD_PER_TILE;
+      const motion = footMotion(view.actor);
+      if (motion !== 'float') {
+        const falls = footfallsBetween(phase, view.phase, motion);
+        const running = steps.length > 2;
+        for (let i = 0; i < Math.min(falls, MAX_FOOTFALLS_PER_FRAME); i++) {
+          emitAnim({ kind: 'step', id, x, z, running, motion });
+        }
+      }
+    } else {
+      if (view.actor.playerLocomotion) {
+        view.phase = 0;
+        view.actor.gaitBlend = view.actor.runBlend = 0;
+        view.actor.settleBlend = 0;
+      }
+      emitAnim({ kind: 'snap', id, x, z });
     }
 
     const face = doing.face;
@@ -519,10 +607,39 @@ export class EntityRenderer {
       hitAt: view.hitAt,
       diedAt: view.diedAt,
     });
+    return moving;
   }
 
-  /** What skilling loop the player is in, and the tool it shows. */
-  private workOf(state: GameState, now: number): { anim: WorkAnim; tool: string | null } | null {
+  /**
+   * Skilling beats for sound (decision 8: synced to the animation, never to the sim's roll): a
+   * pick strike when frac(t × SWING_HZ) crosses SWING_STRIKE_U, a hammer blow at HAMMER_STRIKE_U,
+   * a gesture beat at the top of the arm's rise; and the gesture loop starting and stopping.
+   */
+  private workBeats(work: Work | null, now: number): void {
+    const loopSkill = work?.anim === 'gesture' ? work.skillId : null;
+    if (loopSkill !== this.loopSkill) {
+      this.loopSkill = loopSkill;
+      emitAnim({ kind: 'workLoop', skillId: loopSkill });
+    }
+    const t1 = now / 1000;
+    const t0 = this.workT;
+    this.workT = work ? t1 : null;
+    if (!work || t0 === null || t1 - t0 > WORK_BEAT_MAX_GAP_S) return;
+    const beat =
+      work.anim === 'swing'
+        ? crossed(t0, t1, SWING_HZ, SWING_STRIKE_U)
+        : work.anim === 'hammer'
+          ? crossed(t0, t1, HAMMER_HZ, HAMMER_STRIKE_U)
+          : work.anim === 'gesture'
+            ? crossed(t0, t1, GESTURE_HZ, GESTURE_BEAT_U)
+            : false;
+    if (!beat || work.anim === 'type') return;
+    const { x, z } = this.player.root.position;
+    emitAnim({ kind: 'workStrike', anim: work.anim, skillId: work.skillId, x, z });
+  }
+
+  /** What skilling loop the player is in, the tool it shows, and its skill. */
+  private workOf(state: GameState, now: number): Work | null {
     const p = state.player;
     if (this.workBurst && now < this.workBurst.until && p.path.length === 0) return this.workBurst;
     const a = p.action;
@@ -530,11 +647,12 @@ export class EntityRenderer {
     const obj = state.zone.objects.find((o) => o.id === a.targetId);
     const def = obj && this.content.objects.get(obj.defId);
     if (!def) return null;
-    if (def.role === 'station') return { anim: 'gesture', tool: null };
+    if (def.role === 'station')
+      return { anim: 'gesture', tool: null, skillId: def.skill ?? 'spin' };
     const node = this.content.gatherByObject.get(def.id);
     if (!node) return null;
     const tool = this.toolFor(p, node.skillId);
-    return { anim: node.skillId === 'mining' ? 'swing' : 'gesture', tool };
+    return { anim: node.skillId === 'mining' ? 'swing' : 'gesture', tool, skillId: node.skillId };
   }
 
   private toolFor(p: PlayerState, skillId: string): string | null {
@@ -585,6 +703,11 @@ export function dressKeyOf(p: PlayerState): string {
   return [p.equipment.head, p.equipment.body, p.equipment.legs]
     .map((s) => s?.itemId ?? '')
     .join('|');
+}
+
+/** How an actor's feet meet the ground, for footfall beats. */
+function footMotion(actor: ActorModel): FootMotion {
+  return actor.joints ? 'legs' : actor.motion;
 }
 
 function idleInput(now: number, dt: number) {

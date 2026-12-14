@@ -18,6 +18,8 @@ interface QaGame {
   queue(intent: Intent): void;
   advance(ms: number): void;
   view(): unknown;
+  /** The audio facade (docs/audio/SOUND_ARCHITECTURE.md §2.15); absent until it is wired in. */
+  audio?: { debug(): { state: string; log: readonly string[] } };
 }
 
 declare global {
@@ -31,6 +33,12 @@ declare global {
 const TICK = 600;
 /** index.html asks Google Fonts for the pixel fonts; that is the one outside request expected. */
 const EXPECTED_EXTERNAL = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+/**
+ * Sound files and the lazy audio runtime (dev: the /src/audio/runtime.ts module; build: the
+ * runtime-<hash>.js chunk). None may load before the first click (SOUND_ARCHITECTURE §5.1).
+ */
+const AUDIO_REQUEST =
+  /\.(ogg|m4a)(\?|$)|\/src\/audio\/runtime\.ts(\?|$)|\/runtime-[\w-]+\.js(\?|$)/;
 
 /** Steps the game clock a tick at a time until `done` holds in the page, or fails after `ticks`. */
 async function stepUntil(page: Page, done: () => boolean, ticks = 120): Promise<void> {
@@ -56,6 +64,30 @@ function entityId(page: Page, defId: string): Promise<string> {
   }, defId);
 }
 
+/**
+ * Waits for the music director's debug log to show the explore state in a zone. Skipped (with
+ * an annotation) while the audio facade is not on `window.__game`.
+ */
+async function expectExploreLogged(page: Page, zoneId: string): Promise<void> {
+  if (!(await page.evaluate(() => !!window.__game?.audio))) {
+    test.info().annotations.push({
+      type: 'skip',
+      description: `window.__game.audio is missing: explore log for ${zoneId} not checked`,
+    });
+    return;
+  }
+  const short = zoneId.replace(/^zone_/, '');
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate((ms) => window.__game!.advance(ms), TICK);
+        return page.evaluate(() => [...window.__game!.audio!.debug().log]);
+      },
+      { message: `director log has an explore entry for ${zoneId}`, timeout: 30_000 },
+    )
+    .toContainEqual(expect.stringMatching(new RegExp(`explore.*${short}|${short}.*explore`)));
+}
+
 async function interact(page: Page, defId: string, action: string): Promise<void> {
   const targetId = await entityId(page, defId);
   await page.evaluate((intent) => window.__game!.queue(intent), {
@@ -71,6 +103,11 @@ const chatLines = (page: Page) =>
 test('offline: boot, talk, bank, terminal, zone change', async ({ page, context }) => {
   const blocked = await guard(context);
   const errors: string[] = [];
+  let clicked = false;
+  const audioBeforeClick: string[] = [];
+  page.on('request', (req) => {
+    if (!clicked && AUDIO_REQUEST.test(req.url())) audioBeforeClick.push(req.url());
+  });
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !/ERR_BLOCKED_BY_CLIENT|ERR_NAME_NOT_RESOLVED/.test(msg.text()))
@@ -82,6 +119,8 @@ test('offline: boot, talk, bank, terminal, zone change', async ({ page, context 
     const office = page.locator('.world-select .floor-office');
     await expect(office).toBeEnabled({ timeout: 90_000 });
     await expect(page.locator('.world-select .floor-join')).toHaveText('Play offline');
+    expect(audioBeforeClick, 'sound or audio runtime requested before the first click').toEqual([]);
+    clicked = true;
     await office.click();
     await page.waitForFunction(() => !!window.__game, null, { timeout: 120_000 });
     await expect(page.locator('.world-select')).toHaveCount(0);
@@ -91,6 +130,7 @@ test('offline: boot, talk, bank, terminal, zone change', async ({ page, context 
     });
     expect(start).toEqual({ zone: 'zone_treasury', interface: null, dialogue: null });
     await expect(page.locator('canvas').first()).toBeVisible();
+    await expectExploreLogged(page, 'zone_treasury');
   });
 
   await test.step('talk to Morelight and read the dialogue to the end', async () => {
@@ -154,6 +194,7 @@ test('offline: boot, talk, bank, terminal, zone change', async ({ page, context 
     expect(await page.evaluate(() => window.__game!.view() !== window.__e2eView)).toBe(true);
     expect(await chatLines(page)).toContainEqual(expect.stringContaining('Enter the Trenches'));
     await expect(page.locator('.minimap').first()).toBeVisible();
+    await expectExploreLogged(page, 'zone_trenches');
   });
 
   const unexpected = blocked.filter((url) => !EXPECTED_EXTERNAL.test(url));

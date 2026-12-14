@@ -937,7 +937,8 @@ point, it was tuned with the plan's simulations (rebuilt outside the repo, as be
   open shop is hidden, and a shop with one kind of stock shows no tabs. Names and requirements
   are always visible; unmet requirements are red and the item is dimmed, never hidden.
 
-**Sound effects**
+**Sound effects** (superseded by "Audio overhaul" below: sound files, music and positional
+sound for others; the synth cues remain the fallback)
 
 - **Synthesised, no files.** `src/audio/cues.ts` turns a tick's `SimEvent`s into cue names and
   `src/audio/sfx.ts` plays each cue as a few Web Audio oscillator notes. Nothing to load, license
@@ -1396,7 +1397,6 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   stream Tickets. Not changed here (owner decision). Since the fix-all pass a cap refusal also
   puts a system line in chat saying the reward is paid later.
 
-
 ## Fix-all pass (2026-12-01)
 
 - **Kept quest rewards come back too.** Talking to a quest's giver after it is finished hands
@@ -1462,3 +1462,145 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   this change stay idempotent; the others use `uuidv5('pb.quest_complete:<uid>:<questId>')` and
   the new `ledger.questReports` (tick sent, acked), which loads as `{}` from older saves, so no
   save version bump.
+
+## Audio contracts, P0 (2026-12-14)
+
+Choices made while applying docs/audio/SOUND_ARCHITECTURE.md §0.1 to the generated sound map.
+WP6 folds these into the full audio section.
+
+- **Trigger names come from content, keyed most-general first**, so a missing specific sound falls
+  back up the chain: `music.combat.<zoneId>` → `music.combat`, `music.boss_p1.<enemyDefId>`,
+  `amb.emit.<objectDefId>[.depleted|.powered]`, `step.<surface>[.<enemyDefId>]`. Boss triggers
+  use the enemy def id (not the music id), because one music family serves several bosses.
+- **Enemies have no weapon id**, so their launch sound is `combat.fire.(gun|magic|explosive)`
+  plus the family vocal `creature.attack.<family>`. Creature claw hits are
+  `combat.impact.claw`, boss hits `combat.impact.boss`, unarmed hits `combat.impact.unarmed`;
+  `combat.impact.sludge` and `combat.impact.crit` are layers on top of an impact.
+- **Footstep surfaces are the architecture's** (grass, dirt, stone, carpet, mud, wood,
+  concrete): the generated path, floor and duckboard steps answer `step.dirt`, `step.stone` and
+  `step.wood`. `step.blob` and `step.heavy` are pseudo-surfaces picked by gait and family.
+- **Gesture skills tick, they do not loop**: the sound map generated per-gesture ticks, so the
+  triggers are `skill.<skill>.work` and `AnimEvent.workStrike` gains `anim: 'gesture'`.
+- **Generated sounds cover more names than they were made for** where they fit (for example
+  `ui.dlg_next` → ui_click, `ui.hp_low` → ui_warning, `voice.blip.<timbre>` → the four NPC blip
+  sets). Only triggers with nothing suitable got `planned` entries
+  (docs/audio/manifest/planned.json, 27 entries, no files).
+- **Scopes keep the sound map's `boot`** (ui + core in one) and boss scopes use the music id
+  (`boss:sludge_mother`); seven gameplay entries that had no scope got `boot`.
+- The terminal emitter's `obj_hatchery_terminal` (no such object) became `build_home_terminal`.
+
+## Audio overhaul (2026-12-14)
+
+docs/audio/SOUND_ARCHITECTURE.md is the design (§0.1 binding); this records what shipped and
+the choices the packages made.
+
+- **Layered eager/lazy.** `src/audio/system.ts` (main chunk) owns the engine (one AudioContext,
+  the music/ambience/sfx/ui/voice buses, limiter, ducks) and the synth `Sfx`. The first gesture
+  creates the context and loads `runtime.ts` with a dynamic `import()` (its own chunk): manifest,
+  loader, player, music director, ambience and every trigger map. Before that, or if the chunk or
+  the manifest fails, the old `cuesFor` synth cues play, so the game is never silent. No sound
+  file and no runtime chunk is requested before the first click (the e2e smoke test checks it).
+- **Manifest** is `src/audio/sound_manifest.json`, built from `docs/audio/manifest/*.json` by
+  `node scripts/build-sound-manifest.mjs`, not `assets.manifest.json` (hashed, validated
+  elsewhere). An entry is `new` (files), `existing` (the shared generic pack), `planned` (no files
+  yet: ElevenLabs generation is paused at its daily limit; 79 such entries after the pass) or
+  `synth`. A `planned` sound is silent, or plays its
+  `fallback` synth cue when it is the local player's own; it is never fetched. A build that adds
+  the files makes it live with no code change (the director's p2 themes included).
+- **Hierarchical triggers.** Code asks for names such as `step.grass.enemy_captain_motion`; the
+  manifest resolves the most specific claimed name up the dotted chain.
+- **Others are audible now, positionally** (reverses "only the local player's own sounds"):
+  other players', Sprotos' and enemies' attacks, hits, deaths and footsteps play through panners
+  (HRTF for bosses and close high-priority voices), at lower priority and gain than your own.
+- **Listener at the player** (the drawn, interpolated position), facing the camera yaw.
+- **No house tempo.** Every music loop carries its own `bpm/beatsPerBar/bars/loopSeconds`. The
+  combat layer is layered bar-synced only when its bpm and meter equal the explore track's;
+  otherwise the director crossfades over 1.5 s quantised to the explore track's next bar (or
+  beat, AUDIO_SPEC §9), and back. Only the Trenches pair (90 BPM, 4/4) layers today. Boss p2 starts at the p1 offset mod the p2 loop, snapped down to a bar.
+- **Missing boss p2 themes** (all eight are `planned`): the fight stays on p1 with an intensity
+  lift (high shelf +3 dB, +1.5 dB) and switches to the real p2 once it ships.
+- **Stingers** (`stg.*`: level up, quest start and complete) go through the director, quantised
+  to the playing track's next beat, and duck the music −8 dB (AUDIO_SPEC §9), never themselves.
+  `stg_death` and `stg_rare_drop` exist but nothing triggers them yet.
+- **Low-pass has one owner per cause:** the director sets low health and indoor regions; the
+  engine's pause cutoff combines with it by taking the lower one.
+- **No `navigator.audioSession` override**: the default category already mixes with other
+  audio; the engine handles `visibilitychange` and iOS `interrupted` itself.
+- **Fetch + decode, no media-element streaming**: the hub's Caddy answers Range requests with
+  200, and decoded buffers are needed for sample-accurate loops anyway. A decoded-memory cap
+  (LRU) and scopes (`boot`, `zone:<id>`, `boss:<id>`) bound it; a left zone keeps its buffers for
+  60 s. A live boss within 14 tiles preloads its scope.
+- **`boot` (ui + core) budget raised from 800 KB to 2.2 MB of `.ogg`:** measured 1.68 MB with
+  about 0.25 MB still pending generation. `LOADER.budgets.coreBytes` and the asset test agree.
+- **Every message regex has a copy-drift test** that runs the real sim and checks the line it
+  matches still exists (gathering, loot, locked portals, shop, errors, boss barks).
+- **Zone discovered** plays on a first visit only on a zone change (not on boot); there is no
+  world-enter stinger. The Trenches escape (first arrival outside) plays `stg.the_way_out` and
+  fades the loop in from silence.
+- **Portal sounds** come from the last interact target (`audio.intent`) when the zone change it
+  caused arrives within 30 s; walking or a teleport item clears it.
+- **Melee kills fall on the strike:** death falls and sludge bursts start at the killing blow's
+  landing time (`hitDelays`: melee strike, shot flight or shell splash), no longer at 0.
+- The teleport chamber's `.powered` emitter variant is unused (no powered state reaches the
+  client).
+- `sfx_heartbeat_loop.ogg` got 4 ms edge fades: its Opus encode clicked at the loop seam
+  (`npm run audio:check`).
+- Settings: per-channel levels (master, music, effects, voices, ambience) stored with the old
+  `peoples-bitcoin.audio` key (old `{volume, muted}` still loads); each step previews
+  `ui.volume_tick` on that channel's bus (Voices: an NPC blip).
+- Debug: `window.__game.audio.debug()` (DEV) returns the director state, tracks, the director
+  log, scopes, voice and loop counts and sound counts by load status; `?audiolog=1` (any build)
+  keeps a structured log in `window.__audioLog` (see the pass below).
+
+## Audio architecture-and-code pass (2026-12-14)
+
+The pass aligned the audio code with AUDIO_SPEC §9 and fixed what the area reviews found;
+docs/audio/SOUND_ARCHITECTURE.md now describes the code as built, with a spec coverage table (§7)
+and the §9 deviations (§8).
+
+- **Voices have their own level** (AUDIO_SPEC §4 user sliders). The voice bus followed Effects
+  before; a save without a `voice` field starts Voices at its Effects level, so nobody's blips get
+  louder or quieter on update. The ui bus still follows Effects.
+- **Shared generic pack adopted** (`status: existing`): the boss riser, the intro impact (also
+  `boss.engage` until per-boss engage sounds exist), the phase hit (`boss.phase_hit`, on the p2
+  bar) and the heartbeat loop (replaces ours; entry gain 0 dB, the director applies −8 dB).
+- **Zone changes are quantised** to the playing track's next bar (or beat), like every other
+  transition (AUDIO_SPEC §9). The architecture plan had called them unquantised scene cuts.
+- **Indoor low-pass is one value, 1.8 kHz** (`MIX.lowpass.indoorHz`) with −3 dB on the music,
+  ramped over 1.5 s once the indoor flag has held 0.25 s. The plan's 3.5 kHz is gone.
+- **§9 values adopted:** limiter knee 0; hidden-tab fade 50 ms, return 150 ms; pause music −8 dB +
+  900 Hz low-pass, ambience −10 dB; global voice cap 32, lowest priority then oldest stolen, and
+  victims stopped only after the new sound starts; `minGapMs` 25; stinger duck −8 dB 50/500 ms;
+  final blow −30 dB music and ambience, −12 dB enemy and world sfx, 10/220/300 ms; low health
+  below 25 % / above 30 %; transitions on the next bar ≥ 0.1 s ahead or the next beat past 2.5 s;
+  p1 → p2 at the offset mod the p2 loop with a 0.4 s equal-power crossfade; the decoded loop length
+  is the bar grid; gestures `pointerdown`/`keydown`/`touchend`/`click`, never removed.
+- **Deviations kept** (SOUND_ARCHITECTURE §8): Captain Motion's final blow holds 400 ms (his
+  boss beat), not 220; boss mechanic beats come from chat-line regexes, because a sim event would
+  change the sim hash (each regex is pinned by a copy-drift test; Appendix B item 2); the Master
+  volume preview plays its own source into the master gain, since master has no bus and the ui
+  bus follows Effects; showing the tab resumes the context even during a game pause, so the pause
+  menu's sounds play; one `boot` scope (UI, core, title and general combat music) instead of the
+  plan's `ui`/`menu`/`core` scopes; the manifest keeps `fallback` as a bare cue id, `spatial` as
+  a boolean and no `duck` field (heavy impacts are a trigger list in `MIX.ducks`).
+- **`?audiolog=1`** in any build keeps the director's transitions in `window.__audioLog` as
+  `{ t, from, to, reason }` (at most 500); the URL flag is the only switch.
+- **Gamepad unlock poll and hint:** a pad press is not a browser gesture, but `audio.pollGamepads()`
+  tries `unlock()` on each new press (not while held) until the context runs; after 5 s in the
+  game with a pad connected and no sound, one banner says "Click or press any key to turn on
+  sound". `main.ts` no longer adds its own window unlock listeners: the engine's document listeners
+  are the one path.
+- **iOS:** a context that has run is resumed when an interruption ends (`statechange`), not only
+  on the next touch.
+- **Decoded-memory cap with acquired scopes:** `boot` (~229 s decoded) plus treasury (~178 s)
+  exceed the 300 s cap, so the LRU may evict idle music and ambience loops of acquired scopes when
+  released scopes are not enough; never a playing buffer, one the music sink holds (until its fade
+  ends) or one just decoded. The director prefetches the explore loop on victory and defeat.
+- **Menu music:** the title track is fetched first; the director enters `menu` once it is decoded
+  (or missing, failed, or skipped by the data saver) and plays on through the "Play offline" load.
+- Found while documenting, not fixed: music ducks live in two stages in series (the engine's music
+  bus duck and the music sink's track gain), so a duck from each multiplies (pause during a
+  stinger is −16 dB). AUDIO_SPEC §9 says the deepest wins.
+- Music stingers are brought to −16 LUFS with a manifest `gainDb` (−16 minus the measured LUFS from
+  the cross-game loudness scan), not re-encoded: `stg_level_up` +5.7, `stg_quest_start` +5.9,
+  `stg_the_way_out` +2.5, `stg_boss_victory` −2.8 dB. The limiter catches the boosted peaks.

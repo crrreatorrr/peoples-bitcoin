@@ -6,6 +6,7 @@
  */
 import { PAD_BACK_EVENT } from '../input/gamepad';
 import { escapeLeavesFullscreen } from './fullscreen';
+import { playBack, playMenuClose, playMenuSound } from './menuSound';
 
 export interface Overlay {
   readonly root: HTMLElement;
@@ -18,7 +19,10 @@ export class OverlayStack {
   private readonly openers = new Map<Overlay, HTMLElement>();
   private readonly onBack = (event: Event) => {
     const top = this.stack.at(-1);
-    if (top && event.currentTarget === top.root) top.back();
+    if (top && event.currentTarget === top.root) {
+      playBack();
+      top.back();
+    }
   };
 
   get isOpen(): boolean {
@@ -36,6 +40,7 @@ export class OverlayStack {
       this.openers.set(overlay, document.activeElement);
     overlay.root.addEventListener(PAD_BACK_EVENT, this.onBack);
     this.stack.push(overlay);
+    playMenuSound('ui.menu_open');
     document.body.append(overlay.root);
     overlay.root
       .querySelector<HTMLElement>('button:not([disabled]):not([hidden])')
@@ -46,6 +51,7 @@ export class OverlayStack {
     const at = this.stack.indexOf(overlay);
     if (at < 0) return;
     this.stack.splice(at, 1);
+    playMenuClose();
     overlay.root.removeEventListener(PAD_BACK_EVENT, this.onBack);
     overlay.root.remove();
     const opener = this.openers.get(overlay);
@@ -66,7 +72,10 @@ export class OverlayStack {
         if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!e.repeat && !escapeLeavesFullscreen(document)) top.back();
+        if (!e.repeat && !escapeLeavesFullscreen(document)) {
+          playBack();
+          top.back();
+        }
       },
       { capture: true },
     );

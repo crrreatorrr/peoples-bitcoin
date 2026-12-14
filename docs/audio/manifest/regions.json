@@ -1,0 +1,229 @@
+[
+ {
+  "zone": "zone_treasury",
+  "id": "treasury_server_west",
+  "name": "Treasury west server wing",
+  "x0": 15,
+  "y0": 4,
+  "x1": 21,
+  "y1": 19,
+  "ambience": "amb_treasury_servers",
+  "indoor": true
+ },
+ {
+  "zone": "zone_treasury",
+  "id": "treasury_server_east",
+  "name": "Treasury east server room",
+  "x0": 34,
+  "y0": 4,
+  "x1": 40,
+  "y1": 19,
+  "ambience": "amb_treasury_servers",
+  "indoor": true
+ },
+ {
+  "zone": "zone_treasury",
+  "id": "treasury_hall",
+  "name": "Treasury main hall",
+  "x0": 14,
+  "y0": 3,
+  "x1": 41,
+  "y1": 20,
+  "ambience": "amb_treasury_hall",
+  "indoor": true
+ },
+ {
+  "zone": "zone_treasury",
+  "id": "treasury_lawn",
+  "name": "Treasury lawns and plaza",
+  "x0": 0,
+  "y0": 0,
+  "x1": 55,
+  "y1": 51,
+  "ambience": "amb_treasury_lawn",
+  "music": "mus_zone_treasury"
+ },
+ {
+  "zone": "zone_trenches",
+  "id": "trenches_chamber_yard",
+  "name": "Trenches chamber yard",
+  "x0": 0,
+  "y0": 0,
+  "x1": 39,
+  "y1": 10,
+  "ambience": "amb_trenches_chamber_yard"
+ },
+ {
+  "zone": "zone_trenches",
+  "id": "trenches_laps",
+  "name": "Trenches: the laps",
+  "x0": 0,
+  "y0": 11,
+  "x1": 39,
+  "y1": 44,
+  "ambience": "amb_trenches_nomansland"
+ },
+ {
+  "zone": "zone_trenches",
+  "id": "trenches_nomansland",
+  "name": "Trenches: no-man's land",
+  "x0": 0,
+  "y0": 45,
+  "x1": 39,
+  "y1": 82,
+  "ambience": "amb_trenches_nomansland"
+ },
+ {
+  "zone": "zone_trenches",
+  "id": "trenches_camp",
+  "name": "Trenches camp (sludge)",
+  "x0": 0,
+  "y0": 83,
+  "x1": 39,
+  "y1": 123,
+  "ambience": "amb_trenches_mud",
+  "music": "mus_zone_trenches"
+ },
+ {
+  "zone": "zone_bunker",
+  "id": "bunker",
+  "name": "Your Bunker",
+  "x0": 0,
+  "y0": 0,
+  "x1": 19,
+  "y1": 13,
+  "ambience": "amb_bunker",
+  "indoor": true,
+  "music": "mus_zone_bunker"
+ },
+ {
+  "zone": "zone_outside",
+  "id": "outside_lakeshore",
+  "name": "Lakeshore",
+  "x0": 0,
+  "y0": 0,
+  "x1": 23,
+  "y1": 5,
+  "ambience": "amb_lakeshore"
+ },
+ {
+  "zone": "zone_outside",
+  "id": "outside_meadow",
+  "name": "The World Out There",
+  "x0": 0,
+  "y0": 0,
+  "x1": 23,
+  "y1": 17,
+  "ambience": "amb_outside_meadow",
+  "music": "mus_zone_outside"
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_tower",
+  "name": "Academy north tower",
+  "x0": 23,
+  "y0": 2,
+  "x1": 36,
+  "y1": 12,
+  "ambience": "amb_academy_hall",
+  "indoor": true
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_library",
+  "name": "Academy library",
+  "x0": 3,
+  "y0": 15,
+  "x1": 16,
+  "y1": 30,
+  "ambience": "amb_academy_library",
+  "indoor": true
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_great_hall",
+  "name": "Academy Great Hall",
+  "x0": 18,
+  "y0": 15,
+  "x1": 41,
+  "y1": 30,
+  "ambience": "amb_academy_hall",
+  "indoor": true
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_dueling_wing",
+  "name": "Academy duelling wing",
+  "x0": 43,
+  "y0": 13,
+  "x1": 57,
+  "y1": 32,
+  "ambience": "amb_academy_hall",
+  "indoor": true
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_lakeshore",
+  "name": "Academy lakeshore and jetty",
+  "x0": 0,
+  "y0": 46,
+  "x1": 59,
+  "y1": 51,
+  "ambience": "amb_lakeshore"
+ },
+ {
+  "zone": "zone_academy",
+  "id": "academy_grounds",
+  "name": "Academy grounds and courtyard",
+  "x0": 0,
+  "y0": 0,
+  "x1": 59,
+  "y1": 51,
+  "ambience": "amb_academy_grounds",
+  "music": "mus_zone_academy"
+ },
+ {
+  "zone": "zone_ranch",
+  "id": "ranch_house",
+  "name": "Ranch house",
+  "x0": 2,
+  "y0": 2,
+  "x1": 8,
+  "y1": 7,
+  "ambience": "amb_ranch",
+  "indoor": true
+ },
+ {
+  "zone": "zone_ranch",
+  "id": "ranch_yard",
+  "name": "Sproto Ranch yard and corral",
+  "x0": 0,
+  "y0": 0,
+  "x1": 23,
+  "y1": 17,
+  "ambience": "amb_ranch",
+  "music": "mus_zone_ranch"
+ },
+ {
+  "zone": "zone_hatchery",
+  "id": "hatchery_lab",
+  "name": "Hatchery lab",
+  "x0": 3,
+  "y0": 2,
+  "x1": 20,
+  "y1": 8,
+  "ambience": "amb_hatchery_lab",
+  "indoor": true
+ },
+ {
+  "zone": "zone_hatchery",
+  "id": "hatchery_lawn",
+  "name": "Hatchery lawn",
+  "x0": 0,
+  "y0": 0,
+  "x1": 23,
+  "y1": 17,
+  "ambience": "amb_outside_meadow",
+  "music": "mus_zone_hatchery"
+ }
+]

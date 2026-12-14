@@ -8,6 +8,12 @@
  * bar. Each bar spreads its tabs evenly (see TAB_LAYOUT and frame.py, which
  * paints the matching sockets).
  */
+import { uiSound } from '../audio/uiSound';
+
+/** A tab change clicks (`ui.tab`), but not the first select or a re-select of the open tab. */
+export function tabSwitchSounds(current: string, next: string): boolean {
+  return current !== '' && current !== next;
+}
 export interface TabDef {
   id: string;
   /** Text glyph, used when there is no `image`. */
@@ -55,7 +61,7 @@ export class SidePanel {
       this.body,
       this.row(bottom, 'tab-row-bottom'),
     );
-    this.select(this.tabs[0].id);
+    this.select(this.tabs[0].id, false);
   }
 
   private row(tabs: TabDef[], cls: string): HTMLElement {
@@ -93,11 +99,13 @@ export class SidePanel {
     this.select(this.tabs[(((at + step) % n) + n) % n].id);
   }
 
-  select(id: string): void {
+  /** Opens a tab; `sound: false` for a switch the player didn't ask for (boot, auto-switches). */
+  select(id: string, sound = true): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab) return;
     for (const [tabId, btn] of this.buttons) btn.classList.toggle('active', tabId === id);
     if (this.current === id) return;
+    if (sound && tabSwitchSounds(this.current, id)) uiSound('ui.tab');
     this.current = id;
     this.body.dataset.tab = id;
     this.body.setAttribute('aria-label', tab.title);
