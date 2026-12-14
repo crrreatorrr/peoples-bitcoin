@@ -34,8 +34,42 @@ import type { BusId, SfxGroup } from './types';
 const MUSIC_SHELF_HZ = MIX.musicShelfHz;
 /** The pause low-pass sweeps down over this (seconds). */
 const PAUSE_LOWPASS_SEC = MIX.lowpass.pauseOnSec;
-/** Gestures that unlock (or, after an iOS interruption, resume) the context. */
-const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend'] as const;
+/**
+ * Gestures that unlock (or, after an iOS interruption, resume) the context. `touchend` and
+ * `pointerup` are the activation events for touch and pen (Chrome and WebKit do not count a
+ * touch `pointerdown`); `pointerdown` and `keydown` cover mouse and keyboard.
+ */
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
+// TODO(config): MIX.ducks.voiceMusicDb. AUDIO_SPEC §3: music −6 dB under voice lines (any voice
+// on the voice bus; the −3 dB `dialogue` duck while the box is open is separate, keyed by caller).
+const VOICE_MUSIC_DB = -6;
+// TODO(config): MIX.ducks.voiceHangSec. The voice duck holds this long after the last voice-bus
+// sound ends, so the gaps between dialogue blips do not pump the music.
+const VOICE_HANG_SEC = 0.25;
+/** Duck key of the voice-bus sidechain and of the heavy-impact duck. */
+const VOICE_KEY = 'voice';
+const HEAVY_IMPACT_KEY = 'heavy_impact';
+
+/**
+ * Runs a context method that may return a promise (`resume`, `suspend`, `close`), throw
+ * synchronously, or (old WebKit) return nothing. A rejection never becomes an unhandled
+ * rejection and a throw never escapes.
+ */
+function settle(fn: () => unknown, onOk?: () => void): void {
+  try {
+    const r = fn() as { then?: unknown } | undefined;
+    if (r && typeof r.then === 'function') {
+      (r as Promise<unknown>).then(
+        () => onOk?.(),
+        () => {},
+      );
+    } else {
+      onOk?.();
+    }
+  } catch {
+    // The browser refused (no activation, closed context): the next gesture tries again.
+  }
+}
 
 /** Everything the engine and the lazy runtime use of a BaseAudioContext. Tests pass a fake. */
 export interface EngineContext extends AudioLike {
@@ -127,8 +161,12 @@ export class AudioEngine {
   private paused = false;
   private hidden: boolean;
   private suspendTimer: unknown = null;
-  /** True when the engine itself suspended the context (hidden tab), so it may resume it. */
-  private suspendedByUs = false;
+  /**
+   * The context has run at least once (a gesture's resume succeeded, or it started running).
+   * Only then does showing the tab resume it without a gesture.
+   */
+  private unlocked = false;
+  private voiceActive = false;
 
   private readonly changeListeners = new Set<() => void>();
   private readonly contextListeners = new Set<(ctx: EngineContext) => void>();
@@ -182,22 +220,49 @@ export class AudioEngine {
    * `suspended` (autoplay policy) or `interrupted` (iOS call or Siri). Safe to call often.
    */
   unlock(): void {
-    try {
-      if (!this.ctx) {
-        const ctx = this.makeContext();
+    if (!this.ctx) {
+      let ctx: EngineContext | null = null;
+      try {
+        ctx = this.makeContext();
         if (!ctx) return;
         this.ctx = ctx;
         this.build(ctx);
-        for (const fn of this.contextListeners) this.safely(() => fn(ctx));
+      } catch {
+        // A half-built graph is useless: drop it (closing the context, so retries do not leak
+        // contexts towards the browser's limit) and let the next gesture try again.
+        this.ctx = null;
+        this.master = null;
+        const dead = ctx as unknown as { close?: () => unknown } | null;
+        if (dead?.close) settle(() => dead.close!());
+        return;
       }
-      const state = this.ctx.state;
-      if (!this.hidden && (state === 'suspended' || state === 'interrupted')) {
-        void this.ctx.resume().catch(() => {});
-      }
-    } catch {
-      this.ctx = null;
-      this.master = null;
+      const made = this.ctx;
+      for (const fn of this.contextListeners) this.safely(() => fn(made));
     }
+    this.resumeIfStopped();
+  }
+
+  /** resume() when `suspended` (autoplay policy) or `interrupted` (iOS), unless hidden. */
+  private resumeIfStopped(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    let state: string;
+    try {
+      state = ctx.state;
+    } catch {
+      return;
+    }
+    if (state === 'running') {
+      this.unlocked = true;
+      return;
+    }
+    if (this.hidden || (state !== 'suspended' && state !== 'interrupted')) return;
+    settle(
+      () => ctx.resume(),
+      () => {
+        if (ctx.state === 'running') this.unlocked = true;
+      },
+    );
   }
 
   /** Runs `fn` once the context exists (now, if it already does). */
@@ -230,25 +295,23 @@ export class AudioEngine {
     try {
       const t = ctx.currentTime;
       if (hidden) {
+        if (ctx.state === 'running') this.unlocked = true;
         this.retarget(this.master.gain, 0, t, tauFor(MIX.hiddenRampSec));
         if (this.suspendTimer !== null) this.timers.clearTimeout(this.suspendTimer);
         this.suspendTimer = this.timers.setTimeout(() => {
           this.suspendTimer = null;
-          if (!this.hidden || !this.ctx || this.ctx.state !== 'running') return;
-          this.suspendedByUs = true;
-          void this.ctx.suspend().catch(() => {});
+          const c = this.ctx;
+          if (!this.hidden || !c || c.state !== 'running') return;
+          settle(() => c.suspend());
         }, MIX.hiddenRampSec * 1000);
       } else {
         if (this.suspendTimer !== null) this.timers.clearTimeout(this.suspendTimer);
         this.suspendTimer = null;
-        if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-          // Only after an earlier gesture: the context was running before it was hidden, or iOS
-          // interrupted it. A context that never ran stays for the next gesture's unlock().
-          if (this.suspendedByUs || ctx.state === 'interrupted') {
-            void ctx.resume().catch(() => {});
-          }
-        }
-        this.suspendedByUs = false;
+        // Only a context that has run before resumes without a gesture (we suspended it, or iOS
+        // interrupted it). One that never ran waits for the next gesture's unlock(). A game pause
+        // does not block this: pause only ducks music and ambience, and the pause menu's own UI
+        // sounds must still play.
+        if (this.unlocked) this.resumeIfStopped();
         this.retarget(this.master.gain, this.masterGain(), t, tauFor(MIX.visibleRampSec));
       }
     } catch {
@@ -417,6 +480,13 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * Heads `param` for `value` from now. Every gain and cutoff the engine owns is automated only
+   * with setTargetAtTime, so cancelScheduledValues(t) never cuts a ramp in half: an approach
+   * that started before `t` is kept and the new one continues from wherever it got to. That
+   * gives cancel-and-hold behaviour (no jump, no click) without cancelAndHoldAtTime, which
+   * Firefox lacks.
+   */
   private retarget(param: AudioParam, value: number, t: number, tau: number): void {
     param.cancelScheduledValues(t);
     param.setTargetAtTime(value, t, tau);
@@ -450,12 +520,36 @@ export class AudioEngine {
     if (!set || !d) return;
     set.delete(key);
     if (at !== undefined && at > this.now()) {
-      // A scheduled release: keep it as a duck that ends then.
-      set.set(key, { ...d, end: at, releaseSec: releaseSec ?? d.releaseSec });
+      // A scheduled release: keep it as a duck that ends then (never later than its own end).
+      set.set(key, { ...d, end: Math.min(d.end, at), releaseSec: releaseSec ?? d.releaseSec });
       this.planDucks(target, tauFor(d.attackSec));
       return;
     }
     this.planDucks(target, tauFor(releaseSec ?? d.releaseSec));
+  }
+
+  /**
+   * The voice-bus sidechain: music −6 dB while anything plays on the voice bus (30 ms attack),
+   * released VOICE_HANG_SEC after the last voice ends (300 ms release). Wire it to
+   * `VoiceManager.onBusActive` for the `voice` bus.
+   */
+  setVoiceActive(active: boolean): void {
+    if (active === this.voiceActive) return;
+    this.voiceActive = active;
+    if (active) this.duck('music', VOICE_MUSIC_DB, { key: VOICE_KEY });
+    else this.unduck('music', VOICE_KEY, undefined, this.now() + VOICE_HANG_SEC);
+  }
+
+  /**
+   * A heavy impact (explosion, sludge splat, player death, door slam): music −4 dB for 250 ms.
+   * Impacts share one key, so a burst of them extends the duck instead of stacking or pumping.
+   */
+  heavyImpact(at?: number): void {
+    this.duck('music', MIX.ducks.heavyImpactMusicDb, {
+      key: HEAVY_IMPACT_KEY,
+      holdSec: MIX.ducks.heavyImpactHoldSec,
+      at,
+    });
   }
 
   /** Active duck keys on a target (for tests and the debug overlay). */
