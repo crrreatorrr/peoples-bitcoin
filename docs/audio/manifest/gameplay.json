@@ -3760,7 +3760,7 @@
       "boss.engage",
       "boss.impact_deep"
     ],
-    "status": "new"
+    "status": "existing"
   },
   {
     "id": "sfx_boss_riser",
@@ -3781,7 +3781,28 @@
     "triggers": [
       "boss.riser"
     ],
-    "status": "new"
+    "status": "existing"
+  },
+  {
+    "id": "sfx_boss_phase_hit",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_phase_hit.ogg",
+      "audio/sfx/sfx_boss_phase_hit.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "boss.phase_hit"
+    ],
+    "status": "existing"
   },
   {
     "id": "sfx_boss_slam",
@@ -3881,13 +3902,13 @@
     "loop": true,
     "priority": 90,
     "maxInstances": 1,
-    "gainDb": -4,
+    "gainDb": 0,
     "pitchJitter": 0,
     "spatial": false,
     "scope": "boot",
     "triggers": [
       "low_health.heartbeat"
     ],
-    "status": "new"
+    "status": "existing"
   }
 ]

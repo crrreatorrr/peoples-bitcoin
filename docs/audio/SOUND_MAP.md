@@ -6,7 +6,7 @@ Every sound id, its bus, group, variants, loop, priority, scope and the triggers
 
 Status: `new` = generated with ElevenLabs; `planned` = no files yet (plays its synth `fallback` for the local player, else nothing); `synth` = code fallback only. A fallback names a cue in `src/audio/config.ts` `CUES`.
 
-Totals: 303 sound ids (222 new, 81 planned), 379 files (×2 formats), 384 triggers.
+Totals: 304 sound ids (221 new, 79 planned, 4 existing), 382 files (×2 formats), 385 triggers.
 
 ## UI and economy
 
@@ -214,13 +214,14 @@ Totals: 303 sound ids (222 new, 81 planned), 379 files (×2 formats), 384 trigge
 | `sfx_boss_captain_flee` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flee | planned |
 | `sfx_boss_captain_recover` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.recover | planned |
 | `sfx_boss_captain_death` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.death.enemy_captain_motion | planned |
-| `sfx_boss_intro` | sfx/boss | 1 |  | 90 | boot |  | boss.engage, boss.impact_deep | planned |
-| `sfx_boss_riser` | sfx/boss | 1 |  | 90 | boot |  | boss.riser | planned |
+| `sfx_boss_intro` | sfx/boss | 1 |  | 90 | boot |  | boss.engage, boss.impact_deep | existing |
+| `sfx_boss_riser` | sfx/boss | 1 |  | 90 | boot |  | boss.riser | existing |
+| `sfx_boss_phase_hit` | sfx/boss | 1 |  | 90 | boot |  | boss.phase_hit | existing |
 | `sfx_boss_slam` | sfx/boss | 1 |  | 90 | boot | yes | combat.impact.boss | new |
 | `sfx_boss_adds` | sfx/boss | 1 |  | 90 | boot | yes | boss.adds | new |
 | `sfx_boss_final_blow` | sfx/boss | 1 |  | 90 | boot | yes | boss.final_blow | new |
 | `sfx_boss_death` | sfx/boss | 1 |  | 90 | boot | yes | boss.death | new |
-| `sfx_heartbeat_loop` | sfx/boss | 1 | yes | 90 | boot |  | low_health.heartbeat | new |
+| `sfx_heartbeat_loop` | sfx/boss | 1 | yes | 90 | boot |  | low_health.heartbeat | existing |
 
 ## World: music, stingers, ambience, emitters, NPC blips
 

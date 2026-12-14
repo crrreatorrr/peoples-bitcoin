@@ -7125,7 +7125,10 @@
       "id": "sfx_boss_intro",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_intro.ogg",
+        "audio/sfx/sfx_boss_intro.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -7138,13 +7141,30 @@
         "boss.engage",
         "boss.impact_deep"
       ],
-      "status": "planned"
+      "status": "existing",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "3jOmPvrjWMphsQEldbTm",
+        "credits": 0,
+        "takes": [
+          {
+            "file": "sfx_boss_intro",
+            "generation_id": "pW7G5XSF3aLEvTwjUI5k",
+            "prompt": "shared generic pack (audio-overhaul/shared-pack; prompts in flow 3jOmPvrjWMphsQEldbTm; 28 credits logged under phase0)",
+            "settings": {}
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_riser",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_riser.ogg",
+        "audio/sfx/sfx_boss_riser.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -7156,7 +7176,56 @@
       "triggers": [
         "boss.riser"
       ],
-      "status": "planned"
+      "status": "existing",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "3jOmPvrjWMphsQEldbTm",
+        "credits": 0,
+        "takes": [
+          {
+            "file": "sfx_boss_riser",
+            "generation_id": "4betUHILLC8DgiRMWpXf",
+            "prompt": "shared generic pack (audio-overhaul/shared-pack; prompts in flow 3jOmPvrjWMphsQEldbTm; 28 credits logged under phase0)",
+            "settings": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "sfx_boss_phase_hit",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [
+        "audio/sfx/sfx_boss_phase_hit.ogg",
+        "audio/sfx/sfx_boss_phase_hit.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 90,
+      "maxInstances": 1,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "boss.phase_hit"
+      ],
+      "status": "existing",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "3jOmPvrjWMphsQEldbTm",
+        "credits": 0,
+        "takes": [
+          {
+            "file": "sfx_boss_phase_hit",
+            "generation_id": "wdid3WFbPuNXBfmTPDlp",
+            "prompt": "shared generic pack (audio-overhaul/shared-pack; prompts in flow 3jOmPvrjWMphsQEldbTm; 28 credits logged under phase0)",
+            "settings": {}
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_slam",
@@ -7326,29 +7395,25 @@
       "loop": true,
       "priority": 90,
       "maxInstances": 1,
-      "gainDb": -4,
+      "gainDb": 0,
       "pitchJitter": 0,
       "spatial": false,
       "scope": "boot",
       "triggers": [
         "low_health.heartbeat"
       ],
-      "status": "new",
+      "status": "existing",
       "source": {
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
-        "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 3,
+        "flow_id": "3jOmPvrjWMphsQEldbTm",
+        "credits": 0,
         "takes": [
           {
             "file": "sfx_heartbeat_loop",
-            "generation_id": "TI7b5uIDtDl6kGOE07fC",
-            "prompt": "Steady deep heartbeat, two muffled thumps per beat, low and tense, seamless loop, stylized cartoon game sound, clean, punchy",
-            "settings": {
-              "duration_seconds": 2,
-              "prompt_influence": 0.5,
-              "loop": true
-            }
+            "generation_id": "VfVqy8tEsrfw2vbMkFPX",
+            "prompt": "shared generic pack (audio-overhaul/shared-pack; prompts in flow 3jOmPvrjWMphsQEldbTm; 28 credits logged under phase0)",
+            "settings": {}
           }
         ]
       }

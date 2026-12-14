@@ -31,6 +31,7 @@ export const MUSIC_TRIGGERS = [
   'boss.death',
   'boss.riser',
   'boss.impact_deep',
+  'boss.phase_hit',
   'boss.final_blow',
   'boss.adds',
 
