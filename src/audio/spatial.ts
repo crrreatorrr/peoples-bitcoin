@@ -50,6 +50,21 @@ export function forwardFromYaw(yawRad: number): { x: number; z: number } {
   return { x: -Math.sin(yawRad), z: -Math.cos(yawRad) };
 }
 
+/**
+ * How far a source sits to the right of the listener for the camera's view (tiles; negative is
+ * left). Web Audio's right vector is forward × up = (cos yaw, 0, −sin yaw), the same as the
+ * three.js camera's screen right, so this is the side the panner puts the sound on.
+ */
+export function lateralOffset(
+  listenerX: number,
+  listenerZ: number,
+  yawRad: number,
+  x: number,
+  z: number,
+): number {
+  return (x - listenerX) * Math.cos(yawRad) - (z - listenerZ) * Math.sin(yawRad);
+}
+
 /** HRTF or equalpower for a new source (before the HRTF cap). */
 export function wantsHrtf(opts: { boss?: boolean; distance: number; priority: number }): boolean {
   if (opts.boss) return true;
@@ -65,7 +80,9 @@ export function syncListener(
   now: number,
 ): void {
   const l = listener as ListenerLike;
-  const f = forwardFromYaw(yawRad);
+  // Inline forwardFromYaw: this runs every frame and must not allocate.
+  const fx = -Math.sin(yawRad);
+  const fz = -Math.cos(yawRad);
   const y = SPATIAL.listenerY;
   const tau = SPATIAL.listenerTauSec;
   try {
@@ -77,27 +94,42 @@ export function syncListener(
       l.setPosition?.(x, y, z);
     }
     if (l.forwardX && l.forwardY && l.forwardZ && l.upX && l.upY && l.upZ) {
-      l.forwardX.setTargetAtTime(f.x, now, tau);
+      l.forwardX.setTargetAtTime(fx, now, tau);
       l.forwardY.setTargetAtTime(0, now, tau);
-      l.forwardZ.setTargetAtTime(f.z, now, tau);
+      l.forwardZ.setTargetAtTime(fz, now, tau);
       l.upX.setTargetAtTime(0, now, tau);
       l.upY.setTargetAtTime(1, now, tau);
       l.upZ.setTargetAtTime(0, now, tau);
     } else {
-      l.setOrientation?.(f.x, 0, f.z, 0, 1, 0);
+      l.setOrientation?.(fx, 0, fz, 0, 1, 0);
     }
   } catch {
     // An old listener without either API: sounds stay where they were.
   }
 }
 
-/** Moves a panner. Sound height is fixed at the listener's, so only the ground plane counts. */
-export function setPannerPosition(panner: PannerNode, x: number, z: number, now: number): void {
+/**
+ * Moves a panner. Sound height is fixed at the listener's, so only the ground plane counts.
+ * With `tauSec` (a source that follows an entity each frame) the move glides like the listener
+ * does, so per-frame steps do not zipper; without it (a new source) it jumps.
+ */
+export function setPannerPosition(
+  panner: PannerNode,
+  x: number,
+  z: number,
+  now: number,
+  tauSec?: number,
+): void {
   const p = panner as Partial<Pick<PannerNode, 'positionX' | 'positionY' | 'positionZ'>> & {
     setPosition?(x: number, y: number, z: number): void;
   };
   try {
     if (p.positionX && p.positionY && p.positionZ) {
+      if (tauSec !== undefined && tauSec > 0) {
+        p.positionX.setTargetAtTime(x, now, tauSec);
+        p.positionZ.setTargetAtTime(z, now, tauSec);
+        return;
+      }
       p.positionX.setValueAtTime(x, now);
       p.positionY.setValueAtTime(SPATIAL.listenerY, now);
       p.positionZ.setValueAtTime(z, now);
@@ -127,9 +159,18 @@ export interface SpatialVoice {
   release(): void;
 }
 
+/**
+ * Listener moves smaller than this (tiles, radians) are not re-scheduled: standing still must not
+ * queue three to nine AudioParam events every frame. // TODO(config)
+ */
+const LISTENER_EPSILON = 1e-3;
+
 /** Builds panners and keeps the HRTF count under SPATIAL.hrtfMax. */
 export class Spatializer {
   private hrtfActive = 0;
+  private lastX = NaN;
+  private lastZ = NaN;
+  private lastYaw = NaN;
 
   constructor(
     private readonly ctx: SpatialContext,
@@ -165,8 +206,18 @@ export class Spatializer {
     };
   }
 
-  /** Places the listener (call each frame). */
+  /** Places the listener (call each frame; a listener that has not moved is left alone). */
   setListener(x: number, z: number, yawRad: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(yawRad)) return;
+    if (
+      Math.abs(x - this.lastX) < LISTENER_EPSILON &&
+      Math.abs(z - this.lastZ) < LISTENER_EPSILON &&
+      Math.abs(yawRad - this.lastYaw) < LISTENER_EPSILON
+    )
+      return;
+    this.lastX = x;
+    this.lastZ = z;
+    this.lastYaw = yawRad;
     syncListener(this.ctx.listener, x, z, yawRad, this.ctx.currentTime);
   }
 }

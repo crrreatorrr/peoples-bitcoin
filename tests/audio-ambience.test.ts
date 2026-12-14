@@ -1,12 +1,19 @@
 /** Ambience (docs/audio/SOUND_ARCHITECTURE.md §2.12): regions, emitters, beds and idle vocals. */
 import { describe, expect, it } from 'vitest';
-import { AmbienceManager, IDLE_VOCAL_HOLD_MS, type AmbienceDeps } from '../src/audio/ambience';
+import {
+  AmbienceManager,
+  IDLE_VOCAL_HOLD_MS,
+  LOOP_RETRY_MS,
+  SHELL_MIN_TILES,
+  type AmbienceDeps,
+} from '../src/audio/ambience';
 import { triggerChain } from '../src/audio/catalog';
-import { AMBIENCE } from '../src/audio/config';
+import { AMBIENCE, SPATIAL } from '../src/audio/config';
 import {
   EMITTERS,
   emitterSources,
   pickEmitters,
+  terrainTiles,
   waterClusters,
   WATER_TRIGGER,
   type EmitterSource,
@@ -185,16 +192,31 @@ describe('emitters', () => {
 
 // ── The manager ───────────────────────────────────────────────────────────────────────────
 
-function fakeDeps(rand = seededRand(7)) {
-  const loops: { trigger: string; opts: unknown; stopped: number | null; gains: number[] }[] = [];
+interface LoopRec {
+  trigger: string;
+  opts: Parameters<AmbienceDeps['loop']>[1];
+  stopped: number | null;
+  gains: number[];
+  moves: [number, number][];
+  /** Set to simulate a steal or a load timeout. */
+  done: boolean;
+}
+
+function fakeDeps(rand = seededRand(7), noFiles: (trigger: string) => boolean = () => false) {
+  const loops: LoopRec[] = [];
   const played: TriggerCall[] = [];
   const deps: AmbienceDeps = {
     loop: (trigger, opts) => {
-      const rec = { trigger, opts, stopped: null as number | null, gains: [] as number[] };
+      if (noFiles(trigger)) return null;
+      const rec: LoopRec = { trigger, opts, stopped: null, gains: [], moves: [], done: false };
       loops.push(rec);
       return {
         setGain: (db) => void rec.gains.push(db),
+        setPosition: (x, z) => void rec.moves.push([x, z]),
         stop: (fade) => void (rec.stopped = fade),
+        get done() {
+          return rec.done;
+        },
       };
     },
     play: (c) => (played.push(c), true),
@@ -323,5 +345,185 @@ describe('ambience manager', () => {
       expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(AMBIENCE.shellMinMs);
       expect(times[i] - times[i - 1]).toBeLessThanOrEqual(AMBIENCE.shellMaxMs + 100);
     }
+  });
+});
+
+// ── Spatial and robustness pass ─────────────────────────────────────────────────────────────
+
+describe('emitter scan reuse', () => {
+  it('emitterSources and pickEmitters reuse their output arrays and objects', () => {
+    const { state } = newGame(2);
+    const c = content();
+    const out: EmitterSource[] = [];
+    const a = emitterSources(state, c, out);
+    const first = [...a];
+    const b = emitterSources(state, c, out);
+    expect(b).toBe(out);
+    expect(b.length).toBe(first.length);
+    b.forEach((s, i) => expect(s).toBe(first[i]));
+    const picks: EmitterSource[] = [];
+    const p1 = pickEmitters(out, 18.5, 10.5, new Set(), 8, { out: picks });
+    expect(p1).toBe(picks);
+    expect(p1.length).toBeGreaterThan(0);
+    for (const s of p1) expect(out).toContain(s);
+  });
+
+  it('object emitters sit at the object centre, as the render layer places it', () => {
+    const { state } = newGame(2);
+    const c = content();
+    for (const s of emitterSources(state, c)) {
+      const obj = state.zone.objects.find((o) => o.id === s.key);
+      if (!obj) continue; // water
+      const def = c.objects.get(obj.defId)!;
+      expect(s.x).toBe(obj.x + def.width / 2);
+      expect(s.z).toBe(obj.y + def.height / 2);
+    }
+  });
+});
+
+describe('per-sound caps', () => {
+  it('only the nearest maxInstances placements of one sound are picked', () => {
+    const s = (key: string, trigger: string, x: number): EmitterSource => ({
+      key,
+      trigger,
+      x,
+      z: 0,
+      radius: 8,
+    });
+    const sources = [s('r1', 'rack', 1), s('r2', 'rack', 2), s('r3', 'rack', 3), s('f', 'fire', 4)];
+    const capOf = (t: string) => (t === 'rack' ? { sound: 'sfx_rack', max: 2 } : null);
+    expect(pickEmitters(sources, 0, 0, new Set(), 8, { capOf }).map((e) => e.key)).toEqual([
+      'r1',
+      'r2',
+      'f',
+    ]);
+    // Two triggers that play the same sound share its cap.
+    const capShared = () => ({ sound: 'sfx_overheat', max: 1 });
+    expect(
+      pickEmitters(sources, 0, 0, new Set(), 8, { capOf: capShared }).map((e) => e.key),
+    ).toEqual(['r1']);
+    // Triggers with no files never take a slot.
+    expect(
+      pickEmitters(sources, 0, 0, new Set(), 2, { skip: new Set(['rack']) }).map((e) => e.key),
+    ).toEqual(['f']);
+  });
+
+  it('the manager passes the caps through, so the voice manager never steals the nearest', () => {
+    const { deps, loops } = fakeDeps();
+    deps.capOf = (t) => (t.startsWith('amb.emit.obj_rack') ? { sound: 'rack', max: 1 } : null);
+    const amb = new AmbienceManager(deps);
+    const { state } = newGame(2);
+    amb.update({ state, content: content(), listener: { x: 18.5, z: 10.5 }, nowMs: 0 });
+    const racks = loops.filter((l) => l.trigger.startsWith('amb.emit.obj_rack'));
+    expect(racks).toHaveLength(1);
+  });
+});
+
+describe('ambience manager robustness', () => {
+  it('a file-less emitter neither takes a slot nor is asked for again every scan', () => {
+    let asked = 0;
+    const { deps, loops } = fakeDeps(seededRand(7), (t) => {
+      if (t === WATER_TRIGGER) {
+        asked++;
+        return true;
+      }
+      return false;
+    });
+    const amb = new AmbienceManager(deps);
+    const { state } = newGame(2);
+    const water = emitterSources(state, content()).find((s) => s.trigger === WATER_TRIGGER)!;
+    for (let now = 0; now < 5000; now += 100)
+      amb.update({ state, content: content(), listener: { x: water.x, z: water.z }, nowMs: now });
+    expect(asked).toBe(1);
+    expect(amb.activeEmitters.some((k) => k.startsWith('water'))).toBe(false);
+    expect(loops.every((l) => l.trigger !== WATER_TRIGGER)).toBe(true);
+  });
+
+  it('emitters start at a random loop offset, so copies of one loop never phase', () => {
+    const { deps, loops } = fakeDeps();
+    const amb = new AmbienceManager(deps);
+    const { state } = newGame(2);
+    amb.update({ state, content: content(), listener: { x: 18.5, z: 10.5 }, nowMs: 0 });
+    const offsets = loops
+      .filter((l) => l.trigger.startsWith('amb.emit.'))
+      .map((l) => l.opts.offsetSec ?? -1);
+    expect(offsets.length).toBeGreaterThan(1);
+    for (const o of offsets) expect(o).toBeGreaterThanOrEqual(0);
+    expect(new Set(offsets).size).toBe(offsets.length);
+  });
+
+  it('a bed or emitter that died (stolen, load timeout) starts again after LOOP_RETRY_MS', () => {
+    const { deps, loops } = fakeDeps();
+    const amb = new AmbienceManager(deps);
+    const { state } = newGame(2);
+    const l = { x: 18.5, z: 10.5 };
+    amb.update({ state, content: content(), listener: l, nowMs: 0 });
+    const bed = loops.find((r) => r.trigger.startsWith('amb.bed.'))!;
+    const em = loops.find((r) => r.trigger.startsWith('amb.emit.'))!;
+    bed.done = true;
+    em.done = true;
+    const count = (t: string) => loops.filter((r) => r.trigger === t).length;
+    amb.update({ state, content: content(), listener: l, nowMs: LOOP_RETRY_MS / 2 });
+    expect(count(bed.trigger)).toBe(1);
+    amb.update({ state, content: content(), listener: l, nowMs: LOOP_RETRY_MS + 1 });
+    expect(count(bed.trigger)).toBe(2);
+    expect(count(em.trigger)).toBeGreaterThanOrEqual(2);
+    expect(amb.activeEmitters.length).toBeLessThanOrEqual(AMBIENCE.maxEmitters);
+  });
+
+  it('an emitter whose source moves follows it', () => {
+    const { deps, loops } = fakeDeps();
+    const amb = new AmbienceManager(deps);
+    const { state } = newGame(2);
+    amb.update({ state, content: content(), listener: { x: 18.5, z: 10.5 }, nowMs: 0 });
+    const key = amb.activeEmitters.find((k) => !k.startsWith('water'))!;
+    const obj = state.zone.objects.find((o) => o.id === key)!;
+    const rec = loops.find(
+      (r) =>
+        r.trigger.startsWith('amb.emit.') &&
+        (r.opts.where as { x: number }).x - obj.x < 2 &&
+        (r.opts.where as { z: number }).z - obj.y < 2 &&
+        (r.opts.where as { x: number }).x >= obj.x &&
+        (r.opts.where as { z: number }).z >= obj.y,
+    )!;
+    obj.x += 1;
+    amb.update({ state, content: content(), listener: { x: 18.5, z: 10.5 }, nowMs: 1000 });
+    expect(rec.stopped).toBeNull();
+    expect(rec.moves).toHaveLength(1);
+    expect(rec.moves[0][0]).toBe((rec.opts.where as { x: number }).x + 1);
+  });
+
+  it('distant shells land on a crater 15+ tiles away inside the cull radius, and hold off in boss fights', () => {
+    const c = content();
+    const craters = terrainTiles(c, 'zone_trenches', 'crater');
+    expect(craters.length).toBeGreaterThan(0);
+    for (const t of craters) expect(t.x % 1).toBe(0.5);
+    const { deps, played } = fakeDeps();
+    const amb = new AmbienceManager(deps);
+    const { state, ctx } = newGame(2);
+    changeZone(state, ctx, 'zone_trenches', { x: 20, y: 30 }, []);
+    state.zone.enemies = [];
+    const listener = { x: 20.5, z: 30.5 };
+    const shells = () => played.filter((p) => p.trigger === 'amb.oneshot.shell_distant');
+    for (let now = 0; now <= 200_000; now += 250)
+      amb.update({ state, content: c, listener, nowMs: now });
+    expect(shells().length).toBeGreaterThanOrEqual(4);
+    for (const p of shells()) {
+      const w = p.where as { x: number; z: number };
+      const d = Math.hypot(w.x - listener.x, w.z - listener.z);
+      expect(d).toBeGreaterThanOrEqual(SHELL_MIN_TILES);
+      expect(d).toBeLessThan(SPATIAL.cullTiles);
+    }
+    // At least one landed on a crater tile.
+    expect(
+      shells().some((p) => {
+        const w = p.where as { x: number; z: number };
+        return craters.some((t) => t.x === w.x && t.z === w.z);
+      }),
+    ).toBe(true);
+    const n = shells().length;
+    for (let now = 200_250; now <= 400_000; now += 250)
+      amb.update({ state, content: c, listener, nowMs: now, bossFight: true });
+    expect(shells().length).toBe(n);
   });
 });

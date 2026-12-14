@@ -1,8 +1,9 @@
 /**
  * World emitters (docs/audio/SOUND_ARCHITECTURE.md §2.12): positional ambience loops on objects,
  * bunker builds and water. Pure: `emitterSources` lists what could sound in the current zone,
- * `pickEmitters` applies the on/off radii and the nearest-N cap. `ambience.ts` starts and stops
- * the loops.
+ * `pickEmitters` applies the on/off radii, per-sound caps and the nearest-N cap. `ambience.ts`
+ * starts and stops the loops. Both take an optional output array so the ambience scan reuses
+ * its objects instead of allocating every scan.
  */
 import type { Content } from '../sim/content';
 import type { GameState } from '../sim/state';
@@ -15,6 +16,8 @@ export interface EmitterDef {
   /** `amb.emit.<key>`; `.depleted` is appended in `swap` mode. */
   trigger: string;
   depleted: DepletedMode;
+  /** `<trigger>.depleted`, built once (the scan must not build strings). */
+  depletedTrigger: string;
   /** Tiles; defaults to AMBIENCE.emitterRadius. */
   radius?: number;
 }
@@ -22,6 +25,7 @@ export interface EmitterDef {
 const emit = (key: string, depleted: DepletedMode = 'same'): EmitterDef => ({
   trigger: `amb.emit.${key}`,
   depleted,
+  depletedTrigger: `amb.emit.${key}.depleted`,
 });
 
 /** Object def id (or bunker build option id) → loop. */
@@ -65,6 +69,8 @@ export interface EmitterSource {
   x: number;
   z: number;
   radius: number;
+  /** Scratch: distance to the listener, written by `pickEmitters`. */
+  dist?: number;
 }
 
 export interface WaterCluster {
@@ -116,76 +122,179 @@ export function waterClusters(content: Content, zoneId: string): WaterCluster[] 
   return out.slice(0, AMBIENCE.maxWaterEmitters);
 }
 
-const waterCache = new Map<string, WaterCluster[]>();
+/** Per-content caches (tests build several contents; a zone id alone would go stale). */
+const waterCache = new WeakMap<Content, Map<string, WaterCluster[]>>();
+const terrainCache = new WeakMap<Content, Map<string, readonly { x: number; z: number }[]>>();
+const waterKeys: string[] = [];
 
 /** `waterClusters`, computed once per zone. */
 export function cachedWaterClusters(content: Content, zoneId: string): WaterCluster[] {
-  let w = waterCache.get(zoneId);
+  let byZone = waterCache.get(content);
+  if (!byZone) {
+    byZone = new Map();
+    waterCache.set(content, byZone);
+  }
+  let w = byZone.get(zoneId);
   if (!w) {
     w = waterClusters(content, zoneId);
-    waterCache.set(zoneId, w);
+    byZone.set(zoneId, w);
   }
   return w;
+}
+
+/** Centres of every tile of one terrain in a zone (e.g. Trenches craters), computed once. */
+export function terrainTiles(
+  content: Content,
+  zoneId: string,
+  terrain: string,
+): readonly { x: number; z: number }[] {
+  let byKey = terrainCache.get(content);
+  if (!byKey) {
+    byKey = new Map();
+    terrainCache.set(content, byKey);
+  }
+  const key = `${zoneId}|${terrain}`;
+  let out = byKey.get(key);
+  if (!out) {
+    const list: { x: number; z: number }[] = [];
+    const zone = content.zones.get(zoneId);
+    if (zone) {
+      for (let y = 0; y < zone.height; y++)
+        for (let x = 0; x < zone.width; x++)
+          if (zone.legend[zone.tiles[y][x]] === terrain) list.push({ x: x + 0.5, z: y + 0.5 });
+    }
+    out = list;
+    byKey.set(key, out);
+  }
+  return out;
 }
 
 /** The loop trigger for an emitter in its current state, or null when it is silent. */
 export function emitterTrigger(def: EmitterDef, depleted: boolean): string | null {
   if (!depleted || def.depleted === 'same') return def.trigger;
-  return def.depleted === 'swap' ? `${def.trigger}.depleted` : null;
+  return def.depleted === 'swap' ? def.depletedTrigger : null;
 }
 
-/** Everything in the player's current zone that could emit right now. */
-export function emitterSources(state: GameState, content: Content): EmitterSource[] {
+/** Writes slot `n` of `out`, reusing the object already there. */
+function put(
+  out: EmitterSource[],
+  n: number,
+  key: string,
+  trigger: string,
+  x: number,
+  z: number,
+  radius: number,
+): void {
+  const s = out[n];
+  if (s) {
+    s.key = key;
+    s.trigger = trigger;
+    s.x = x;
+    s.z = z;
+    s.radius = radius;
+  } else {
+    out[n] = { key, trigger, x, z, radius };
+  }
+}
+
+/**
+ * Everything in the player's current zone that could emit right now, at the object's centre
+ * (the render layer's `x + width / 2`). Pass `out` to reuse its objects (it is resized).
+ */
+export function emitterSources(
+  state: GameState,
+  content: Content,
+  out: EmitterSource[] = [],
+): EmitterSource[] {
   const zoneId = state.zone.id;
-  const out: EmitterSource[] = [];
+  let n = 0;
   for (const obj of state.zone.objects) {
     const def = content.objects.get(obj.defId);
     const w = def?.width ?? 1;
     const h = def?.height ?? 1;
-    // A bunker hotspot emits as whatever was built on it.
-    const built = state.player.bunker[`${zoneId}:${obj.id}`];
+    // A bunker hotspot emits as whatever was built on it (only hotspots have builds).
+    const built = def && def.builds.length > 0 ? state.player.bunker[`${zoneId}:${obj.id}`] : '';
     const emitter = (built ? EMITTERS[built] : undefined) ?? EMITTERS[obj.defId];
     if (!emitter) continue;
     const trigger = emitterTrigger(emitter, obj.depletedUntil !== null);
     if (!trigger) continue;
-    out.push({
-      key: obj.id,
+    put(
+      out,
+      n++,
+      obj.id,
       trigger,
-      x: obj.x + w / 2,
-      z: obj.y + h / 2,
-      radius: emitter.radius ?? AMBIENCE.emitterRadius,
-    });
+      obj.x + w / 2,
+      obj.y + h / 2,
+      emitter.radius ?? AMBIENCE.emitterRadius,
+    );
   }
-  cachedWaterClusters(content, zoneId).forEach((c, i) =>
-    out.push({
-      key: `water${i}`,
-      trigger: WATER_TRIGGER,
-      x: c.x,
-      z: c.z,
-      radius: AMBIENCE.emitterRadius,
-    }),
-  );
+  const water = cachedWaterClusters(content, zoneId);
+  for (let i = 0; i < water.length; i++) {
+    waterKeys[i] ??= `water${i}`;
+    put(out, n++, waterKeys[i], WATER_TRIGGER, water[i].x, water[i].z, AMBIENCE.emitterRadius);
+  }
+  out.length = n;
   return out;
 }
 
+/** The sound behind a trigger and its instance cap (`maxInstances`), or null when unknown. */
+export type EmitterCapOf = (trigger: string) => { sound: string; max: number } | null;
+
+export interface PickOptions {
+  /** Receives the picks (it is cleared first). */
+  out?: EmitterSource[];
+  /** Per-sound caps: beyond a sound's `maxInstances` the farther placements stay silent. */
+  capOf?: EmitterCapOf;
+  /** Triggers that cannot play (no files): they never take a slot. */
+  skip?: ReadonlySet<string>;
+}
+
+const byDistance = (a: EmitterSource, b: EmitterSource): number =>
+  (a.dist ?? 0) - (b.dist ?? 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+const capCount = new Map<string, number>();
+
 /**
  * The emitters that should sound for a listener at (x, z): those within radius + startPad, plus
- * already-active ones still within radius + stopPad, nearest first, at most `max`.
+ * already-active ones still within radius + stopPad, nearest first, at most `max` (and at most
+ * each sound's `maxInstances`, so the voice manager never steals a near rack for a far one).
  */
 export function pickEmitters(
   sources: readonly EmitterSource[],
   x: number,
   z: number,
-  active: ReadonlySet<string>,
+  active: { has(key: string): boolean },
   max: number = AMBIENCE.maxEmitters,
+  opts: PickOptions = {},
 ): EmitterSource[] {
-  const near: { s: EmitterSource; d: number }[] = [];
+  const out = opts.out ?? [];
+  out.length = 0;
   for (const s of sources) {
+    if (opts.skip?.has(s.trigger)) continue;
     const d = Math.hypot(s.x - x, s.z - z);
     const reach =
       s.radius + (active.has(s.key) ? AMBIENCE.emitterStopPad : AMBIENCE.emitterStartPad);
-    if (d <= reach) near.push({ s, d });
+    if (d > reach) continue;
+    s.dist = d;
+    out.push(s);
   }
-  near.sort((a, b) => a.d - b.d || (a.s.key < b.s.key ? -1 : 1));
-  return near.slice(0, max).map((n) => n.s);
+  out.sort(byDistance);
+  const capOf = opts.capOf;
+  if (!capOf) {
+    if (out.length > max) out.length = max;
+    return out;
+  }
+  capCount.clear();
+  let n = 0;
+  for (let i = 0; i < out.length && n < max; i++) {
+    const s = out[i];
+    const cap = capOf(s.trigger);
+    if (cap) {
+      const used = capCount.get(cap.sound) ?? 0;
+      if (used >= Math.max(1, cap.max)) continue;
+      capCount.set(cap.sound, used + 1);
+    }
+    out[n++] = s;
+  }
+  out.length = n;
+  return out;
 }

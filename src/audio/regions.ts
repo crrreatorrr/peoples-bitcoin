@@ -275,10 +275,18 @@ export function regionAt(
 ): Region | null {
   const list = byZone.get(zoneId);
   if (!list) return null;
-  const strict = list.find((r) => inRegion(r, x, z)) ?? list[list.length - 1];
+  // Runs every frame: plain loops, no closures.
+  let strictIdx = list.length - 1;
+  for (let i = 0; i < list.length - 1; i++) {
+    if (inRegion(list[i], x, z)) {
+      strictIdx = i;
+      break;
+    }
+  }
+  const strict = list[strictIdx];
   if (!prev || prev === strict || prev.zone !== zoneId) return strict;
   const prevIdx = list.indexOf(prev);
-  if (prevIdx < 0 || prevIdx > list.indexOf(strict)) return strict;
+  if (prevIdx < 0 || prevIdx > strictIdx) return strict;
   return inRegion(prev, x, z, AMBIENCE.regionHysteresisTiles) ? prev : strict;
 }
 
