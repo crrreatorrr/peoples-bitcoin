@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — 3D models, batch 2 (2026-12-14)
+
+Art and render only; no sim change (`SIM_VERSION` unchanged). Report: `docs/ASSET-QA-BATCH-2.md`.
+
+- 62 new GLBs cover every model `docs/MISSING-MODELS.md` listed (rows 1–21): the Champion
+  Sproto, the Extractor, Dev Yolk, Morelight at the Ranch, Mr. Grey and Mr. Grey (+1), the Grizz,
+  the Busy Lobbyist, and 54 props in place of boxes and code-built placeholders.
+- The Grizz and the Corral Stone have models of their own (`enemy_grizz`, `corral_stone`) instead
+  of reusing the Bear Raider and the marble pillar.
+- Twelve props move a little: flags flap, trees sway, cauldrons bubble, crystal balls hover, the
+  incubator egg wobbles, boats rock, the broadcast camera pans, humming racks hum and overheated
+  racks rattle. Each copy starts at its own point in the loop.
+- Every sign shares one blank signpost GLB; the game paints its label on the board.
+- Dev page `/models.html` shows models side by side through the game's loader.
+- Worn gear on the President (row 22) is still code-drawn and unchanged.
+
 ## Unreleased — Test gaps (2026-12-08)
 
 Tests only; no game change (`SIM_VERSION` stays `db36caf967984c2a`).

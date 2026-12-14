@@ -17,7 +17,9 @@
   ~55% render resolution, so favor big shapes and one strong prop over detail.
 - Code-built props: 64×64 textures (palette strips or simple patterns), nearest filtering, no
   mipmaps. Character GLBs: one 512 px JPEG texture, drawn flat-shaded and matte.
-- **Poly budgets:** characters ~3k tris (Tripo `face_limit` 3000), props a few hundred.
+- **Poly budgets:** characters ~3k tris (Tripo `face_limit` 3000), props a few hundred. The
+  batch 2 prop GLBs (2026-12-14) are up to 2k tris with one 512 px JPEG; see
+  `docs/ASSET-QA-BATCH-2.md`.
 
 ## Conventions (so a GLB can replace a placeholder with no code changes)
 
@@ -32,6 +34,12 @@
   held gear hangs from the hand bones, and worn armor is overlaid on the bones. Clips in the GLB
   are ignored. Rig at the character's in-game height so its `scale` stays 1.
 - A GLB without that skeleton is one body that hops, or floats with `"motion": "float"`.
+- A prop GLB may carry one looping clip named `idle` (a flag flapping, a cauldron bubbling). The
+  loader plays it on every copy from a random point; any other clip is ignored. Bake it with
+  `tools/blender/prop_idle.py`.
+- A `signpost` GLB keeps its board blank and has an empty node `label_anchor` on the board face
+  (`tools/blender/sign_anchor.py`); the game paints the entry's `label` there, so every sign
+  shares one GLB.
 - Staffs (`staff_*` in `gear.ts`) run along +Y with the grip a third of the way up and a
   `muzzle` at the head, where spells leave from. Held gear (`src/render/gear.ts`) has its grip at the origin; with the forearm pointing straight
   ahead, +Y is up and +Z is forward. Barrels run along +Z, handles along +Y. Guns put a hidden

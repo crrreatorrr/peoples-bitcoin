@@ -12,9 +12,13 @@
       Gatecrasher, Lockdown Warden, Rugmancer, Grizz, the Extractor): the wrong weapon now does
       40%, and they have nothing but their HP to answer it
 - [ ] Sprotos 6–12 (Engineer, Scout, Shield, Commander, Paratrooper, Golden Sproto)
-- [ ] Champion Sproto art: Higgsfield sprite to `src/assets/sprites/sp_champion.png` and the rigged
-      GLB to `src/assets/models/sp_champion.glb` (paths already in the manifest; the CDN was
-      blocked when the summon shipped, so it is a code-built placeholder for now)
+- [x] Champion Sproto art: sprite and rigged GLB (GLB 2026-12-14, `docs/ASSET-QA-BATCH-2.md`)
+- [x] Every model in `docs/MISSING-MODELS.md` rows 1–21 is a GLB (batch 2, 2026-12-14).
+- [ ] Owner decisions from `docs/ASSET-QA-BATCH-2.md` (prop budgets in ART_GUIDE, sign GLB per
+      label or shared, 2×1 farm pad, character looks, build circle).
+- [ ] Worn gear on the President (MISSING-MODELS row 22): pass the neck, hands and feet slots
+      through `dressKeyOf` and add overlay shapes for `glasses`, `top`, `sleeves`, `tie`, `pants`
+      and `pads` in `wear()`. Code, not GLBs.
 - [ ] The other hub relic summons in the matrix are not in this game yet: `pb_summon_speed_sproto`
       (hpos10i_core, `summon_run_regen`), `pb_summon_nobu` (cones_tip, `summon_fetch`) and
       `pb_summon_duelist_sproto` (tinubu_crown, `summon_stun`). Add each as a `relic` Sproto in

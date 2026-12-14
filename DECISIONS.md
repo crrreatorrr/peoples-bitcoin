@@ -1462,3 +1462,17 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   this change stay idempotent; the others use `uuidv5('pb.quest_complete:<uid>:<questId>')` and
   the new `ledger.questReports` (tick sent, acked), which loads as `{}` from older saves, so no
   save version bump.
+- **3D models, batch 2** (2026-12-14, `docs/ASSET-QA-BATCH-2.md`). Unspecified choices made:
+  - The Greys have large pointed ears.
+  - Morelight at the Ranch wears a brown cowboy hat and keeps Morelight's 1.16 scale.
+  - The Grizz is a darker, bigger bear (2.4 m) with a back zip.
+  - The Busy Lobbyist has its own GLB.
+  - Extractor and Grey (+1) are rigged at their final height, so they lose their 1.05 scale.
+  - Props are fitted to their tile footprint, with small overhangs allowed for the tree,
+    flagpole, pillar and fountain.
+  - Prop GLBs keep to 2k tris and one 512 px JPEG, not ART_GUIDE's few hundred and 64×64; owner
+    to confirm.
+  - One blank signpost GLB serves all 12 signs, with the label painted on a `label_anchor` node.
+  - The `hotspot` GLB is a 1-tile pad, centred on the 2×1 Server Farm space too.
+  - Prop idle clips loop from a random phase per copy, so rows of the same prop never move in
+    step.

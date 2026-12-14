@@ -198,7 +198,7 @@ src/
   sim/      pure game logic: tick loop, pathfinding, skills, combat, quests, economy, saves
   render/   Three.js: low-res renderer, camera, world, code-built props, rigged GLB characters,
             procedural animation, gear, chat heads, picking
-  assets/   character GLBs (Higgsfield), sprites and icons
+  assets/   character and prop GLBs (Higgsfield), sprites and icons
   ui/       HTML overlay: ticker HUD, chat, inventory, skills, tooltips, context menu, world
             select, friends, quick-chat, trade
   audio/    synthesised sound effects: sim events to cues, Web Audio notes, settings
@@ -210,7 +210,8 @@ src/
   main.ts   wires it together and runs the frame loop
 scripts/    build-sim-bundle.mjs (npm run build:sim), simHash.mjs, pb-bots.mjs (load test)
 tests/      Vitest tests for src/sim, src/server and src/net
-tools/      shrink_glb.py and turn_glb.py for the GLB pipeline (see ART_GUIDE.md)
+tools/      shrink_glb.py, turn_glb.py and blender/ (headless prop processing, idle clips) for
+            the GLB pipeline (see ART_GUIDE.md)
 ```
 
 `src/sim`, `src/server` and `src/net/protocol.ts` have no DOM or Three.js imports (enforced by
@@ -221,9 +222,9 @@ tools/      shrink_glb.py and turn_glb.py for the GLB pipeline (see ART_GUIDE.md
 Code refers to art only by id. Edit `src/config/assets.manifest.json`: change a character's
 `look` or a prop's colors, or add `"path": "models/thing.glb"` (relative to `src/assets/`) to
 load a GLB instead. A code-built placeholder stays in use while its registered GLB is not in
-`src/assets/` yet (the Champion Sproto's `models/sp_champion.glb` and
-`sprites/sp_champion.png` are registered ahead of the art).
-See [ART_GUIDE.md](ART_GUIDE.md).
+`src/assets/` yet. See [ART_GUIDE.md](ART_GUIDE.md). In dev, `/models.html?ids=a,b` shows models
+side by side through the game's loader (idle loops and sign labels included) and
+`/gait.html?model=<id>` walks a character.
 
 GLBs load per zone: the starting zone's models (`src/render/zoneAssets.ts`) start fetching at boot
 while world select is up, and the rest load after the first frame. The shipped GLBs are
