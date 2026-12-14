@@ -4590,12 +4590,14 @@
       "bus": "sfx",
       "group": "enemy",
       "files": [
+        "audio/sfx/sfx_step_hop_01.ogg",
+        "audio/sfx/sfx_step_hop_01.m4a",
         "audio/sfx/sfx_step_hop_02.ogg",
         "audio/sfx/sfx_step_hop_02.m4a",
         "audio/sfx/sfx_step_hop_03.ogg",
         "audio/sfx/sfx_step_hop_03.m4a"
       ],
-      "variants": 2,
+      "variants": 3,
       "loop": false,
       "priority": 50,
       "maxInstances": 4,
@@ -4611,8 +4613,18 @@
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
         "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 2,
+        "credits": 3,
         "takes": [
+          {
+            "file": "sfx_step_hop_01",
+            "generation_id": "CTKzXjErgvnqizz19mOc",
+            "prompt": "Small jelly creature landing a hop, soft wet squelch boing, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          },
           {
             "file": "sfx_step_hop_02",
             "generation_id": "WOq8mO9hq4kHHV8XScfl",

@@ -6,7 +6,7 @@ Every sound id, its bus, group, variants, loop, priority, scope and the triggers
 
 Status: `new` = generated with ElevenLabs; `planned` = no files yet (plays its synth `fallback` for the local player, else nothing); `synth` = code fallback only. A fallback names a cue in `src/audio/config.ts` `CUES`.
 
-Totals: 303 sound ids (222 new, 81 planned), 378 files (×2 formats), 384 triggers.
+Totals: 303 sound ids (222 new, 81 planned), 379 files (×2 formats), 384 triggers.
 
 ## UI and economy
 
@@ -133,7 +133,7 @@ Totals: 303 sound ids (222 new, 81 planned), 378 files (×2 formats), 384 trigge
 | `sfx_sproto_attack` | sfx/player | 3 |  | 70 | boot | yes | sproto.attack | new |
 | `sfx_sproto_hurt` | sfx/player | 1 |  | 70 | boot | yes | sproto.hurt | new |
 | `sfx_sproto_death` | sfx/player | 1 |  | 70 | boot | yes | sproto.ko | planned |
-| `sfx_step_hop` | sfx/enemy | 2 |  | 50 | boot | yes | step.blob | new |
+| `sfx_step_hop` | sfx/enemy | 3 |  | 50 | boot | yes | step.blob | new |
 | `sfx_step_heavy` | sfx/enemy | 3 |  | 50 | boot | yes | step.heavy | new |
 | `sfx_cr_sludge_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.sludge | new |
 | `sfx_cr_sludge_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.sludge | new |
