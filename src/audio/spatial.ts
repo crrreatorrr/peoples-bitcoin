@@ -161,9 +161,9 @@ export interface SpatialVoice {
 
 /**
  * Listener moves smaller than this (tiles, radians) are not re-scheduled: standing still must not
- * queue three to nine AudioParam events every frame. // TODO(config)
+ * queue three to nine AudioParam events every frame.
  */
-const LISTENER_EPSILON = 1e-3;
+const LISTENER_EPSILON = SPATIAL.listenerEpsilon;
 
 /** Builds panners and keeps the HRTF count under SPATIAL.hrtfMax. */
 export class Spatializer {

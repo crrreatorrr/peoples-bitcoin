@@ -5,11 +5,17 @@
  * rejected or throwing resume/suspend, pause low-pass combined with the director's).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MIX, VOICES } from '../src/audio/config';
+import { AMBIENCE, MIX, MUSIC, SPATIAL, UI_SOUNDS, VOICE_BLIPS, VOICES } from '../src/audio/config';
 import { AudioEngine, type EngineContext, type EngineTimers } from '../src/audio/engine';
 import { defaultAudioSettings } from '../src/audio/settings';
 import type { BusId } from '../src/audio/types';
-import { jitter, ShuffleBag, VoiceManager, type VoiceRequest } from '../src/audio/voices';
+import {
+  DEFAULT_CAPS,
+  jitter,
+  ShuffleBag,
+  VoiceManager,
+  type VoiceRequest,
+} from '../src/audio/voices';
 import {
   FakeAudioContext,
   FakeBiquad,
@@ -225,16 +231,58 @@ describe('mixer: pause, low-pass and the context lifecycle', () => {
     expect(lowpassOf(engine).frequency.target).toBe(MIX.lowpass.pauseHz);
   });
 
-  it('touchend and pointerup unlock too (touch and pen activation)', () => {
+  it('listens for pointerdown, keydown, touchend and click, and keeps them after unlocking', () => {
     const { ctx, doc, engine } = setup({ state: 'suspended' });
-    expect(doc.listenerCount('touchend')).toBe(1);
-    expect(doc.listenerCount('pointerup')).toBe(1);
+    for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) {
+      expect(doc.listenerCount(type), type).toBe(1);
+    }
     doc.dispatch('touchend');
     expect(engine.context).toBe(ctx);
     expect(ctx.resumes).toBe(1);
+    expect(engine.running).toBe(true);
+    // Still attached once running: a later interruption recovers on the next click.
+    expect(doc.listenerCount('click')).toBe(1);
+    ctx.state = 'interrupted';
+    doc.dispatch('click');
+    expect(ctx.resumes).toBe(2);
     engine.dispose();
-    expect(doc.listenerCount('touchend')).toBe(0);
-    expect(doc.listenerCount('pointerup')).toBe(0);
+    for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) {
+      expect(doc.listenerCount(type), type).toBe(0);
+    }
+  });
+
+  it('resumes whenever the state is not running, whatever the browser calls it', async () => {
+    const { ctx, engine } = setup();
+    engine.unlock();
+    ctx.resume = () => {
+      ctx.resumes++;
+      return Promise.reject(new Error('closed'));
+    };
+    for (const state of ['suspended', 'interrupted', 'closed', 'something-new']) {
+      ctx.state = state;
+      engine.unlock();
+    }
+    expect(ctx.resumes).toBe(4);
+    ctx.state = 'running';
+    engine.unlock();
+    expect(ctx.resumes).toBe(4);
+    await flushMicrotasks();
+    expect(unhandled).toEqual([]);
+  });
+
+  it('context creation that throws inside the gesture leaves the game silent, not broken', () => {
+    const doc = fakeDoc(false);
+    const engine = new AudioEngine({
+      settings: defaultAudioSettings(),
+      makeContext: () => {
+        throw new Error('too many AudioContexts');
+      },
+      doc,
+    });
+    expect(() => doc.dispatch('pointerdown')).not.toThrow();
+    expect(engine.context).toBeNull();
+    expect(engine.running).toBe(false);
+    expect(() => engine.duck('music', -6)).not.toThrow();
   });
 
   it('a rejected resume is caught, keeps the context, and the next gesture retries', async () => {
@@ -394,11 +442,12 @@ describe('mixer: voice limits and stealing', () => {
         started++;
         return { stop: () => void stopped++ };
       });
-      ms += 10; // every 10 ms: only one in four clears the 40 ms gap
+      ms += 10; // every 10 ms: only one in three clears the 25 ms gap
     }
-    expect(started).toBe(10);
+    expect(VOICES.minGapMs).toBe(25);
+    expect(started).toBe(14);
     expect(vm.count).toBe(2);
-    expect(stopped).toBe(8);
+    expect(stopped).toBe(12);
   });
 
   it('steals across pools at most one victim each, and never a higher priority', () => {
@@ -424,6 +473,35 @@ describe('mixer: voice limits and stealing', () => {
     // Nothing at ≤ 20 in the player group: dropped.
     expect(vm.start(req({ id: 'e', priority: 20 }), ok)).toBeNull();
     expect(vm.lastDrop).toBe('full');
+  });
+
+  it('steals the lowest-priority voice first, the oldest among equals', () => {
+    let ms = 0;
+    const vm = new VoiceManager(() => ms, { global: 3, bus: {}, group: {}, creatureVocal: 6 });
+    const ok = () => ({ stop: () => {} });
+    vm.start(req({ id: 'old-high', priority: 80 }), ok);
+    ms += 50;
+    vm.start(req({ id: 'low-a', priority: 30 }), ok);
+    ms += 50;
+    vm.start(req({ id: 'low-b', priority: 30 }), ok);
+    ms += 50;
+    vm.start(req({ id: 'new', priority: 90 }), ok);
+    // Not the oldest voice (old-high), but the oldest of the lowest priority.
+    expect(vm.voices().map((v) => v.id)).toEqual(['old-high', 'low-b', 'new']);
+  });
+
+  it('caps the whole mix at 32 voices', () => {
+    expect(DEFAULT_CAPS.global).toBe(32);
+    let ms = 0;
+    const vm = new VoiceManager(() => ms);
+    const ok = () => ({ stop: () => {} });
+    for (let i = 0; i < 45; i++) {
+      // sfx 15 + ambience 12 (its cap) + ui 8 (its cap) = 35 by bus caps: only the global cap binds.
+      const bus = (['sfx', 'ambience', 'ui'] as const)[i % 3];
+      vm.start(req({ id: `s${i}`, bus, group: 'x', priority: 50, maxInstances: 99 }), ok);
+      ms += 1;
+    }
+    expect(vm.count).toBe(32);
   });
 
   it('reports a bus going active and idle once per transition', () => {
@@ -485,5 +563,81 @@ describe('mixer: variation', () => {
     }
     expect(jitter(() => 1, 0.03, 0).rate).toBeCloseTo(1.03);
     expect(jitter(() => 0, 0.03, 0).rate).toBeCloseTo(0.97);
+  });
+});
+
+describe('AUDIO_SPEC §9 shared values', () => {
+  it('mixer, voices and spatial match §9', () => {
+    expect(MIX.limiter).toEqual({
+      thresholdDb: -6,
+      kneeDb: 0,
+      ratio: 8,
+      attackSec: 0.003,
+      releaseSec: 0.25,
+    });
+    expect(MIX.hiddenRampSec).toBe(0.05);
+    expect(MIX.visibleRampSec).toBe(0.15);
+    expect(MIX.ducks.pauseMusicDb).toBe(-8);
+    expect(MIX.ducks.pauseAmbienceDb).toBe(-10);
+    expect(MIX.lowpass.pauseHz).toBe(900);
+    expect(MIX.levelCurve).toBe(2);
+    expect(VOICES.stealFadeSec).toBe(0.015);
+    expect(VOICES.minGapMs).toBe(25);
+    expect(VOICES.globalCap).toBe(32);
+    expect(SPATIAL.hrtfMax).toBe(8);
+  });
+
+  it('music-side values match §9', () => {
+    expect(MIX.ducks.stingerMusicDb).toBe(-8);
+    expect(MIX.ducks.stingerAttackSec).toBe(0.05);
+    expect(MIX.ducks.stingerReleaseSec).toBe(0.5);
+    expect(MIX.ducks.finalBlowMusicDb).toBe(-30);
+    expect(MIX.ducks.finalBlowAmbienceDb).toBe(-30);
+    expect(MIX.ducks.finalBlowSfxDb).toBe(-12);
+    expect(MUSIC.finalBlowAttackSec).toBe(0.01);
+    expect(MUSIC.finalBlowMs).toBe(220);
+    expect(MUSIC.finalBlowReleaseSec).toBe(0.3);
+    expect(MUSIC.lowHealthEnter).toBe(0.25);
+    expect(MUSIC.lowHealthExit).toBe(0.3);
+    expect(MIX.lowpass.lowHealthHz).toBe(1200);
+    expect(MUSIC.heartbeatDb).toBe(-8);
+    expect(MUSIC.quantizeMinLeadSec).toBe(0.1);
+    expect(MUSIC.quantizeBeatFallbackSec).toBe(2.5);
+    expect(MUSIC.crossfadeSec).toBe(1.5);
+    expect(MUSIC.phaseP1FadeSec).toBe(0.4);
+    expect(MUSIC.phaseP2FadeInSec).toBe(0.4);
+  });
+
+  it('the pause applies −8 dB music, −10 dB ambience and a 900 Hz low-pass', () => {
+    const { engine } = setup();
+    engine.unlock();
+    engine.setPaused(true);
+    expect(duckOf(engine, 'music').gain.target).toBeCloseTo(db(-8));
+    expect(duckOf(engine, 'ambience').gain.target).toBeCloseTo(db(-10));
+    expect(lowpassOf(engine).frequency.target).toBe(900);
+  });
+
+  it('a hidden tab fades out over 50 ms before suspending and fades back over 150 ms', () => {
+    const { doc, engine, t } = setup();
+    engine.unlock();
+    const master = (engine.bus('master') as unknown as FakeGain).gain;
+    doc.setHidden(true);
+    expect(master.last('setTargetAtTime')!.timeConstant).toBeCloseTo(0.05 / 3);
+    expect([...t.pending.values()][0].ms).toBe(50);
+    t.flush();
+    doc.setHidden(false);
+    expect(master.last('setTargetAtTime')!.timeConstant).toBeCloseTo(0.15 / 3);
+  });
+
+  it('moved tunables live in config', () => {
+    expect(MIX.ducks.voiceMusicDb).toBe(-6);
+    expect(MIX.ducks.voiceHangSec).toBe(0.25);
+    expect(AMBIENCE.shellMinTiles).toBe(15);
+    expect(AMBIENCE.loopRetryMs).toBe(10_000);
+    expect(AMBIENCE.emitterOffsetSpanSec).toBe(60);
+    expect(SPATIAL.listenerEpsilon).toBe(1e-3);
+    expect(VOICE_BLIPS.staleMs).toBe(200);
+    expect(UI_SOUNDS.samePressMs).toBe(60);
+    expect(UI_SOUNDS.soundHintDelayMs).toBe(5000);
   });
 });

@@ -1,3 +1,4 @@
+import { UI_SOUNDS } from '../audio/config';
 import { uiSound } from '../audio/uiSound';
 import { PARODY_NOTICE } from '../config/branding';
 import { standardButtons } from './menuOptions';
@@ -73,7 +74,7 @@ export function toggleMute(sound: SoundControls): void {
 /** The one-time hint for a controller player whose sound has not started (§2.13). */
 export const SOUND_HINT_TEXT = 'Click or press any key to turn on sound';
 /** How long into the game the hint waits for the sound to start. */
-export const SOUND_HINT_DELAY_MS = 5000; // TODO(config): UI_SOUNDS.soundHintDelayMs
+export const SOUND_HINT_DELAY_MS = UI_SOUNDS.soundHintDelayMs;
 
 export interface SoundHintDeps {
   /** The audio context's state (`audio.debug().context`): 'running', 'suspended', 'none'... */

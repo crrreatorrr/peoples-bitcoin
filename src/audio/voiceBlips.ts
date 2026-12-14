@@ -181,13 +181,13 @@ function round3(n: number): number {
 }
 
 /** A blip this late (a stalled frame, a hidden tab) is skipped rather than played in a burst. */
-export const BLIP_STALE_MS = 200; // TODO(config): VOICE_BLIPS.staleMs
+export const BLIP_STALE_MS = VOICE_BLIPS.staleMs;
 
 /**
  * Feeds one dialogue line's blips to the player as each falls due.
  *
  * A line's blips all share one sound id, and the voice manager drops a second start of the same
- * id within `VOICES.sameIdGapMs` (and the blip entries have `maxInstances: 1`), so scheduling
+ * id within `VOICES.minGapMs` (and the blip entries have `maxInstances: 1`), so scheduling
  * the whole line in one tick plays only its first blip. The runtime instead calls `say()` when
  * the line appears (through `uiDiff`) and `drain()` once per frame; each blip then starts on
  * its own frame with no delay. A new line, a "Select an Option" menu or the box closing cancels

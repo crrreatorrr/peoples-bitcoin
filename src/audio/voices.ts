@@ -2,9 +2,9 @@
  * The voice manager and per-play variation (docs/audio/SOUND_ARCHITECTURE.md §2.5, §4.2, §4.3).
  *
  * Admission order: distance cull, same-id gap, per-sound `maxInstances`, group cap, bus cap,
- * global cap. When a pool is full the oldest voice in it whose priority is ≤ the new one is
- * stolen (faded out over VOICES.stealFadeSec, never hard-stopped, and only once the new sound
- * has started); with none, the new sound is dropped. A drop returns null and is not an error.
+ * global cap. When a pool is full its lowest-priority voice (the oldest of those) whose
+ * priority is ≤ the new one is stolen (AUDIO_SPEC §9): faded out over VOICES.stealFadeSec, never
+ * hard-stopped, and only once the new sound has started. With none, the new sound is dropped. A drop returns null and is not an error.
  * Per-bus live counts feed `onBusActive` (the engine's voice-bus sidechain duck). Pure
  * bookkeeping: no Web Audio here.
  */
@@ -134,7 +134,7 @@ export class VoiceManager {
     const now = this.now();
     const gapKey = req.source ? `${req.id}|${req.source}` : req.id;
     const last = this.lastStart.get(gapKey);
-    if (last !== undefined && now - last < VOICES.sameIdGapMs) return this.drop('gap');
+    if (last !== undefined && now - last < VOICES.minGapMs) return this.drop('gap');
 
     const steals = this.steals;
     steals.length = 0;
@@ -204,8 +204,9 @@ export class VoiceManager {
   }
 
   /**
-   * One pool's check. Under its cap: admitted. Full: the oldest member (`active` is in start
-   * order) at ≤ the new priority, not already marked, is marked to steal; none: dropped.
+   * One pool's check. Under its cap: admitted. Full: the member with the lowest priority, the
+   * oldest of those (`active` is in start order), at ≤ the new priority and not already marked,
+   * is marked to steal; none: dropped. Nothing is stopped here (start() does, once accepted).
    */
   private admit(pool: Pool, req: VoiceRequest, cap: number, priority: number): boolean {
     let count = 0;
@@ -214,7 +215,7 @@ export class VoiceManager {
       const v = this.active[i];
       if (!inPool(pool, v, req) || this.steals.includes(v)) continue;
       count++;
-      if (victim === null && v.priority <= priority) victim = v;
+      if (v.priority <= priority && (victim === null || v.priority < victim.priority)) victim = v;
     }
     if (count < cap) return true;
     if (victim === null) return false;
@@ -242,8 +243,7 @@ export class VoiceManager {
   }
 
   private pruneGaps(now: number): void {
-    for (const [k, t] of this.lastStart)
-      if (now - t >= VOICES.sameIdGapMs) this.lastStart.delete(k);
+    for (const [k, t] of this.lastStart) if (now - t >= VOICES.minGapMs) this.lastStart.delete(k);
   }
 }
 

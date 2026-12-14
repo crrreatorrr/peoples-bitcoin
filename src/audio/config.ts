@@ -80,16 +80,17 @@ export const SFX_GROUPS = ['player', 'enemy', 'boss', 'world'] as const;
 
 /** Bus graph, limiter, levels and ducking (§2.4, §4.1). */
 export const MIX = {
-  limiter: { thresholdDb: -6, kneeDb: 3, ratio: 8, attackSec: 0.003, releaseSec: 0.25 },
+  /** AUDIO_SPEC §9: threshold −6 dB, knee 0, ratio 8, attack 3 ms, release 250 ms. */
+  limiter: { thresholdDb: -6, kneeDb: 0, ratio: 8, attackSec: 0.003, releaseSec: 0.25 },
   /** Level changes ramp with setTargetAtTime at this time constant, never a `.value` step. */
   volumeRampSec: 0.05,
   /** gain = level ** levelCurve (perceptual); the UI shows level × 100%. */
   levelCurve: 2,
   /** Per-bus user levels on first run (`volume` stays the master level, AUDIO.defaultVolume). */
   defaults: { music: 0.6, ambience: 0.7, sfx: 0.9 },
-  /** Tab hidden: ramp master to 0 over this, then suspend. Visible: resume, ramp back over the other. */
-  hiddenRampSec: 0.1,
-  visibleRampSec: 0.3,
+  /** Tab hidden: ramp master to 0 over this, then suspend. Visible: resume, ramp back over the other (§9). */
+  hiddenRampSec: 0.05,
+  visibleRampSec: 0.15,
   /** Duck envelope defaults. Active ducks on one bus combine by minimum gain, not by stacking. */
   duck: { attackSec: 0.03, releaseSec: 0.3 },
   /** §4.1 duck amounts (dB) and holds (seconds). */
@@ -97,19 +98,28 @@ export const MIX = {
     dialogueMusicDb: -3,
     heavyImpactMusicDb: -4,
     heavyImpactHoldSec: 0.25,
-    stingerMusicDb: -10,
+    /** §9: stinger duck −8 dB, 50 ms attack, held for the stinger, 500 ms release. */
+    stingerMusicDb: -8,
+    stingerAttackSec: 0.05,
+    stingerReleaseSec: 0.5,
     bossIntroMusicDb: -18,
     bossIntroRampSec: 0.3,
     heckleMusicDb: -6,
     heckleHoldSec: 4.8,
+    /** §9 near-silence: music and ambience −30 dB, non-player sfx −12 dB (times in MUSIC). */
     finalBlowMusicDb: -30,
-    finalBlowAmbienceDb: -20,
+    finalBlowAmbienceDb: -30,
     finalBlowSfxDb: -12,
     combatAmbienceDb: -3,
     bossAmbienceDb: -6,
     lowHealthAmbienceDb: -6,
-    pauseMusicDb: -10,
+    /** §9 pause: music −8 dB (plus lowpass.pauseHz), ambience −10 dB. */
+    pauseMusicDb: -8,
     pauseAmbienceDb: -10,
+    /** AUDIO_SPEC §3: music under anything on the voice bus (the engine's sidechain). */
+    voiceMusicDb: -6,
+    /** The voice duck holds this long after the last voice-bus sound, so blip gaps do not pump. */
+    voiceHangSec: 0.25,
   },
   /** Music low-pass (Biquad) cutoffs in Hz. Indoor per SOUND_ARCHITECTURE §0.1 item 5. */
   lowpass: {
@@ -117,7 +127,7 @@ export const MIX = {
     lowHealthHz: 1200,
     lowHealthOnSec: 0.4,
     lowHealthOffSec: 0.8,
-    pauseHz: 800,
+    pauseHz: 900,
     indoorHz: 1800,
     indoorMusicDb: -3,
     /** Pausing sweeps the cutoff down to pauseHz over this (resume uses duck.releaseSec). */
@@ -132,7 +142,8 @@ export const MIX = {
 
 /** Voice manager: caps, priorities and stealing (§2.5, §4.2, §4.3). */
 export const VOICES = {
-  globalCap: 48,
+  /** §9: 32 on desktop; a full pool steals its lowest-priority (then oldest) voice. */
+  globalCap: 32,
   busCaps: { music: 4, ambience: 12, sfx: 32, ui: 8, voice: 4 },
   groupCaps: { player: 10, enemy: 12, boss: 6, world: 8 },
   /** Creature vocals share the enemy group's cap but never take more than this many voices. */
@@ -142,8 +153,8 @@ export const VOICES = {
   footstepMaxInstances: 6,
   minigunMaxInstances: 3,
   uiClickMaxInstances: 2,
-  /** The same id from the same source never starts twice within this many ms. */
-  sameIdGapMs: 40,
+  /** The same id from the same source never starts twice within this many ms (§9 `minGapMs`). */
+  minGapMs: 25,
   /** A stolen voice fades out over this. */
   stealFadeSec: 0.015,
   /** A positional voice farther than `farTiles` loses `farPenalty` priority. */
@@ -151,7 +162,7 @@ export const VOICES = {
   farPenalty: 10,
   /** The same UI id again within this many ms plays at `priority.uiRepeat`. */
   uiRepeatMs: 150,
-  /** §4.3, higher wins; a full pool steals its oldest voice at ≤ the new priority. */
+  /** §4.3, higher wins; a full pool steals its lowest-priority voice (oldest first) at ≤ the new one. */
   priority: {
     stinger: 100,
     boss: 90,
@@ -199,6 +210,8 @@ export const SPATIAL = {
   listenerY: 1.6,
   listenerTauSec: 0.02,
   tileCentre: 0.5,
+  /** Listener moves smaller than this (tiles, radians) are not re-scheduled. */
+  listenerEpsilon: 1e-3,
 } as const;
 
 /** Fetch, decode and scopes (§2.8, §5.2). */
@@ -254,11 +267,13 @@ export const MUSIC = {
   bossReintroMs: 30000,
   /** Boss hp / max hp at or below this is phase 2. */
   phaseShare: 0.5,
-  phaseP1FadeSec: 0.5,
+  /** §9 p1 → p2: 0.4 s equal-power crossfade on the next bar (p1 out, p2 in). */
+  phaseP1FadeSec: 0.4,
+  phaseP2FadeInSec: 0.4,
   phaseHeavyDuckDb: -4,
   phaseHeavyDuckSec: 0.25,
   /** Near-silence hold on the boss's killing blow (Captain Motion's is longer). */
-  finalBlowMs: 250,
+  finalBlowMs: 220,
   captainFinalBlowMs: 400,
   bossMusicFadeOutSec: 0.8,
   /** Boss target null this long (or a zone change) drops back to explore. */
@@ -271,11 +286,13 @@ export const MUSIC = {
   respawnFadeInSec: 4,
   /** First arrival in zone_outside: the explore track fades in from silence over this. */
   escapeFadeInSec: 6,
-  /** A quantised start less than this far ahead moves to the following bar. */
-  quantizeMinLeadSec: 0.15,
+  /** A quantised start less than this far ahead moves to the following bar (§9: 0.1 s). */
+  quantizeMinLeadSec: 0.1,
+  /** §9: when the next bar is more than this far away, quantise to the next beat instead. */
+  quantizeBeatFallbackSec: 2.5,
   /** Low-health modifier with hysteresis: on at ≤ enter, off at ≥ exit (shares of max HP). */
   lowHealthEnter: 0.25,
-  lowHealthExit: 0.35,
+  lowHealthExit: 0.3,
   heartbeatDb: -8,
   heartbeatFadeOutSec: 0.5,
   /** Captain Motion's flee: the p2 track's playbackRate ramps to this over 1 bar. */
@@ -307,8 +324,9 @@ export const MUSIC = {
   intensityLift: { shelfDb: 3, gainDb: 1.5, rampSec: 0.5 },
   /** The indoor low-pass and −3 dB ramp in and out over this. */
   indoorRampSec: 1.5,
-  /** The final-blow duck slams in this fast. */
-  finalBlowAttackSec: 0.02,
+  /** The final-blow duck slams in this fast and comes back over the release (§9: 10 / 300 ms). */
+  finalBlowAttackSec: 0.01,
+  finalBlowReleaseSec: 0.3,
   /** Heartbeat loop fade-in. */
   heartbeatFadeInSec: 0.2,
   /** A track replaced by a new play of the same id fades out over this. */
@@ -345,6 +363,12 @@ export const AMBIENCE = {
   idleVocalHoldMs: 2000,
   /** Distant shells play this much below the bed (dB). */
   shellGainDb: -6,
+  /** Shells land at least this far away (tiles), and inside SPATIAL.cullTiles. */
+  shellMinTiles: 15,
+  /** A bed or emitter loop that died (stolen, load timeout) is started again after this. */
+  loopRetryMs: 10_000,
+  /** Emitter loops start at a random offset up to this (s; wrapped to the buffer), so two racks never phase. */
+  emitterOffsetSpanSec: 60,
 } as const;
 
 /** Animation-synced timing (§0 item 9, §2.10). Mirrors src/render/animate.ts. */
@@ -397,6 +421,10 @@ export const UI_SOUNDS = {
   backCloseMs: 250,
   /** At most one hover tick per this many ms. */
   hoverGapMs: 120,
+  /** The same menu sound again within this many ms is part of the same press and stays quiet. */
+  samePressMs: 60,
+  /** How long into the game the controller sound hint waits for the sound to start. */
+  soundHintDelayMs: 5000,
 } as const;
 
 /** Dialogue voice blips (voiceBlips.ts). */
@@ -418,4 +446,6 @@ export const VOICE_BLIPS = {
   gainJitterDb: 1,
   /** A question's last blip rises by this fraction. */
   questionRise: 0.1,
+  /** A blip this late (a stalled frame, a hidden tab) is skipped rather than played in a burst. */
+  staleMs: 200,
 } as const;

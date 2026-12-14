@@ -35,17 +35,16 @@ const MUSIC_SHELF_HZ = MIX.musicShelfHz;
 /** The pause low-pass sweeps down over this (seconds). */
 const PAUSE_LOWPASS_SEC = MIX.lowpass.pauseOnSec;
 /**
- * Gestures that unlock (or, after an iOS interruption, resume) the context. `touchend` and
- * `pointerup` are the activation events for touch and pen (Chrome and WebKit do not count a
- * touch `pointerdown`); `pointerdown` and `keydown` cover mouse and keyboard.
+ * Gestures that unlock (or, after an iOS interruption, resume) the context (AUDIO_SPEC §9).
+ * `touchend` and `click` are the activation events for touch and pen (Chrome and WebKit do not
+ * count a touch `pointerdown`); `pointerdown` and `keydown` cover mouse and keyboard. They stay
+ * attached for the engine's life, so an iOS interruption recovers on the next touch.
  */
-const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
-// TODO(config): MIX.ducks.voiceMusicDb. AUDIO_SPEC §3: music −6 dB under voice lines (any voice
-// on the voice bus; the −3 dB `dialogue` duck while the box is open is separate, keyed by caller).
-const VOICE_MUSIC_DB = -6;
-// TODO(config): MIX.ducks.voiceHangSec. The voice duck holds this long after the last voice-bus
-// sound ends, so the gaps between dialogue blips do not pump the music.
-const VOICE_HANG_SEC = 0.25;
+const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend', 'click'] as const;
+/** Music under anything on the voice bus (AUDIO_SPEC §3); the −3 dB `dialogue` duck is separate. */
+const VOICE_MUSIC_DB = MIX.ducks.voiceMusicDb;
+/** The voice duck holds this long after the last voice-bus sound, so blip gaps do not pump. */
+const VOICE_HANG_SEC = MIX.ducks.voiceHangSec;
 /** Duck key of the voice-bus sidechain and of the heavy-impact duck. */
 const VOICE_KEY = 'voice';
 const HEAVY_IMPACT_KEY = 'heavy_impact';
@@ -242,7 +241,10 @@ export class AudioEngine {
     this.resumeIfStopped();
   }
 
-  /** resume() when `suspended` (autoplay policy) or `interrupted` (iOS), unless hidden. */
+  /**
+   * resume() whenever the state is not `running` (`suspended` by the autoplay policy or by us,
+   * `interrupted` on iOS), unless hidden. A refusal (or a closed context) is swallowed.
+   */
   private resumeIfStopped(): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -256,7 +258,7 @@ export class AudioEngine {
       this.unlocked = true;
       return;
     }
-    if (this.hidden || (state !== 'suspended' && state !== 'interrupted')) return;
+    if (this.hidden) return;
     settle(
       () => ctx.resume(),
       () => {

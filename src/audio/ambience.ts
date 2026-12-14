@@ -33,12 +33,12 @@ export const SHELL_GAIN_DB = AMBIENCE.shellGainDb;
 export const SHELL_ZONE = 'zone_trenches';
 /** Shells land on this terrain (sfx_emit_crater_thump: "from a random crater tile"). */
 export const SHELL_TERRAIN = 'crater';
-/** Shells land at least this far away (tiles), and inside SPATIAL.cullTiles. // TODO(config) */
-export const SHELL_MIN_TILES = 15;
-/** A bed or emitter loop that died (stolen, load timeout) is started again after this. // TODO(config) */
-export const LOOP_RETRY_MS = 10_000;
-/** Emitter loops start at a random offset up to this (s; wrapped to the buffer), so two racks never phase. // TODO(config) */
-export const EMITTER_OFFSET_SPAN_SEC = 60;
+/** Shells land at least this far away (tiles), and inside SPATIAL.cullTiles. */
+export const SHELL_MIN_TILES = AMBIENCE.shellMinTiles;
+/** A bed or emitter loop that died (stolen, load timeout) is started again after this. */
+export const LOOP_RETRY_MS = AMBIENCE.loopRetryMs;
+/** Emitter loops start at a random offset up to this (s), so two racks never phase. */
+export const EMITTER_OFFSET_SPAN_SEC = AMBIENCE.emitterOffsetSpanSec;
 
 /** A running loop (WP1 `player.loop`). */
 export interface LoopHandle {

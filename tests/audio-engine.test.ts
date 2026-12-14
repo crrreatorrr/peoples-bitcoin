@@ -420,7 +420,7 @@ describe('VoiceManager', () => {
     expect(vm.start({ ...req, source: 'p1' }, h)).toBeNull();
     expect(vm.lastDrop).toBe('gap');
     expect(vm.start({ ...req, source: 'p2' }, h)).not.toBeNull();
-    now += VOICES.sameIdGapMs;
+    now += VOICES.minGapMs;
     expect(vm.start({ ...req, source: 'p1' }, h)).not.toBeNull();
   });
 

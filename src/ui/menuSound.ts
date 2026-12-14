@@ -19,7 +19,7 @@ const BACK_CLOSE_MS = UI_SOUNDS.backCloseMs;
 /** At most one hover tick per this many ms. */
 const HOVER_GAP_MS = UI_SOUNDS.hoverGapMs;
 /** The same menu sound again within this many ms is part of the same press and stays quiet. */
-const SAME_PRESS_MS = 60; // TODO(config): UI_SOUNDS.samePressMs
+const SAME_PRESS_MS = UI_SOUNDS.samePressMs;
 
 let serial = 0;
 let lastBackAt = -Infinity;
