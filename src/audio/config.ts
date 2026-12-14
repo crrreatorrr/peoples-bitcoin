@@ -87,7 +87,7 @@ export const MIX = {
   /** gain = level ** levelCurve (perceptual); the UI shows level × 100%. */
   levelCurve: 2,
   /** Per-bus user levels on first run (`volume` stays the master level, AUDIO.defaultVolume). */
-  defaults: { music: 0.6, ambience: 0.7, sfx: 0.9 },
+  defaults: { music: 0.6, ambience: 0.7, sfx: 0.9, voice: 0.9 },
   /** Tab hidden: ramp master to 0 over this, then suspend. Visible: resume, ramp back over the other (§9). */
   hiddenRampSec: 0.05,
   visibleRampSec: 0.15,

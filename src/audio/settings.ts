@@ -1,6 +1,6 @@
 /**
  * Sound settings (docs/audio/SOUND_ARCHITECTURE.md §2.13): a master level, mute, and per-bus
- * levels for music, ambience and effects, kept in localStorage under the old key.
+ * levels for music, ambience, effects and voices, kept in localStorage under the old key.
  *
  * The stored JSON keeps the old top-level `volume` (the master level) and `muted`, so a save
  * from before the audio overhaul loads with the new levels at their defaults, and an older
@@ -10,18 +10,25 @@
 import { AUDIO, MIX } from './config';
 
 /** The user-adjustable channels; the same names as `SoundChannel` in src/ui/settings.ts. */
-export type AudioChannel = 'master' | 'music' | 'ambience' | 'sfx';
+export type AudioChannel = 'master' | 'music' | 'ambience' | 'sfx' | 'voice';
 
-export const AUDIO_CHANNELS: readonly AudioChannel[] = ['master', 'music', 'ambience', 'sfx'];
+export const AUDIO_CHANNELS: readonly AudioChannel[] = [
+  'master',
+  'music',
+  'ambience',
+  'sfx',
+  'voice',
+];
 
 export interface AudioSettings {
   /** The master level, 0..1. Named `volume` for compatibility with old saves. */
   volume: number;
   muted: boolean;
-  /** Bus levels, 0..1. `ui` and `voice` follow `sfx`. */
+  /** Bus levels, 0..1. `ui` follows `sfx`; `voice` (NPC voice blips) has its own (AUDIO_SPEC §4). */
   music: number;
   ambience: number;
   sfx: number;
+  voice: number;
 }
 
 /** What `Storage` offers that the settings need. */
@@ -38,6 +45,7 @@ export function defaultAudioSettings(): AudioSettings {
     music: MIX.defaults.music,
     ambience: MIX.defaults.ambience,
     sfx: MIX.defaults.sfx,
+    voice: MIX.defaults.voice,
   };
 }
 
@@ -69,6 +77,8 @@ export function loadAudioSettings(storage: SettingsStore | null): AudioSettings 
     music: readLevel(raw.music, d.music),
     ambience: readLevel(raw.ambience, d.ambience),
     sfx: readLevel(raw.sfx, d.sfx),
+    // Voices followed Effects before they had a level of their own: a save without one keeps that.
+    voice: readLevel(raw.voice, readLevel(raw.sfx, d.voice)),
   };
 }
 

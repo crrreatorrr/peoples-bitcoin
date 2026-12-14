@@ -23,19 +23,22 @@ export interface SoundControls {
 }
 
 /** The user-adjustable sound channels (docs/audio/SOUND_ARCHITECTURE.md §2.13). */
-export type SoundChannel = 'master' | 'music' | 'ambience' | 'sfx';
+export type SoundChannel = 'master' | 'music' | 'ambience' | 'sfx' | 'voice';
 
 /** Labels for the channel rows, in the order the menus show them. */
 export const CHANNEL_LABELS: Record<SoundChannel, string> = {
   master: 'Master',
   music: 'Music',
   sfx: 'Effects',
+  voice: 'Voices',
   ambience: 'Ambience',
 };
 
-/** The channels these controls can set: all four, or only master before the audio overhaul. */
+/** The channels these controls can set: all of them, or only master before the audio overhaul. */
 export function soundChannels(sound: SoundControls): SoundChannel[] {
-  return sound.level && sound.setLevel ? ['master', 'music', 'sfx', 'ambience'] : ['master'];
+  return sound.level && sound.setLevel
+    ? ['master', 'music', 'sfx', 'voice', 'ambience']
+    : ['master'];
 }
 
 /** A channel's level, 0..1 (`master` is `volume`). */

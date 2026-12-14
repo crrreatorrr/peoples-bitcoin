@@ -120,9 +120,9 @@ describe('AudioEngine', () => {
     expect(engine.input('ui')).toBe(engine.bus('ui'));
   });
 
-  it('applies levels on a squared curve with setTargetAtTime ramps; ui and voice follow sfx', () => {
+  it('applies levels on a squared curve with setTargetAtTime ramps; ui follows sfx, voice has its own', () => {
     const { ctx, engine } = setup({
-      settings: { volume: 0.5, music: 0.6, ambience: 0.7, sfx: 0.9 },
+      settings: { volume: 0.5, music: 0.6, ambience: 0.7, sfx: 0.9, voice: 0.9 },
     });
     engine.unlock();
     expect(gainOf(engine.bus('master')).target).toBeCloseTo(0.25);
@@ -143,8 +143,10 @@ describe('AudioEngine', () => {
 
     engine.setLevel('sfx', 0.5);
     expect(gainOf(engine.bus('ui')).target).toBeCloseTo(0.25);
-    expect(gainOf(engine.bus('voice')).target).toBeCloseTo(0.25);
+    expect(gainOf(engine.bus('voice')).target).toBeCloseTo(0.81);
     expect(engine.level('sfx')).toBe(0.5);
+    engine.setLevel('voice', 0.5);
+    expect(gainOf(engine.bus('voice')).target).toBeCloseTo(0.25);
   });
 
   it('mute ramps master to 0 and back; levels clamp', () => {

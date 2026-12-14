@@ -476,7 +476,7 @@ export class AudioEngine {
 
   private busGain(bus: BusId): number {
     const channel: AudioChannel =
-      bus === 'music' ? 'music' : bus === 'ambience' ? 'ambience' : 'sfx';
+      bus === 'music' || bus === 'ambience' || bus === 'voice' ? bus : 'sfx';
     return levelToGain(channelLevel(this.settingsNow, channel));
   }
 

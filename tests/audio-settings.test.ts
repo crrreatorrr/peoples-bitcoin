@@ -17,6 +17,7 @@ const defaults = {
   music: MIX.defaults.music,
   ambience: MIX.defaults.ambience,
   sfx: MIX.defaults.sfx,
+  voice: MIX.defaults.voice,
 };
 
 describe('audio settings', () => {
@@ -71,6 +72,17 @@ describe('audio settings', () => {
     expect(() => saveAudioSettings(broken, defaults)).not.toThrow();
   });
 
+  it('gives voices their own level; an older save without one starts it at the Effects level', () => {
+    const store = memoryStore();
+    store.setItem(AUDIO.storageKey, JSON.stringify({ volume: 0.8, muted: false, sfx: 0.4 }));
+    expect(loadAudioSettings(store).voice).toBe(0.4);
+    store.setItem(AUDIO.storageKey, JSON.stringify({ volume: 0.8, sfx: 0.4, voice: 0.25 }));
+    expect(loadAudioSettings(store).voice).toBe(0.25);
+    expect(loadAudioSettings(null).voice).toBe(MIX.defaults.voice);
+    expect(withChannelLevel(defaults, 'voice', 0.5)).toEqual({ ...defaults, voice: 0.5 });
+    expect(channelLevel({ ...defaults, voice: 0.3 }, 'voice')).toBe(0.3);
+  });
+
   it('sets one channel at a time, clamped and rounded to two decimals', () => {
     const s = withChannelLevel(defaults, 'music', 0.333333);
     expect(s.music).toBe(0.33);
@@ -102,16 +114,21 @@ describe('audio settings', () => {
     engine.setLevel('music', 0.25);
     engine.setLevel('ambience', 0.5);
     engine.setLevel('sfx', 0.75);
+    engine.setLevel('voice', 0.5);
     engine.setVolume(0.3);
-    expect(changes).toBe(5);
+    expect(changes).toBe(6);
     expect(loadAudioSettings(store)).toEqual({
       volume: 0.3,
       muted: false,
       music: 0.25,
       ambience: 0.5,
       sfx: 0.75,
+      voice: 0.5,
     });
     const music = engine.bus('music') as unknown as FakeGain;
     expect(music.gain.target).toBeCloseTo(0.0625);
+    // Voices follow their own level now, not Effects; the ui bus still follows Effects.
+    expect((engine.bus('voice') as unknown as FakeGain).gain.target).toBeCloseTo(0.25);
+    expect((engine.bus('ui') as unknown as FakeGain).gain.target).toBeCloseTo(0.5625);
   });
 });

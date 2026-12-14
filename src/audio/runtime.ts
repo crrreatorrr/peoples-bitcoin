@@ -61,6 +61,8 @@ const BOSS_SCAN_MS = 500;
 const PORTAL_INTENT_MS = 30000;
 /** The volume preview sound. */
 const PREVIEW_ID = 'ui_volume_tick';
+/** The Voices channel previews with an NPC voice blip, not the UI tick. */
+const PREVIEW_VOICE_ID = 'sfx_npc_blip_a';
 /** Menu music: the director is updated this often while no game frame runs (ms). */
 const MENU_PUMP_MS = 250;
 /** The trigger of the menu (title) track. */
@@ -590,6 +592,7 @@ class Runtime implements AudioRuntime {
     // no bus of its own: the ui bus follows the Effects level, so a master preview there would be
     // silent with Effects at 0. It goes straight into the master gain instead (one short click).
     const bus = channel === 'master' ? 'ui' : channel;
+    if (channel === 'voice' && this.player.playId(PREVIEW_VOICE_ID, { self: true })) return;
     if (channel !== 'master') {
       if (this.player.playId(PREVIEW_ID, { self: true }, { bus })) return;
       this.loader.request(PREVIEW_ID);

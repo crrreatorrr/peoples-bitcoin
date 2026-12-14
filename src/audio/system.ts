@@ -190,6 +190,7 @@ const BUS_OF: Readonly<Record<SoundChannel, BusId>> = {
   music: 'music',
   ambience: 'ambience',
   sfx: 'sfx',
+  voice: 'voice',
 };
 
 export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {

@@ -475,6 +475,7 @@ describe('per-channel sound settings', () => {
       music: 0.6,
       ambience: 0.7,
       sfx: 0.9,
+      voice: 0.9,
     };
     const previews: (SoundChannel | undefined)[] = [];
     const c: SoundControls & { previews: typeof previews; isMuted: boolean } = {
@@ -505,7 +506,7 @@ describe('per-channel sound settings', () => {
   afterEach(() => setUiSoundSink(null));
 
   it('offers four channels with the overhaul controls, master only without', () => {
-    expect(soundChannels(fakeControls())).toEqual(['master', 'music', 'sfx', 'ambience']);
+    expect(soundChannels(fakeControls())).toEqual(['master', 'music', 'sfx', 'voice', 'ambience']);
     expect(soundChannels(fakeControls(false))).toEqual(['master']);
   });
 
