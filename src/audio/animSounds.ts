@@ -28,10 +28,8 @@ export interface AnimSoundContext {
   gatherSkillOf(objectDefId: string): string | null;
 }
 
-/** New ground items (a kill's loot) thud only this close to the listener. */
-const GROUND_THUD_TILES = 8; // TODO(config): TIMING.groundThudTiles
-/** Closer than this to the listener, a new ground item is the player's own drop (stateDiff). */
-const OWN_TILE = 0.75; // TODO(config): TIMING.ownTileTiles
+const GROUND_THUD_TILES = TIMING.groundThudTiles;
+const OWN_TILE = TIMING.ownTileTiles;
 
 /** Node kind by gathering skill: `skill.node.deplete.<kind>`. */
 const NODE_KIND: Readonly<Record<string, string>> = {

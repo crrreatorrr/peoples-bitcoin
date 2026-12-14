@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased — Audio overhaul (2026-12-14)
+
+Client only; `SIM_VERSION` is unchanged (sim hash `45f424b68f4e75ba`). Design:
+docs/audio/SOUND_ARCHITECTURE.md; choices: DECISIONS.md "Audio overhaul".
+
+- 222 generated sounds (`.ogg` + `.m4a`): music for every zone, combat layers, boss themes,
+  stingers, ambience beds per region, world emitters, creature vocals, weapons, footsteps,
+  skilling and UI. 81 more are `planned` (generation paused); they fall back to synth or silence.
+- Music director: menu, explore per zone, combat, boss intro/p1/p2, victory, defeat and a
+  low-health heartbeat with a low-pass; bar-quantised changes on each track's own tempo.
+- 3D sound for others (players, Sprotos, enemies), listener at the player facing the camera.
+- Hits land in sync with the animation (melee strike, projectile arrival, shell splash); melee
+  kills now fall and burst on the strike instead of at once.
+- Settings: Master, Music, Effects and Ambience levels; each step previews on its own bus.
+- Engine: one AudioContext, buses, limiter, ducking, pause low-pass, hidden-tab suspend, iOS
+  interruption resume. Exceptions inside audio never reach the game; no `console.error`.
+- Bundle (`npm run build`): main chunk 1,018 KB → 1,049 KB (gzip 386 KB; the engine, facade and
+  hit timing). New lazy `runtime` chunk 391 KB (gzip 78 KB; manifest, loader, director, triggers),
+  loaded on the first click. Cold boot is unchanged at 30 requests: nothing audio loads before the
+  first click; after it, the runtime chunk and the `boot` scope (about 1.7 MB of `.ogg`).
+  `dist/` holds 379 `.ogg` (18.9 MB) and 379 `.m4a` (24.5 MB); 52 MB in all.
+- `npm run audio:check` (needs ffmpeg and the audio-overhaul toolkit): loudness, peaks, leading
+  silence and loop seams for every file.
+- DEV: `window.__game.audio.debug()` returns the director state, its log, tracks, scopes, voice
+  counts and sound counts by load status.
+
 ## Unreleased — Test gaps (2026-12-08)
 
 Tests only; no game change (`SIM_VERSION` stays `db36caf967984c2a`).

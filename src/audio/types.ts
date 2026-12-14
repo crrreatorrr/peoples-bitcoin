@@ -199,7 +199,11 @@ export type MusicCommand =
   | { kind: 'stop'; trackId: string; at: number; fadeOutSec: number }
   | { kind: 'stinger'; id: string; at: number }
   | { kind: 'sfx'; trigger: string; at: number }
-  | { kind: 'loop'; trigger: string; on: boolean; fadeSec: number }
+  | { kind: 'loop'; trigger: string; on: boolean; fadeSec: number; gainDb?: number }
+  /** Per-track level (the −3 dB explore duck under a combat layer, the p2 intensity lift). */
+  | { kind: 'gain'; trackId: string; db: number; at: number; rampSec: number }
+  /** Per-track high shelf (the intensity lift while a p2 theme is missing). */
+  | { kind: 'shelf'; trackId: string; db: number; at: number; rampSec: number }
   | {
       kind: 'duck';
       bus: BusId | `sfx.${SfxGroup}`;

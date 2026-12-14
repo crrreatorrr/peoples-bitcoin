@@ -170,7 +170,14 @@ bring, and the death message says the pile is lost on reload.
 - Not planned in DESIGN.md: prayer, spellbook, special attack (Command/Sprotos fill that role),
   achievement diaries, collection log, world map (one zone so far), doors
 
-- Phase 6 sound: effects shipped 2026-11-11 (synthesised, `src/audio`); music is still open
+- Phase 6 sound: effects shipped 2026-11-11 (synthesised); the audio overhaul (2026-12-14) added
+  sound files, music (zones, combat, bosses, stingers), ambience and 3D sound. Open:
+  - [ ] Generate the 81 `planned` sounds (ElevenLabs daily limit), including the eight boss p2
+        themes, then `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`
+  - [ ] Human listening pass with headphones (mix, ducks, HRTF) on desktop and iOS Safari
+  - [ ] Sim/server follow-ups (SOUND_ARCHITECTURE Appendix B): a structured boss-beat event,
+        kill events for others outside the AOI, `portal`/`gatherAttempt`/`eat`/`pickup`/`lootDrop`
+        events and `weaponId` on `attack`, each replacing a client heuristic
 
 ## Later phases
 

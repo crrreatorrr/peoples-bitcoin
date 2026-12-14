@@ -14,16 +14,12 @@ import { emitterSources, pickEmitters, type EmitterSource } from './emitters';
 import { bedTrigger, regionAt, type Region } from './regions';
 import type { TriggerCall, Where } from './types';
 
-// TODO(config): move to AMBIENCE in config.ts (WP6).
-/** Emitters are re-picked at most this often (ms). */
-export const EMITTER_SCAN_MS = 250;
-/** A stopped emitter fades out over this (s); a started one fades in over the other. */
-export const EMITTER_FADE_OUT_SEC = 1;
-export const EMITTER_FADE_IN_SEC = 0.8;
-/** An idle vocal counts against the cap of `AMBIENCE.maxIdleVocals` for this long (ms). */
-export const IDLE_VOCAL_HOLD_MS = 2000;
-/** Distant shells play this much below the bed (dB). */
-export const SHELL_GAIN_DB = -6;
+// Tunables live in AMBIENCE (config.ts); the names are kept for the tests.
+export const EMITTER_SCAN_MS = AMBIENCE.emitterScanMs;
+export const EMITTER_FADE_OUT_SEC = AMBIENCE.emitterFadeOutSec;
+export const EMITTER_FADE_IN_SEC = AMBIENCE.emitterFadeInSec;
+export const IDLE_VOCAL_HOLD_MS = AMBIENCE.idleVocalHoldMs;
+export const SHELL_GAIN_DB = AMBIENCE.shellGainDb;
 /** The zone the distant shells belong to. */
 export const SHELL_ZONE = 'zone_trenches';
 
@@ -176,7 +172,7 @@ export class AmbienceManager {
     }
   }
 
-  private stopEmitters(fadeSec = EMITTER_FADE_OUT_SEC): void {
+  private stopEmitters(fadeSec: number = EMITTER_FADE_OUT_SEC): void {
     for (const a of this.emitters.values()) a.handle?.stop(fadeSec);
     this.emitters.clear();
   }

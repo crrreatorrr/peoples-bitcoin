@@ -68,9 +68,9 @@ export const CUES = {
 export type CueId = keyof typeof CUES;
 
 // ---------------------------------------------------------------------------------------------
-// Audio overhaul tunables (docs/audio/SOUND_ARCHITECTURE.md §2–§5). Nothing reads these yet:
-// the engine, loader, director and trigger packages (WP1–WP6) do. Decibels are negative for
-// "quieter"; times are in the unit their name says.
+// Audio overhaul tunables (docs/audio/SOUND_ARCHITECTURE.md §2–§5), read by the engine, loader,
+// director, ambience and trigger modules. Decibels are negative for "quieter"; times are in the
+// unit their name says.
 // ---------------------------------------------------------------------------------------------
 
 /** The five buses under master (§2.4). */
@@ -120,7 +120,14 @@ export const MIX = {
     pauseHz: 800,
     indoorHz: 1800,
     indoorMusicDb: -3,
+    /** Pausing sweeps the cutoff down to pauseHz over this (resume uses duck.releaseSec). */
+    pauseOnSec: 0.3,
   },
+  /**
+   * Corner (Hz) of the music high shelves: the engine's bus shelf and the music sink's per-track
+   * shelf both lift above it (the boss-p2 intensity lift while a p2 theme is missing).
+   */
+  musicShelfHz: 3000,
 } as const;
 
 /** Voice manager: caps, priorities and stealing (§2.5, §4.2, §4.3). */
@@ -205,13 +212,16 @@ export const LOADER = {
   bossPreloadTiles: 14,
   /** The director waits this long for a boss scope before skipping the intro logic. */
   bossReadyTimeoutMs: 8000,
+  /** A loop (bed, emitter) waits this long for its buffer before giving up; it can start again. */
+  loopReadyTimeoutMs: 60000,
   /** Fetch order, first wins. */
   scopeOrder: ['ui', 'boot', 'core', 'menu', 'zone', 'boss', 'combat'],
   /** Byte budgets for tests/audio-assets.test.ts (§5.2), `.ogg` sizes. */
   budgets: {
     uiBytes: 200_000,
     menuBytes: 850_000,
-    coreBytes: 800_000,
+    /** Raised from 800 KB (DECISIONS.md, audio overhaul): measured 1.68 MB, ~0.25 MB pending. */
+    coreBytes: 2_200_000,
     zoneBytes: 2_500_000,
     combatBytes: 650_000,
     bossSignatureBytes: 1_800_000,
@@ -275,6 +285,34 @@ export const MUSIC = {
   captainFleeTimeoutTicks: 40,
   /** The director's state log keeps this many lines. */
   logLines: 50,
+  /** A stinger with no `hitAtSec` in the manifest hits here (one bar of stg_boss_intro, 100 BPM). */
+  stingerHitDefaultSec: 2.4,
+  /** Stinger lengths (s) as generated, used until the loader reports the decoded duration. */
+  stingerLengthSec: {
+    stg_boss_intro: 4.69,
+    stg_boss_victory: 6.3,
+    stg_death: 5.24,
+    stg_defeat: 3.09,
+    stg_level_up: 3.63,
+    stg_quest_complete: 5.64,
+    stg_quest_start: 3.48,
+    stg_rare_drop: 5.94,
+    stg_the_way_out: 5.92,
+    stg_zone_discovered: 5.06,
+  } as Readonly<Record<string, number>>,
+  stingerLengthDefaultSec: 5,
+  /** `sfx_boss_riser` length: it is scheduled so its end lands on a p1 bar. */
+  riserSec: 2,
+  /** A missing p2 theme: p1 gets this lift instead (high shelf and gain), ramped over rampSec. */
+  intensityLift: { shelfDb: 3, gainDb: 1.5, rampSec: 0.5 },
+  /** The indoor low-pass and −3 dB ramp in and out over this. */
+  indoorRampSec: 1.5,
+  /** The final-blow duck slams in this fast. */
+  finalBlowAttackSec: 0.02,
+  /** Heartbeat loop fade-in. */
+  heartbeatFadeInSec: 0.2,
+  /** A track replaced by a new play of the same id fades out over this. */
+  replaceFadeSec: 0.05,
 } as const;
 
 /** Zone and region beds, emitters and idle vocals (§2.12). */
@@ -298,6 +336,15 @@ export const AMBIENCE = {
   shellMaxMs: 40000,
   /** The ranch house plays the yard bed this much quieter. */
   ranchHouseDb: -8,
+  /** Emitters are re-picked at most this often (ms). */
+  emitterScanMs: 250,
+  /** A stopped emitter fades out over this (s); a started one fades in over the other. */
+  emitterFadeOutSec: 1,
+  emitterFadeInSec: 0.8,
+  /** An idle vocal counts against the cap of `maxIdleVocals` for this long (ms). */
+  idleVocalHoldMs: 2000,
+  /** Distant shells play this much below the bed (dB). */
+  shellGainDb: -6,
 } as const;
 
 /** Animation-synced timing (§0 item 9, §2.10). Mirrors src/render/animate.ts. */
@@ -324,4 +371,51 @@ export const TIMING = {
   selfStepDb: -6,
   otherStepDb: -10,
   otherStepTiles: 10,
+  /** New ground items (a kill's loot) thud only this close to the listener. */
+  groundThudTiles: 8,
+  /** Closer than this to the listener, a new ground item is the player's own drop (stateDiff). */
+  ownTileTiles: 0.75,
+} as const;
+
+/** Before/after state diffs (stateDiff.ts). */
+export const AUDIO_DIFF = {
+  /** Ground items this close to the player (Chebyshev tiles) are tracked. */
+  groundRadiusTiles: 2,
+  /** A pickup takes the item from this close (the player stands on or next to it). */
+  pickupRadiusTiles: 1,
+} as const;
+
+/** UI sounds from state diffs (uiTriggers.ts) and menu sound gating (ui/menuSound.ts). */
+export const UI_SOUNDS = {
+  /** A whole-Ticket gain at least this big plays `ui.wallet_gain.big`. */
+  walletBigTickets: 100,
+  /** This many quests appearing in one diff is a state load (online sync), not a quest start. */
+  questSyncCount: 3,
+  /** Inventory stacks one deposit must empty to count as "deposit all". */
+  depositAllStacks: 2,
+  /** A menu close this soon after a Back press is part of it and plays nothing. */
+  backCloseMs: 250,
+  /** At most one hover tick per this many ms. */
+  hoverGapMs: 120,
+} as const;
+
+/** Dialogue voice blips (voiceBlips.ts). */
+export const VOICE_BLIPS = {
+  /** Most blips one dialogue line makes. */
+  max: 12,
+  /** Syllables per blip. */
+  syllables: 2,
+  /** Delay before the first blip, so it follows the box's open/next click. */
+  startMs: 90,
+  /** Extra pause after `,;:` and after `.!?`. */
+  commaMs: 70,
+  stopMs: 150,
+  /** ± this fraction of the gap, per blip. */
+  gapJitter: 0.12,
+  /** ± this fraction of playbackRate, fixed per NPC. */
+  npcRateSpread: 0.05,
+  /** ± dB per blip. */
+  gainJitterDb: 1,
+  /** A question's last blip rises by this fraction. */
+  questionRise: 0.1,
 } as const;

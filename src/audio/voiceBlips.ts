@@ -14,6 +14,7 @@
  *
  * Pure: no engine, no DOM. `uiTriggers.ts` calls `voiceLine` when the dialogue line changes.
  */
+import { VOICE_BLIPS } from './config';
 import type { TriggerCall } from './types';
 
 /** The timbres the manifest knows (`voice.blip.<timbre>` triggers, catalog.ui.ts). */
@@ -42,24 +43,17 @@ interface TimbreProfile {
   inflection: number;
 }
 
-// TODO(config): move the voice tunables below into src/audio/config.ts (VOICE_BLIPS).
+// Tunables live in VOICE_BLIPS (config.ts).
 /** Most blips one dialogue line makes. */
-export const BLIP_MAX = 12;
-/** Syllables per blip. */
-const BLIP_SYLLABLES = 2;
-/** Delay before the first blip, so it follows the box's open/next click. */
-const BLIP_START_MS = 90;
-/** Extra pause after `,;:` and after `.!?`. */
-const BLIP_COMMA_MS = 70;
-const BLIP_STOP_MS = 150;
-/** ± this fraction of the gap, per blip. */
-const BLIP_GAP_JITTER = 0.12;
-/** ± this fraction of playbackRate, fixed per NPC. */
-const BLIP_NPC_RATE_SPREAD = 0.05;
-/** ± dB per blip. */
-const BLIP_GAIN_JITTER_DB = 1;
-/** A question's last blip rises by this fraction. */
-const BLIP_QUESTION_RISE = 0.1;
+export const BLIP_MAX = VOICE_BLIPS.max;
+const BLIP_SYLLABLES = VOICE_BLIPS.syllables;
+const BLIP_START_MS = VOICE_BLIPS.startMs;
+const BLIP_COMMA_MS = VOICE_BLIPS.commaMs;
+const BLIP_STOP_MS = VOICE_BLIPS.stopMs;
+const BLIP_GAP_JITTER = VOICE_BLIPS.gapJitter;
+const BLIP_NPC_RATE_SPREAD = VOICE_BLIPS.npcRateSpread;
+const BLIP_GAIN_JITTER_DB = VOICE_BLIPS.gainJitterDb;
+const BLIP_QUESTION_RISE = VOICE_BLIPS.questionRise;
 const TIMBRE_PROFILES: Record<Timbre, TimbreProfile> = {
   authority_m: { rate: 0.92, gapMs: 105, gainDb: -2, inflection: 0.05 },
   authority_f: { rate: 1.12, gapMs: 95, gainDb: -2, inflection: 0.06 },

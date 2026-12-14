@@ -9,13 +9,13 @@
  * DOM-free (only `uiSound`), so tests can drive it.
  */
 import type { UiTrigger } from '../audio/catalog.ui';
+import { UI_SOUNDS } from '../audio/config';
 import { uiSound } from '../audio/uiSound';
 
-// TODO(config): move into src/audio/config.ts (UI_SOUNDS).
 /** A menu close this soon after a Back press is part of it and plays nothing. */
-const BACK_CLOSE_MS = 250;
+const BACK_CLOSE_MS = UI_SOUNDS.backCloseMs;
 /** At most one hover tick per this many ms. */
-const HOVER_GAP_MS = 120;
+const HOVER_GAP_MS = UI_SOUNDS.hoverGapMs;
 
 let serial = 0;
 let lastBackAt = -Infinity;
@@ -56,7 +56,7 @@ export class HoverGate {
   private last: unknown = null;
   private at = -Infinity;
 
-  constructor(private readonly gapMs = HOVER_GAP_MS) {}
+  constructor(private readonly gapMs: number = HOVER_GAP_MS) {}
 
   allow(target: unknown, now: number): boolean {
     if (target === this.last || now - this.at < this.gapMs) {

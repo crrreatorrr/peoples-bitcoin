@@ -9,7 +9,7 @@
 import type { Content } from '../sim/content';
 import type { EquipSlot } from '../sim/schemas';
 import { SPROTO_ID, type GameState, type SimEvent } from '../sim/state';
-import { VOICES } from './config';
+import { AUDIO_DIFF, VOICES } from './config';
 import type { TriggerCall } from './types';
 import { equipWeaponKind } from './weapons';
 
@@ -39,10 +39,8 @@ export interface AudioSnapshot {
   enemies: Record<string, string>;
 }
 
-/** Ground items this close to the player (Chebyshev tiles) are tracked. */
-const GROUND_RADIUS = 2; // TODO(config): AUDIO_DIFF.groundRadiusTiles
-/** A pickup takes the item from this close (the player stands on or next to it). */
-const PICKUP_RADIUS = 1; // TODO(config): AUDIO_DIFF.pickupRadiusTiles
+const GROUND_RADIUS = AUDIO_DIFF.groundRadiusTiles;
+const PICKUP_RADIUS = AUDIO_DIFF.pickupRadiusTiles;
 
 /** Head, body, legs and boots that clank (metal) rather than rustle (cloth). */
 const METAL_ARMOUR = /diamond|flak|kevlar|steel|hard_hat|combat_boots|gauntlet/;

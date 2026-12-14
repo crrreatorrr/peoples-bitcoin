@@ -11,7 +11,7 @@
  * The adapter is thin on purpose: `MusicSinkDeps` is all it needs from the engine, loader and
  * player, so it works against fakes and against whatever WP1 commits.
  */
-import { LOADER, MIX } from './config';
+import { LOADER, MIX, MUSIC } from './config';
 import {
   STINGER_LENGTH_DEFAULT_SEC,
   STINGER_LENGTH_SEC,
@@ -20,11 +20,10 @@ import {
 } from './director';
 import type { BusId, ManifestEntry, ScopeId, SfxGroup, TriggerCall } from './types';
 
-// TODO(config): move to MUSIC in config.ts (WP6).
-/** Corner frequency of the per-track high shelf (the p2 intensity lift). */
-export const SHELF_HZ = 3000;
+/** Corner frequency of the per-track high shelf (the p2 intensity lift); shared with the engine. */
+export const SHELF_HZ = MIX.musicShelfHz;
 /** A track replaced by a new play of the same id fades out over this. */
-export const REPLACE_FADE_SEC = 0.05;
+export const REPLACE_FADE_SEC = MUSIC.replaceFadeSec;
 
 // ── The few Web Audio shapes the sink uses (a real AudioContext satisfies them) ───────────
 
@@ -171,7 +170,7 @@ export class MusicSink {
         this.sfx(c.trigger, c.at);
         break;
       case 'loop':
-        this.loop(c.trigger, c.on, c.fadeSec, 'gainDb' in c ? c.gainDb : undefined);
+        this.loop(c.trigger, c.on, c.fadeSec, c.gainDb);
         break;
       case 'duck':
         if (c.bus === 'music') {

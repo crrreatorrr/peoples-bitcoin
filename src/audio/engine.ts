@@ -30,11 +30,10 @@ import {
 import type { AudioLike } from './sfx';
 import type { BusId, SfxGroup } from './types';
 
-// TODO(config): move to MIX in config.ts (WP6).
 /** Music high-shelf corner (Hz) for the boss-p2 "intensity lift" when a p2 theme is missing. */
-const MUSIC_SHELF_HZ = 3000;
+const MUSIC_SHELF_HZ = MIX.musicShelfHz;
 /** The pause low-pass sweeps down over this (seconds). */
-const PAUSE_LOWPASS_SEC = 0.3; // TODO(config)
+const PAUSE_LOWPASS_SEC = MIX.lowpass.pauseOnSec;
 /** Gestures that unlock (or, after an iOS interruption, resume) the context. */
 const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'touchend'] as const;
 

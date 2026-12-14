@@ -58,9 +58,8 @@ import {
 } from './sim/state';
 import { buyPrice } from './sim/terminal';
 import { entityActions } from './sim/tick';
-import { AUDIO } from './audio/config';
-import { cuesFor } from './audio/cues';
-import { browserAudioContext, loadAudioSettings, Sfx } from './audio/sfx';
+import { browserEngineContext, createAudioSystem } from './audio/system';
+import { buildTriggerContext, hitDelays } from './audio/triggers';
 import { createFrameLoop, crashGuard } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
@@ -92,7 +91,7 @@ import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
-import { buildSettingsPanel, type SoundControls } from './ui/settings';
+import { buildSettingsPanel } from './ui/settings';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
@@ -169,35 +168,18 @@ async function boot(): Promise<void> {
     controlsScreen.open();
   };
 
-  // Sound effects are synthesised; browsers keep them silent until the first click or key.
-  const audioStore = browserStorage();
-  const sfx = new Sfx(loadAudioSettings(audioStore), audioStore, browserAudioContext);
-  const unlockAudio = () => sfx.unlock();
+  // Sound (src/audio/system.ts): browsers keep it silent until the first click or key; that
+  // gesture also loads the audio runtime and the sound files. Until then, synth cues play.
+  const audio = createAudioSystem({
+    storage: browserStorage(),
+    makeContext: browserEngineContext,
+    doc: document,
+  });
+  const unlockAudio = () => audio.unlock();
   window.addEventListener('pointerdown', unlockAudio, { capture: true });
   window.addEventListener('keydown', unlockAudio, { capture: true });
-  const soundChanges = new EventTarget();
-  const sound: SoundControls = {
-    get volume() {
-      return sfx.volume;
-    },
-    get muted() {
-      return sfx.muted;
-    },
-    step: AUDIO.volumeStep,
-    setVolume: (v) => {
-      sfx.setVolume(v);
-      soundChanges.dispatchEvent(new Event('change'));
-    },
-    setMuted: (m) => {
-      sfx.setMuted(m);
-      soundChanges.dispatchEvent(new Event('change'));
-    },
-    onChange: (listener) => soundChanges.addEventListener('change', listener),
-    preview: () => {
-      sfx.unlock();
-      sfx.play('purchase');
-    },
-  };
+  window.addEventListener('gamepadconnected', unlockAudio);
+  const sound = audio.controls;
   const exchangeSettings = new ExchangeSettings({
     overlays,
     controls,
@@ -207,6 +189,7 @@ async function boot(): Promise<void> {
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
+  audio.screen('menu');
   const session: OnlineSession | null = await chooseOnline(content, bridge, clockNow, {
     show: takeMainMenuRequest(sessionStore()),
     settings: () => exchangeSettings.open('Exchange floor'),
@@ -227,7 +210,9 @@ async function boot(): Promise<void> {
   const local = online ? null : new LocalDriver(state, ctx, clockNow());
   const driver: GameDriver = online ?? local!;
   const queue = (intent: Intent) => {
-    if (!frozen) driver.queue(intent);
+    if (frozen) return;
+    audio.intent(intent);
+    driver.queue(intent);
   };
 
   const chat = new Chat($('#chatbox'), PRESIDENT_NAME, (text) => queue({ type: 'chat', text }));
@@ -294,6 +279,21 @@ async function boot(): Promise<void> {
   const cam = new OrbitCamera();
   const canvas = renderer.domElement;
   let view = new ZoneView(state, content, assets, cam.camera, canvas);
+  // The closures read `view` when called, so they follow zone rebuilds.
+  audio.attach({
+    state,
+    content,
+    positionOf: (id) => view.entities.positionOf(id),
+    listener: () => ({
+      x: view.entities.playerPosition.x,
+      z: view.entities.playerPosition.z,
+      yawRad: cam.yawRad,
+    }),
+    others: () => online?.replica.others,
+    meleeStrike: (id) => view.entities.meleeStrikeOf(id),
+    selfId: () => online?.replica.selfId,
+  });
+  audio.screen('game');
   const heads = new ChatHeads(renderer, assets);
   /** Offline pause (the game menu, the feedback window); online worlds never pause. */
   const pauseClock = new PauseClock(
@@ -562,6 +562,7 @@ async function boot(): Promise<void> {
       myName,
     );
     online.chat.add((c: ChatOut) => showChat(chat, c, myName));
+    online.chat.add((c: ChatOut) => audio.chat(c, online.replica.selfId));
     online.social.add((s) => {
       friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
@@ -574,9 +575,10 @@ async function boot(): Promise<void> {
       if (open && !trading) crumb('trade_open');
       trading = open;
     });
-    online.kicked.add((reason) =>
-      showKick(reason, { hub: () => bridge.exit('exit_to_hub'), controls: openControls }),
-    );
+    online.kicked.add((reason) => {
+      audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
+      showKick(reason, { hub: () => bridge.exit('exit_to_hub'), controls: openControls });
+    });
   }
   /** Right-click actions on another player. */
   const playerAction = (info: EntityInfo, action: string) => {
@@ -692,7 +694,7 @@ async function boot(): Promise<void> {
       },
     ],
   );
-  sidePanel.select('inventory');
+  sidePanel.select('inventory', false);
 
   // ── Game menu (Esc, the Menu orb, Menu on a controller) ───────────────────
   /** Main menu: save, then reload into world select (the main menu). Exit to Hub: as before. */
@@ -1035,7 +1037,24 @@ async function boot(): Promise<void> {
     let splashDelay = 0;
     // OSRS shows one XP drop per tick, with an icon for each skill.
     const xpThisTick = new Map<string, number>();
-    for (const cue of cuesFor(events)) sfx.play(cue);
+    // When each killing blow lands (melee strikes, shots, splashes): falls and bursts start then.
+    let killDelays: Map<string, number> | null = null;
+    const killDelay = (id: string) => {
+      killDelays ??= hitDelays(
+        events,
+        buildTriggerContext(
+          {
+            state,
+            content,
+            others: online?.replica.others,
+            meleeStrike: (aid) => view.entities.meleeStrikeOf(aid),
+          },
+          flight,
+          splashDelay,
+        ),
+      );
+      return killDelays.get(id) ?? flight.get(id) ?? 0;
+    };
     for (const e of events) {
       switch (e.type) {
         case 'message':
@@ -1112,7 +1131,7 @@ async function boot(): Promise<void> {
           break;
         }
         case 'death': {
-          const delay = flight.get(e.entityId) ?? 0;
+          const delay = killDelay(e.entityId);
           view.entities.markDeath(e.entityId, now + delay);
           if (e.entityId === state.selfId) {
             crumb('death', { zone: state.zone.id, x: state.player.pos.x, y: state.player.pos.y });
@@ -1151,6 +1170,7 @@ async function boot(): Promise<void> {
           break;
       }
     }
+    audio.tick(events, now, { flight, splashDelay });
     if (!online && events.some((e) => e.type === 'autosave' || e.type === 'zoneChanged'))
       hub.checkpoint();
     crumbTick();
@@ -1195,6 +1215,7 @@ async function boot(): Promise<void> {
         online,
         controls,
         pauseMenu,
+        audio,
       },
     });
   }
@@ -1204,6 +1225,7 @@ async function boot(): Promise<void> {
   // Returns whether the frame counts as good for the crash guard: offline, only a frame in which a
   // tick ran cleanly does, so a tick that always throws (one frame in ~36) still trips the panel.
   const step = (now: number): boolean => {
+    audio.setPaused(frozen || pauseClock.paused);
     if (frozen || pauseClock.paused) return true;
     const ticks = driver.advance(now);
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
@@ -1219,6 +1241,7 @@ async function boot(): Promise<void> {
       if (warning) {
         chat.add(warning, 'warning');
         hud.pulseHp();
+        audio.ui('ui.hp_low');
       }
     }
     if (godmode) applyGodmode(state);
@@ -1256,6 +1279,7 @@ async function boot(): Promise<void> {
       { yaw: both(keys.yaw, stick.yaw), pitch: both(keys.pitch, stick.pitch) },
       view.entities.playerPosition,
     );
+    audio.frame(now);
     cross.update(now);
     view.bursts.update(now);
     view.tracers.update(now);
@@ -1359,6 +1383,7 @@ async function boot(): Promise<void> {
     chat.add(`Godmode: ${GODMODE.tickets.toLocaleString('en-US')} Tickets.`, 'game');
   }
   requestAnimationFrame(frame);
+  audio.startWorld();
   // Every other zone's models, in the background. A model drawn as a placeholder meanwhile (a zone
   // entered early, or an id the zone walk missed) is swapped in by rebuilding the view once.
   void assets

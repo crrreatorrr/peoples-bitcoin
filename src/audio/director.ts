@@ -19,34 +19,15 @@ import type {
   SoundManifest,
 } from './types';
 
-// ── Tunables not in config.ts yet ─────────────────────────────────────────────────────────
-// TODO(config): move these to MUSIC in config.ts (WP6).
-/** A stinger with no `hitAtSec` in the manifest hits here (one bar of stg_boss_intro, 100 BPM). */
-export const STINGER_HIT_DEFAULT_SEC = 2.4;
-/** Stinger lengths (s) as generated, used until the loader reports the decoded duration. */
-export const STINGER_LENGTH_SEC: Readonly<Record<string, number>> = {
-  stg_boss_intro: 4.69,
-  stg_boss_victory: 6.3,
-  stg_death: 5.24,
-  stg_defeat: 3.09,
-  stg_level_up: 3.63,
-  stg_quest_complete: 5.64,
-  stg_quest_start: 3.48,
-  stg_rare_drop: 5.94,
-  stg_the_way_out: 5.92,
-  stg_zone_discovered: 5.06,
-};
-export const STINGER_LENGTH_DEFAULT_SEC = 5;
-/** `sfx_boss_riser` length: it is scheduled so its end lands on a p1 bar. */
-export const RISER_SEC = 2;
-/** A missing p2 theme: p1 gets this lift instead (high shelf and gain), ramped over this. */
-export const INTENSITY_LIFT = { shelfDb: 3, gainDb: 1.5, rampSec: 0.5 } as const;
-/** The indoor low-pass and −3 dB ramp in and out over this. */
-export const INDOOR_RAMP_SEC = 1.5;
-/** The final-blow duck slams in this fast. */
-export const FINAL_BLOW_ATTACK_SEC = 0.02;
-/** Heartbeat loop fade-in. */
-export const HEARTBEAT_FADE_IN_SEC = 0.2;
+// ── Tunables (MUSIC in config.ts; the names are kept for the tests) ─────────────────────
+export const STINGER_HIT_DEFAULT_SEC = MUSIC.stingerHitDefaultSec;
+export const STINGER_LENGTH_SEC: Readonly<Record<string, number>> = MUSIC.stingerLengthSec;
+export const STINGER_LENGTH_DEFAULT_SEC = MUSIC.stingerLengthDefaultSec;
+export const RISER_SEC = MUSIC.riserSec;
+export const INTENSITY_LIFT = MUSIC.intensityLift;
+export const INDOOR_RAMP_SEC = MUSIC.indoorRampSec;
+export const FINAL_BLOW_ATTACK_SEC = MUSIC.finalBlowAttackSec;
+export const HEARTBEAT_FADE_IN_SEC = MUSIC.heartbeatFadeInSec;
 /** Enemy whose final blow holds longer (MUSIC.captainFinalBlowMs) and who flees. */
 export const CAPTAIN_DEF_ID = 'enemy_captain_motion';
 /** Start fades for tracks that start on a downbeat (avoids a click). */
@@ -129,15 +110,10 @@ export function trackTableFromManifest(
 // ── Commands ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Everything the director emits: the P0 `MusicCommand`s plus three it needed beyond them
- * (WP6 folds them into types.ts): a per-track gain (the −3 dB explore duck under a combat layer,
- * the p2 intensity lift), a per-track high shelf (the lift) and a loop gain (the heartbeat).
+ * Everything the director emits: `MusicCommand` (types.ts), which includes the per-track gain
+ * and shelf and the loop gain the director needed beyond the P0 contract.
  */
-export type DirectorCommand =
-  | MusicCommand
-  | { kind: 'loop'; trigger: string; on: boolean; fadeSec: number; gainDb?: number }
-  | { kind: 'gain'; trackId: string; db: number; at: number; rampSec: number }
-  | { kind: 'shelf'; trackId: string; db: number; at: number; rampSec: number };
+export type DirectorCommand = MusicCommand;
 
 export interface MusicClock {
   /** Seconds on the AudioContext clock (a fake in tests). */

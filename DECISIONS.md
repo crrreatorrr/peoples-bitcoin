@@ -937,7 +937,8 @@ point, it was tuned with the plan's simulations (rebuilt outside the repo, as be
   open shop is hidden, and a shop with one kind of stock shows no tabs. Names and requirements
   are always visible; unmet requirements are red and the item is dimmed, never hidden.
 
-**Sound effects**
+**Sound effects** (superseded by "Audio overhaul" below: sound files, music and positional
+sound for others; the synth cues remain the fallback)
 
 - **Synthesised, no files.** `src/audio/cues.ts` turns a tick's `SimEvent`s into cue names and
   `src/audio/sfx.ts` plays each cue as a few Web Audio oscillator notes. Nothing to load, license
@@ -1396,7 +1397,6 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   stream Tickets. Not changed here (owner decision). Since the fix-all pass a cap refusal also
   puts a system line in chat saying the reward is paid later.
 
-
 ## Fix-all pass (2026-12-01)
 
 - **Kept quest rewards come back too.** Talking to a quest's giver after it is finished hands
@@ -1488,3 +1488,63 @@ WP6 folds these into the full audio section.
 - **Scopes keep the sound map's `boot`** (ui + core in one) and boss scopes use the music id
   (`boss:sludge_mother`); seven gameplay entries that had no scope got `boot`.
 - The terminal emitter's `obj_hatchery_terminal` (no such object) became `build_home_terminal`.
+
+## Audio overhaul (2026-12-14)
+
+docs/audio/SOUND_ARCHITECTURE.md is the design (§0.1 binding); this records what shipped and
+the choices the packages made.
+
+- **Layered eager/lazy.** `src/audio/system.ts` (main chunk) owns the engine (one AudioContext,
+  the music/ambience/sfx/ui/voice buses, limiter, ducks) and the synth `Sfx`. The first gesture
+  creates the context and loads `runtime.ts` with a dynamic `import()` (its own chunk): manifest,
+  loader, player, music director, ambience and every trigger map. Before that, or if the chunk or
+  the manifest fails, the old `cuesFor` synth cues play, so the game is never silent. No sound
+  file and no runtime chunk is requested before the first click (the e2e smoke test checks it).
+- **Manifest** is `src/audio/sound_manifest.json`, built from `docs/audio/manifest/*.json` by
+  `node scripts/build-sound-manifest.mjs`, not `assets.manifest.json` (hashed, validated
+  elsewhere). An entry is `new` (files), `planned` (no files yet: ElevenLabs generation is paused
+  at its daily limit; 81 such entries) or `synth`. A `planned` sound is silent, or plays its
+  `fallback` synth cue when it is the local player's own; it is never fetched. A build that adds
+  the files makes it live with no code change (the director's p2 themes included).
+- **Hierarchical triggers.** Code asks for names such as `step.grass.enemy_captain_motion`; the
+  manifest resolves the most specific claimed name up the dotted chain.
+- **Others are audible now, positionally** (reverses "only the local player's own sounds"):
+  other players', Sprotos' and enemies' attacks, hits, deaths and footsteps play through panners
+  (HRTF for bosses and close high-priority voices), at lower priority and gain than your own.
+- **Listener at the player** (the drawn, interpolated position), facing the camera yaw.
+- **No house tempo.** Every music loop carries its own `bpm/beatsPerBar/bars/loopSeconds`. The
+  combat layer is layered bar-synced only when its bpm and meter equal the explore track's;
+  otherwise the director crossfades over 1.5 s quantised to the explore track's next bar, and
+  back. Boss p2 starts at the p1 offset mod the p2 loop, snapped down to a bar.
+- **Missing boss p2 themes** (all eight are `planned`): the fight stays on p1 with an intensity
+  lift (high shelf +3 dB, +1.5 dB) and switches to the real p2 once it ships.
+- **Stingers** (`stg.*`, level up, quest, rare drop) go through the director, quantised to the
+  playing track's next beat, and duck the music, never themselves.
+- **Low-pass has one owner per cause:** the director sets low health and indoor regions; the
+  engine's pause cutoff combines with it by taking the lower one.
+- **No `navigator.audioSession` override**: the default category already mixes with other
+  audio; the engine handles `visibilitychange` and iOS `interrupted` itself.
+- **Fetch + decode, no media-element streaming**: the hub's Caddy answers Range requests with
+  200, and decoded buffers are needed for sample-accurate loops anyway. A decoded-memory cap
+  (LRU) and scopes (`boot`, `zone:<id>`, `boss:<id>`) bound it; a left zone keeps its buffers for
+  60 s. A live boss within 14 tiles preloads its scope.
+- **`boot` (ui + core) budget raised from 800 KB to 2.2 MB of `.ogg`:** measured 1.68 MB with
+  about 0.25 MB still pending generation. `LOADER.budgets.coreBytes` and the asset test agree.
+- **Every message regex has a copy-drift test** that runs the real sim and checks the line it
+  matches still exists (gathering, loot, locked portals, shop, errors, boss barks).
+- **Zone discovered** plays on a first visit only on a zone change (not on boot); there is no
+  world-enter stinger. The Trenches escape (first arrival outside) plays `stg.the_way_out` and
+  fades the loop in from silence.
+- **Portal sounds** come from the last interact target (`audio.intent`) when the zone change it
+  caused arrives within 30 s; walking or a teleport item clears it.
+- **Melee kills fall on the strike:** death falls and sludge bursts start at the killing blow's
+  landing time (`hitDelays`: melee strike, shot flight or shell splash), no longer at 0.
+- The teleport chamber's `.powered` emitter variant is unused (no powered state reaches the
+  client).
+- `sfx_heartbeat_loop.ogg` got 4 ms edge fades: its Opus encode clicked at the loop seam
+  (`npm run audio:check`).
+- Settings: per-channel levels (master, music, effects, ambience) stored with the old
+  `peoples-bitcoin.audio` key (old `{volume, muted}` still loads); each step previews
+  `ui.volume_tick` on that channel's bus.
+- Debug: `window.__game.audio.debug()` (DEV) returns the director state, tracks, the director
+  log, scopes, voice and loop counts and sound counts by load status.

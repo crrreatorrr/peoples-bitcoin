@@ -16,16 +16,13 @@
 import type { ChatOut } from '../net/protocol';
 import type { GameState, OpenInterface, SimEvent } from '../sim/state';
 import type { UiTrigger } from './catalog.ui';
+import { UI_SOUNDS } from './config';
 import type { TriggerCall } from './types';
 import { PLAYER_VOICE, voiceLine } from './voiceBlips';
 
-// TODO(config): move into src/audio/config.ts (UI_SOUNDS).
-/** A whole-Ticket gain at least this big plays `ui.wallet_gain.big`. */
-const WALLET_BIG_TICKETS = 100;
-/** This many quests appearing in one diff is a state load (online sync), not a quest start. */
-const QUEST_SYNC_COUNT = 3;
-/** Inventory stacks one deposit must empty to count as "deposit all". */
-const DEPOSIT_ALL_STACKS = 2;
+const WALLET_BIG_TICKETS = UI_SOUNDS.walletBigTickets;
+const QUEST_SYNC_COUNT = UI_SOUNDS.questSyncCount;
+const DEPOSIT_ALL_STACKS = UI_SOUNDS.depositAllStacks;
 
 /** `main.ts` plays this when the world kicks the player (`kicked`), via `audio.ui()`. */
 export const UI_DISCONNECT: UiTrigger = 'ui.disconnect';

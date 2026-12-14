@@ -9,7 +9,7 @@
  * `loop(id, where?)` returns a handle for beds and emitters (ambience) that starts as soon as the
  * buffer is decoded. Music tracks are built by WP2's music sink, which needs exact offsets.
  */
-import { SPATIAL, VOICES } from './config';
+import { LOADER, SPATIAL, VOICES } from './config';
 import type { AudioEngine, EngineContext } from './engine';
 import type { SoundIndex } from './manifest';
 import type { LoadStatus } from './loader';
@@ -19,9 +19,8 @@ import { distance2d, setPannerPosition, Spatializer, type SpatialVoice } from '.
 import type { ManifestEntry, TriggerCall, Where } from './types';
 import { jitter, ShuffleBag, VoiceManager, type Voice, type VoiceHandle } from './voices';
 
-// TODO(config): move to LOADER in config.ts (WP6).
 /** A loop waits this long for its buffer before giving up (it can be started again). */
-const LOOP_READY_TIMEOUT_MS = 60000;
+const LOOP_READY_TIMEOUT_MS = LOADER.loopReadyTimeoutMs;
 
 /** What the player needs of the loader. */
 export interface PlayerLoader {

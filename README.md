@@ -71,8 +71,15 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   Right-click a Treasury terminal and choose Exchange to turn Tickets into Verse (hub session).
 - **Settings → Exit to Hub** leaves for the hub (`VITE_HUB_URL`, default `/hub/`); the Settings
   tab also has Main menu, Controller settings and Full screen
-- **Settings → Sound:** on/off and Vol − / Vol + (remembered in this browser). Sound starts after
-  your first click or key press; the effects are synthesised, so there are no sound files.
+- **Settings → Sound:** on/off and − / + for Master, Music, Effects and Ambience (remembered in
+  this browser). Sound starts after your first click or key press, which also starts loading
+  the sound files; until they arrive, short synthesised cues play.
+- **Sound:** music per zone, with combat layers, boss themes in two phases, stingers and a
+  low-health heartbeat (`src/audio/director.ts`); ambience beds per region and positional world
+  emitters; 3D sound for everyone nearby (players, Sprotos, enemies). Sounds come from
+  `src/audio/sound_manifest.json` (built from `docs/audio/manifest/` by
+  `node scripts/build-sound-manifest.mjs`); `npm run audio:check` checks loudness and loop seams.
+  In a DEV build, `window.__game.audio.debug()` shows the music state and log.
 - **Wallet (top-left):** whole Tickets, then the part-Ticket of whichever source is closest to
   paying one ("+0.38 sales") and a thin bar for it. Loot, favors and sales each fill their own
   Ticket and are never added together; hover for all three.
@@ -201,7 +208,8 @@ src/
   assets/   character GLBs (Higgsfield), sprites and icons
   ui/       HTML overlay: ticker HUD, chat, inventory, skills, tooltips, context menu, world
             select, friends, quick-chat, trade
-  audio/    synthesised sound effects: sim events to cues, Web Audio notes, settings
+  audio/    sound: system.ts (facade, eager) and runtime.ts (lazy): engine, loader, player,
+            music director, ambience, trigger maps; synth cues as the fallback
   input/    mouse, keyboard and controller (padlogic.ts is the pure, tested part)
   server/   pure world host for online play (AOI, deltas, chat, trade, Tickets), bundled for Nakama
   net/      wire protocol, transports (hub realtime, in-page loopback), replica, jitter buffer
