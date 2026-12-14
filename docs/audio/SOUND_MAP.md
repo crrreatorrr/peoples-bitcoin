@@ -308,7 +308,7 @@ Totals: 304 sound ids (221 new, 79 planned, 4 existing), 382 files (×2 formats)
 | `sfx_sproto_special_taunt` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.taunt | planned |
 | `sfx_sproto_special_suppress` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.suppress | planned |
 | `sfx_spawn_squelch` | sfx/world | 1 |  | 30 | boot | yes | creature.respawn | planned |
-| `sfx_boss_captain_step` | sfx/boss | 3 |  | 60 | boss:captain_motion | yes | step.grass.enemy_captain_motion, step.dirt.enemy_captain_motion, step.stone.enemy_captain_motion, step.carpet.enemy_captain_motion, step.mud.enemy_captain_motion, step.wood.enemy_captain_motion, step.concrete.enemy_captain_motion | planned |
+| `sfx_boss_captain_step` | sfx/boss | 1 |  | 60 | boss:captain_motion | yes | step.grass.enemy_captain_motion, step.dirt.enemy_captain_motion, step.stone.enemy_captain_motion, step.carpet.enemy_captain_motion, step.mud.enemy_captain_motion, step.wood.enemy_captain_motion, step.concrete.enemy_captain_motion | planned |
 | `sfx_portal_ladder` | sfx/player | 1 |  | 70 | boot |  | world.portal.ladder | planned |
 | `sfx_portal_hatch` | sfx/player | 1 |  | 70 | boot |  | world.portal.hatch | planned |
 | `sfx_portal_boat` | sfx/player | 1 |  | 70 | boot |  | world.portal.boat | planned |

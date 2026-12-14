@@ -7499,7 +7499,7 @@
       "bus": "sfx",
       "group": "boss",
       "files": [],
-      "variants": 3,
+      "variants": 1,
       "loop": false,
       "priority": 60,
       "maxInstances": 3,
