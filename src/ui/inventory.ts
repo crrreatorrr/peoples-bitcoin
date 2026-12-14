@@ -6,6 +6,7 @@
  * Sell-1/5/10/All. "Use" selects the item; the next click uses it on something.
  * Changes go out as intents; the grid re-renders from state.
  */
+import { uiSound } from '../audio/uiSound';
 import type { Content } from '../sim/content';
 import type { ItemDef } from '../sim/schemas';
 import type { Inventory, Quantity } from '../sim/state';
@@ -113,6 +114,7 @@ export class InventoryPanel {
     this.el.addEventListener('dragstart', (e) => {
       const index = this.slotOf(e);
       if (index === null || !e.dataTransfer) return;
+      uiSound('ui.item_lift');
       e.dataTransfer.setData(DRAG_TYPE, String(index));
       e.dataTransfer.effectAllowed = 'move';
       this.tooltip.hide();
@@ -127,6 +129,7 @@ export class InventoryPanel {
       e.preventDefault();
       const to = Number(target.dataset.slot);
       if (from === to) return;
+      uiSound('ui.item_place');
       this.h.move(from, to);
       const preview = [...this.items];
       [preview[from], preview[to]] = [preview[to], preview[from]];
@@ -184,7 +187,10 @@ export class InventoryPanel {
       return [opt('Value', () => this.h.value(item.itemId)), ...sells, examine];
     }
     const main = primaryUse(def);
-    const use = opt('Use', () => this.h.select(index));
+    const use = opt('Use', () => {
+      uiSound('ui.select');
+      this.h.select(index);
+    });
     const drop = opt('Drop', () => this.h.drop(index));
     return main
       ? [opt(main.verb, () => this.h.use(index, main.kind)), use, drop, examine]

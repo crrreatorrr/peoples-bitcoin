@@ -3,6 +3,7 @@
  * minimap (XP counter toggle, Hitpoints, run), the XP counter, floating XP
  * drops and the level-up banner.
  */
+import { uiSound } from '../audio/uiSound';
 import { MOVEMENT, SUMMONING, UI } from '../config/balance';
 import { COIN_TICKER } from '../config/branding';
 import { walletFraction, walletFractionText } from '../game/hudFeedback';
@@ -58,6 +59,7 @@ export class Hud {
     this.xpButton.title = 'Toggle XP counter';
     this.xpButton.textContent = glyph('orb_xp');
     this.xpButton.addEventListener('click', () => {
+      uiSound(this.xpCounter.hidden ? 'ui.toggle_on' : 'ui.toggle_off');
       this.xpCounter.hidden = !this.xpCounter.hidden;
       this.xpButton.classList.toggle('on', !this.xpCounter.hidden);
     });
@@ -70,7 +72,10 @@ export class Hud {
     this.runOrb.className = 'orb orb-run';
     this.runOrb.title = 'Motion (run energy): toggle run';
     this.runOrb.append(span('orb-icon', glyph('orb_run')), this.runValue);
-    this.runOrb.addEventListener('click', onToggleRun);
+    this.runOrb.addEventListener('click', () => {
+      uiSound(this.runOrb.classList.contains('on') ? 'ui.toggle_off' : 'ui.toggle_on');
+      onToggleRun();
+    });
     this.specialOrb.className = 'orb orb-special';
     this.specialOrb.title = "Use your Sproto's special";
     this.specialOrb.append(span('orb-icon', glyph('orb_special')), this.specialValue);

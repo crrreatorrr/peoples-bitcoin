@@ -1,8 +1,10 @@
 /**
  * Quick-chat: a phrase menu from src/data/quickchat.json. Slot phrases (your
  * level in a skill, your combat level) are filled in by the server from your
- * real state, so the menu sends only the phrase id.
+ * real state, so the menu sends only the phrase id. The sent phrase's sound is the chat
+ * echo's (`ui.chat_send`, src/audio/uiTriggers.ts).
  */
+import { uiSound } from '../audio/uiSound';
 import quickchat from '../data/quickchat.json';
 import type { Content } from '../sim/content';
 
@@ -15,16 +17,18 @@ export class QuickChatMenu {
   ) {}
 
   open(anchor: HTMLElement): void {
+    if (!this.menu) uiSound('ui.menu_open_small');
     this.close();
     const menu = document.createElement('div');
     menu.className = 'quickchat-menu';
-    const show = (items: { label: string; run: () => void }[]) => {
+    const show = (items: { label: string; run: () => void; sound?: 'ui.page' | 'ui.back' }[]) => {
       menu.replaceChildren(
         ...items.map((item) => {
           const b = document.createElement('button');
           b.textContent = item.label;
           b.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (item.sound) uiSound(item.sound);
             item.run();
           });
           return b;
@@ -35,20 +39,22 @@ export class QuickChatMenu {
       show([
         ...quickchat.groups.map((g) => ({
           label: `${g.name} ›`,
+          sound: 'ui.page' as const,
           run: () =>
             show([
-              { label: '‹ Back', run: top },
+              { label: '‹ Back', run: top, sound: 'ui.back' },
               ...g.phrases.map((p) => ({
                 label: p.text.replace(/\{(\w+)\}/g, '…'),
+                sound: 'slot' in p && p.slot === 'skill' ? ('ui.page' as const) : undefined,
                 run: () => ('slot' in p && p.slot === 'skill' ? skills(p.id) : this.say(p.id)),
               })),
             ]),
         })),
-        { label: 'Close', run: () => this.close() },
+        { label: 'Close', run: () => this.close(), sound: 'ui.back' },
       ]);
     const skills = (id: string) =>
       show([
-        { label: '‹ Back', run: top },
+        { label: '‹ Back', run: top, sound: 'ui.back' },
         ...[...this.content.skills.values()].map((s) => ({
           label: s.name,
           run: () => this.say(`${id}:${s.id}`),

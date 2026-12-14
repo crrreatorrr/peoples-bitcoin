@@ -3,6 +3,7 @@
  * Equipment (OSRS paperdoll, Equipment Stats, Items Kept on Death) and
  * Summoning (the active Sproto and its special). Quests live in quests.ts.
  */
+import { uiSound } from '../audio/uiSound';
 import { DEATH, SUMMONING, TICK_MS } from '../config/balance';
 import { combatLevel } from '../sim/combat';
 import type { Content } from '../sim/content';
@@ -148,7 +149,11 @@ export class CombatTab {
     this.styles.className = 'style-buttons';
     this.retaliate.className = 'stone-btn retaliate-btn';
     this.retaliate.title = 'Fight back automatically when something attacks you';
-    this.retaliate.addEventListener('click', () => h.toggleRetaliate());
+    this.retaliate.addEventListener('click', () => {
+      const on = this.retaliate.classList.contains('active');
+      uiSound(on ? 'ui.toggle_off' : 'ui.toggle_on');
+      h.toggleRetaliate();
+    });
     this.el.append(this.weapon, this.level, this.styles, this.note, this.retaliate);
   }
 
@@ -177,7 +182,10 @@ export class CombatTab {
       btn.className = 'stone-btn style-btn';
       btn.textContent = style[0].toUpperCase() + style.slice(1);
       btn.title = STYLE_INFO[style];
-      btn.addEventListener('click', () => this.h.setStyle(style));
+      btn.addEventListener('click', () => {
+        if (!btn.classList.contains('active')) uiSound('ui.select');
+        this.h.setStyle(style);
+      });
       this.styleButtons.set(style, btn);
       return btn;
     });
@@ -266,7 +274,10 @@ export class EquipmentTab {
     btn.className = 'stone-btn equip-view-btn';
     btn.textContent = label;
     btn.title = title;
-    btn.addEventListener('click', () => this.show(view));
+    btn.addEventListener('click', () => {
+      uiSound('ui.page');
+      this.show(view);
+    });
     return btn;
   }
 
@@ -274,7 +285,10 @@ export class EquipmentTab {
     const btn = document.createElement('button');
     btn.className = 'stone-btn equip-back';
     btn.textContent = 'Back';
-    btn.addEventListener('click', () => this.show('worn'));
+    btn.addEventListener('click', () => {
+      uiSound('ui.back');
+      this.show('worn');
+    });
     return btn;
   }
 

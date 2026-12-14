@@ -1,9 +1,11 @@
 /**
  * Picks how this page plays. With a hub session (or `?net=loopback` for
  * development) the player sees world select and may join a world; otherwise,
- * or on "Play offline", the game runs standalone as before.
+ * or on "Play offline", the game runs standalone as before. Joining plays `ui.confirm`; a
+ * failed join `ui.error` (with world select's message).
  */
 import { realtimeFromSdk } from '@metaverse/hub-sdk';
+import { uiSound } from '../audio/uiSound';
 import { AWAKENING, START_ZONE_ID } from '../config/balance';
 import type { HubBridge } from '../hub/bridge';
 import { HubTransport } from '../net/hubTransport';
@@ -144,7 +146,9 @@ export async function chooseOnline(
   if (transport.kind === 'loopback' && !menu?.show) {
     const [only] = await transport.listWorlds();
     try {
-      return { driver: await join(content, transport, only.matchId, clock), world: only.world };
+      const driver = await join(content, transport, only.matchId, clock);
+      uiSound('ui.confirm');
+      return { driver, world: only.world };
     } catch {
       // Fall back to world select, which shows the error.
     }
@@ -162,8 +166,10 @@ export async function chooseOnline(
     try {
       const driver = await join(content, transport, choice.world.matchId, clock);
       select.close();
+      uiSound('ui.confirm');
       return { driver, world: choice.world.world };
     } catch (err) {
+      uiSound('ui.error');
       message = joinMessage(err instanceof Error ? err.message : String(err));
     }
   }

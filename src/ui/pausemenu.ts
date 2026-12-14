@@ -1,3 +1,4 @@
+import { uiSound } from '../audio/uiSound';
 import { brassButton, ExchangeDesk } from './exchangeDesk';
 import { standardButtons, type StandardActions } from './menuOptions';
 import type { Overlay, OverlayStack } from './overlay';
@@ -46,6 +47,7 @@ export class PauseMenu implements Overlay {
     if (!this.deps.leaveWarning) return run();
     this.open();
     this.leave = run;
+    uiSound('ui.warning');
     this.show('confirm');
   }
 
@@ -76,7 +78,7 @@ export class PauseMenu implements Overlay {
         [
           brassButton('Return to world', () => this.close(), 'resume'),
           brassButton('Settings', () => this.deps.settings(), 'settings'),
-          brassButton('Leave world', () => this.show('destinations'), 'destinations'),
+          brassButton('Leave world', () => this.show('destinations'), 'destinations', 'ui.page'),
         ],
         actions.slice(2),
         online ? 'Your world keeps running while this menu is open.' : '',
@@ -85,7 +87,10 @@ export class PauseMenu implements Overlay {
       this.desk.page(
         'Leave world',
         seal,
-        [...actions.slice(0, 2), brassButton('Stay in world', () => this.show('menu'), 'stay')],
+        [
+          ...actions.slice(0, 2),
+          brassButton('Stay in world', () => this.show('menu'), 'stay', 'ui.back'),
+        ],
         [],
       );
     } else {
@@ -93,8 +98,8 @@ export class PauseMenu implements Overlay {
         'Leave world?',
         seal,
         [
-          brassButton('Stay', () => this.show('destinations'), 'stay'),
-          brassButton('Leave', () => this.leave?.(), 'leave'),
+          brassButton('Stay', () => this.show('destinations'), 'stay', 'ui.back'),
+          brassButton('Leave', () => this.leave?.(), 'leave', 'ui.confirm'),
         ],
         [],
         this.deps.leaveWarning ?? '',

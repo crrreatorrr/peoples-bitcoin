@@ -5,7 +5,10 @@
  *
  * Stock is sorted into tabs (weapons, armor, tools...). Each item shows its name,
  * its price and the skill level it needs; items the player can't use yet are dimmed.
+ * Open, close, buy, sell and "not enough Tickets" sounds come from the state diff and the sim's
+ * messages (src/audio/uiTriggers.ts); the window itself plays tabs and local refusals.
  */
+import { uiSound } from '../audio/uiSound';
 import type { Content } from '../sim/content';
 import type { MenuOption } from './contextmenu';
 import { requirements, SHOP_CATEGORIES, shopCategory, type ShopCategoryId } from './shopCategories';
@@ -80,7 +83,10 @@ export class TerminalWindow {
       const tab = document.createElement('button');
       tab.className = 'terminal-tab';
       tab.textContent = c.name;
-      tab.addEventListener('click', () => this.showCategory(c.id));
+      tab.addEventListener('click', () => {
+        if (!tab.classList.contains('on')) uiSound('ui.tab');
+        this.showCategory(c.id);
+      });
       this.tabButtons.set(c.id, tab);
       this.tabs.append(tab);
     }
@@ -135,9 +141,10 @@ export class TerminalWindow {
               target: def.name,
               targetKind: 'item' as const,
               run: () => {
-                if (this.status === 'offline') h.message('Offline');
-                else if (this.status === 'pending') h.message('Purchase pending');
-                else h.buy(def.id, q);
+                if (this.status === 'offline' || this.status === 'pending') {
+                  uiSound('ui.error_soft');
+                  h.message(this.status === 'offline' ? 'Offline' : 'Purchase pending');
+                } else h.buy(def.id, q);
               },
             })),
             {

@@ -3,7 +3,12 @@
  * from (click 1, right-click for 5 / 10 / All), Accept and Decline; any change
  * resets both accepts. Confirm: a read-only list with each side's Terminal
  * value as a scam check. Items only, never Tickets.
+ *
+ * Sounds: the window opening, the other side accepting, and your own presses. Requests,
+ * changed offers, completion and declines are trade notices on the chat channel
+ * (src/audio/uiTriggers.ts `chatTriggers`).
  */
+import { uiSound } from '../audio/uiSound';
 import type { Content } from '../sim/content';
 import type { Inventory } from '../sim/state';
 import type { TradeIn, TradeOut } from '../net/protocol';
@@ -29,6 +34,12 @@ export class TradeWindow {
   }
 
   update(t: TradeOut): void {
+    const before = this.current;
+    if (t.stage === 'offer' || t.stage === 'confirm') {
+      if (!before) uiSound('ui.trade_open');
+      else if (t.accepted.them && !before.accepted.them) uiSound('ui.trade_other_accepted');
+      else if (t.stage === 'confirm' && before.stage === 'offer') uiSound('ui.page');
+    }
     if (t.stage === 'closed' || t.stage === 'request') {
       if (t.stage === 'closed') {
         this.current = null;
@@ -70,10 +81,16 @@ export class TradeWindow {
     actions.className = 'trade-actions';
     const accept = document.createElement('button');
     accept.textContent = 'Accept';
-    accept.addEventListener('click', () => this.send({ op: 'accept' }));
+    accept.addEventListener('click', () => {
+      uiSound('ui.confirm');
+      this.send({ op: 'accept' });
+    });
     const decline = document.createElement('button');
     decline.textContent = 'Decline';
-    decline.addEventListener('click', () => this.send({ op: 'decline' }));
+    decline.addEventListener('click', () => {
+      uiSound('ui.back');
+      this.send({ op: 'decline' });
+    });
     actions.append(accept, decline);
     const children: HTMLElement[] = [title, cols, status, actions];
     if (t.stage === 'offer') children.splice(2, 0, this.bag());
@@ -96,7 +113,10 @@ export class TradeWindow {
       if (changed) li.className = 'changed';
       if (removable) {
         li.title = 'Click to remove';
-        li.addEventListener('click', () => this.send({ op: 'remove', index: i, qty: 'all' }));
+        li.addEventListener('click', () => {
+          uiSound('ui.item_lift');
+          this.send({ op: 'remove', index: i, qty: 'all' });
+        });
       }
       ul.append(li);
     });
@@ -115,9 +135,13 @@ export class TradeWindow {
       if (!item) return;
       const li = document.createElement('li');
       li.textContent = s.qty > 1 ? `${item.name} × ${s.qty.toLocaleString('en-US')}` : item.name;
-      li.addEventListener('click', () => this.send({ op: 'offer', slot, qty: 1 }));
+      li.addEventListener('click', () => {
+        uiSound('ui.item_place');
+        this.send({ op: 'offer', slot, qty: 1 });
+      });
       li.addEventListener('contextmenu', (e) => {
         e.preventDefault();
+        uiSound('ui.item_place');
         this.send({ op: 'offer', slot, qty: 'all' });
       });
       ul.append(li);

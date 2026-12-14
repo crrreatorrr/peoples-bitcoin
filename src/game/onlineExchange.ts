@@ -3,7 +3,11 @@
  * so the client asks the hub to exchange with the live session (as the Verse Exchange expects),
  * then asks the world to re-read the balance (OP.WALLET). The world never trusts the client's
  * number: it reads the hub.
+ *
+ * Sounds: `shop.exchange_complete` on success, `shop.denied` when Tickets or today's limit run
+ * short, `ui.error_soft` for "pending" or a lost answer, `ui.error` for any other failure.
  */
+import { uiSound } from '../audio/uiSound';
 import { TICKETS } from '../config/balance';
 import { errorCode, type HubBridge } from '../hub/bridge';
 import type { GameState, MessageKind } from '../sim/state';
@@ -41,16 +45,19 @@ export class OnlineExchange {
 
   async request(tickets: number): Promise<void> {
     if (!this.available()) {
+      uiSound('ui.error_soft');
       this.say('The exchange needs the hub.');
       return;
     }
     if (this.isPending()) {
+      uiSound('ui.error_soft');
       this.say('Exchange pending');
       return;
     }
     const amount = Math.floor(tickets / TICKETS.exchangeStep) * TICKETS.exchangeStep;
     if (amount < TICKETS.exchangeStep || amount > TICKETS.exchangeMax) return;
     if (amount > this.state.player.currencies.tickets) {
+      uiSound('shop.denied');
       this.say('Not enough Tickets.');
       return;
     }
@@ -65,6 +72,7 @@ export class OnlineExchange {
         this.announced.add(result.receiptId);
       }
       const verse = Math.floor(amount / TICKETS.exchangeStep);
+      uiSound('shop.exchange_complete');
       this.say(
         `You exchange ${amount.toLocaleString('en-US')} Tickets for ${verse} Verse.`,
         'game',
@@ -75,6 +83,7 @@ export class OnlineExchange {
       // A lost answer may have gone through: keep the key so a retry cannot pay twice.
       if (LOST.has(code)) this.pending = { key, tickets: amount, inflight: false };
       else this.pending = null;
+      uiSound(exchangeFailSound(code));
       this.say(exchangeMessage(code), 'warning');
     } finally {
       this.refreshWallet();
@@ -84,6 +93,13 @@ export class OnlineExchange {
 
 /** No answer came back (hub-sdk 0.12 gives up with `timeout`): the exchange may have happened. */
 const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
+
+/** The sound for a failed exchange: short of Tickets or the cap, no answer, or anything else. */
+export function exchangeFailSound(code: string): 'shop.denied' | 'ui.error_soft' | 'ui.error' {
+  if (code === 'insufficient_tickets' || code.endsWith('_cap')) return 'shop.denied';
+  if (LOST.has(code)) return 'ui.error_soft';
+  return 'ui.error';
+}
 
 function exchangeMessage(code: string): string {
   if (code === 'insufficient_tickets') return 'Not enough Tickets.';

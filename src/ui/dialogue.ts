@@ -5,7 +5,12 @@
  * continuing shows the next page, and only the last one sends a continue intent. Like OSRS, the
  * NPC's chat head sits on the left and the player's on the right when they reply,
  * and choices appear as "Select an Option" (click, or press 1-5).
+ *
+ * Sounds: opening plays `ui.dlg_open` (or `ui.dlg_options` for a menu), a continue press
+ * `ui.dlg_next`, a choice `ui.select`, and a close the player didn't press for `ui.dlg_close`.
+ * The speakers' gibberish voices come from the dialogue state diff (src/audio/uiTriggers.ts).
  */
+import { uiSound } from '../audio/uiSound';
 export interface DialogueLine {
   key: string;
   speaker: string;
@@ -84,6 +89,7 @@ export class DialogueBox {
     if (!this.isOpen || this.waiting || index < 0 || index >= this.options) return false;
     this.waiting = true;
     this.el.classList.add('waiting');
+    uiSound('ui.select');
     this.onChoose(index);
     return true;
   }
@@ -91,6 +97,7 @@ export class DialogueBox {
   /** Shows the next page of a long line, else advances one line; extra presses before the next tick are ignored. */
   continue(): void {
     if (!this.isOpen || this.waiting || this.options > 0) return;
+    uiSound('ui.dlg_next');
     if (this.nextPageText) {
       this.unreadText = this.nextPageText;
       this.showPage();
@@ -105,11 +112,19 @@ export class DialogueBox {
     const key = line?.key ?? '';
     if (key === this.key) return;
     this.key = key;
+    // A press (continue or a choice) already made its sound; the line it brings stays quiet.
+    const answered = this.waiting;
+    const wasOpen = this.isOpen;
     this.waiting = false;
     this.el.classList.remove('waiting');
     if (!line && this.isOpen) this.closedAt = performance.now();
     this.el.hidden = !line;
-    if (!line) return;
+    if (!line) {
+      if (wasOpen && !answered) uiSound('ui.dlg_close');
+      return;
+    }
+    if (!wasOpen) uiSound(line.options?.length ? 'ui.dlg_options' : 'ui.dlg_open');
+    else if (line.options?.length && !answered) uiSound('ui.dlg_options');
     this.el.classList.toggle('player', line.player === true);
     this.head.hidden = !line.portrait;
     if (line.portrait) this.head.src = line.portrait;
