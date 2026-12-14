@@ -91,7 +91,7 @@ import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
-import { buildSettingsPanel } from './ui/settings';
+import { buildSettingsPanel, scheduleSoundHint } from './ui/settings';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
@@ -174,11 +174,11 @@ async function boot(): Promise<void> {
     storage: browserStorage(),
     makeContext: browserEngineContext,
     doc: document,
+    // `?audiolog=1`: music transitions in `window.__audioLog` (production builds too).
+    log: new URLSearchParams(location.search).get('audiolog') === '1',
   });
-  const unlockAudio = () => audio.unlock();
-  window.addEventListener('pointerdown', unlockAudio, { capture: true });
-  window.addEventListener('keydown', unlockAudio, { capture: true });
-  window.addEventListener('gamepadconnected', unlockAudio);
+  // The engine listens for the unlocking gesture itself (document pointer/key/touch events, one
+  // path); a controller press is polled in the frame loop (`pollGamepads`).
   const sound = audio.controls;
   const exchangeSettings = new ExchangeSettings({
     overlays,
@@ -279,16 +279,19 @@ async function boot(): Promise<void> {
   const cam = new OrbitCamera();
   const canvas = renderer.domElement;
   let view = new ZoneView(state, content, assets, cam.camera, canvas);
-  // The closures read `view` when called, so they follow zone rebuilds.
+  // The closures read `view` when called, so they follow zone rebuilds. The listener is read
+  // every frame: one object, refilled.
+  const audioListener = { x: 0, z: 0, yawRad: 0 };
   audio.attach({
     state,
     content,
     positionOf: (id) => view.entities.positionOf(id),
-    listener: () => ({
-      x: view.entities.playerPosition.x,
-      z: view.entities.playerPosition.z,
-      yawRad: cam.yawRad,
-    }),
+    listener: () => {
+      audioListener.x = view.entities.playerPosition.x;
+      audioListener.z = view.entities.playerPosition.z;
+      audioListener.yawRad = cam.yawRad;
+      return audioListener;
+    },
     others: () => online?.replica.others,
     meleeStrike: (id) => view.entities.meleeStrikeOf(id),
     selfId: () => online?.replica.selfId,
@@ -419,6 +422,19 @@ async function boot(): Promise<void> {
     () => queue({ type: 'toggleRun' }),
     () => queue({ type: 'special' }),
   );
+  // A controller player whose sound never started (a pad press is not a browser gesture) gets one
+  // "click or press any key" banner after a few seconds.
+  scheduleSoundHint({
+    contextState: () => audio.contextState(),
+    padConnected: () => {
+      try {
+        return [...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected === true);
+      } catch {
+        return false; // a permissions policy can forbid the Gamepad API
+      }
+    },
+    show: (text) => hud.banner(text),
+  });
   const minimap = new Minimap($('#minimap'), content, assets, {
     walk: (tile) => walk(tile, false), // OSRS shows only the minimap flag
     faceNorth: () => cam.faceNorth(),
@@ -806,6 +822,9 @@ async function boot(): Promise<void> {
   );
   /** Esc (and B on a controller): close windows, drop a pending "Use", back to Inventory. */
   const escapeAll = () => {
+    // One Escape, one sound: a closing window plays its close sound, so the switch back to the
+    // inventory tab is then silent; with no window open the tab switch keeps its click.
+    const closing = windowOpen();
     usingSlot = null;
     bank.close();
     terminal.close();
@@ -813,7 +832,7 @@ async function boot(): Promise<void> {
     buildWindow.close();
     guide.close();
     journal.close();
-    sidePanel.select('inventory');
+    sidePanel.select('inventory', !closing);
   };
   window.addEventListener('keydown', (e) => {
     if (overlays.isOpen) return; // the game menu or Controller settings has the keyboard
@@ -1280,6 +1299,7 @@ async function boot(): Promise<void> {
       view.entities.playerPosition,
     );
     audio.frame(now);
+    audio.pollGamepads();
     cross.update(now);
     view.bursts.update(now);
     view.tracers.update(now);

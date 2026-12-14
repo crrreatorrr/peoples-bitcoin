@@ -172,8 +172,9 @@ describe('audio system: the runtime path', () => {
     audio.screen('menu');
     audio.unlock();
     expect(await audio.ready()).toBe(true);
-    expect(audio.debug().state).toBe('menu');
-    expect(audio.debug().log.join('\n')).toMatch(/menu/);
+    // The title track's fetch never settles here: the director waits for it on the menu instead
+    // of entering `menu` with nothing to play (tests/audio-robustness.test.ts covers the rest).
+    expect(audio.debug().state).toBe('silent');
 
     audio.attach(world(state));
     audio.screen('game');

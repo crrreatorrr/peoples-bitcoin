@@ -95,11 +95,27 @@ export interface AudioRuntime {
   debug(): Omit<AudioDebug, 'runtime' | 'context' | 'screen' | 'paused' | 'errors'>;
 }
 
+/** One `?audiolog=1` entry (`window.__audioLog`): a music transition or modifier change. */
+export interface AudioLogEntry {
+  /** AudioContext seconds. */
+  t: number;
+  from: string;
+  to: string;
+  reason: string;
+}
+
 /** What the runtime gets from the facade. */
 export interface RuntimeDeps {
   engine: AudioEngine;
   sfx: Sfx;
   warn: (msg: string) => void;
+  /** With `?audiolog=1`: the runtime appends director transitions here. */
+  log?: AudioLogEntry[] | null;
+}
+
+/** The part of a `Gamepad` the unlock poll reads. */
+export interface PadLike {
+  readonly buttons: ArrayLike<{ readonly pressed: boolean }>;
 }
 
 /** `createRuntime` from `runtime.ts`; null when the manifest is invalid (synth only). */
@@ -113,6 +129,10 @@ export interface AudioSystemOptions {
   loadRuntime?: () => Promise<CreateRuntime>;
   /** Default: a DEV-only `console.warn` (never `console.error`). */
   warn?: (msg: string) => void;
+  /** `?audiolog=1`: keep a structured music log in `window.__audioLog` (any build). */
+  log?: boolean;
+  /** Default: `navigator.getGamepads()`. Tests inject pads. */
+  getGamepads?: () => ArrayLike<PadLike | null> | null;
 }
 
 export interface AudioSystem {
@@ -137,12 +157,29 @@ export interface AudioSystem {
   ui(trigger: string, opts?: UiSoundOptions): void;
   /** The online chat channel (PM in, trade, friends). */
   chat(c: ChatOut, selfId?: string): void;
+  /**
+   * Call every frame: until the sound runs, a controller button press (a new press, not a held
+   * one) tries to unlock it. Browsers may not count it as a gesture: then nothing happens and the
+   * next click or key does it. Cheap, and a no-op once the context runs.
+   */
+  pollGamepads(): void;
   debug(): AudioDebug;
+  /**
+   * The AudioContext's state: `none` before the first gesture, then `suspended`, `running`,
+   * `interrupted` (iOS) or `closed`. Cheap; for the controller sound hint (ui/settings.ts).
+   */
+  contextState(): string;
   /** Resolves when the runtime has loaded (true) or failed / is synth-only (false). Tests, QA. */
   ready(): Promise<boolean>;
 }
 
 const ERROR_LINES = 20;
+
+function browserGamepads(): ArrayLike<PadLike | null> | null {
+  const nav = globalThis.navigator as unknown as
+    { getGamepads?: () => ArrayLike<PadLike | null> } | undefined;
+  return nav?.getGamepads ? nav.getGamepads() : null;
+}
 
 function defaultWarn(msg: string): void {
   if (import.meta.env?.DEV) console.warn(`[audio] ${msg}`);
@@ -189,6 +226,17 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
   const sfx = new Sfx(engine);
   const loadRuntime =
     opts.loadRuntime ?? (() => import('./runtime').then((m) => m.createRuntime as CreateRuntime));
+  const getGamepads = opts.getGamepads ?? browserGamepads;
+  let padDown = false;
+  let log: AudioLogEntry[] | null = null;
+  if (opts.log) {
+    log = [];
+    try {
+      (globalThis as unknown as { __audioLog?: AudioLogEntry[] }).__audioLog = log;
+    } catch {
+      // No global: the log is still in debug().
+    }
+  }
 
   let runtime: AudioRuntime | null = null;
   let status: AudioDebug['runtime'] = 'idle';
@@ -203,15 +251,17 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
     status = 'loading';
     readyPromise = loadRuntime()
       .then((create) => {
-        const rt = create({ engine, sfx, warn });
+        const rt = create({ engine, sfx, warn, log });
         if (!rt) {
           status = 'synth-only';
           return false;
         }
-        // Replay what happened while the chunk loaded.
-        if (world) rt.attach(world);
-        if (started) rt.startWorld();
-        if (screenSet) rt.screen(screenNow);
+        // Replay what happened while the chunk loaded. Each step is guarded on its own: one
+        // failing replay must not throw the whole runtime away.
+        const w = world;
+        if (w) guard('attach', () => rt.attach(w), undefined);
+        if (started) guard('startWorld', () => rt.startWorld(), undefined);
+        if (screenSet) guard('screen', () => rt.screen(screenNow), undefined);
         runtime = rt;
         status = 'ready';
         return true;
@@ -246,7 +296,7 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
     step: AUDIO.volumeStep,
     setVolume: (v) => guard('setVolume', () => engine.setVolume(v), undefined),
     setMuted: (m) => guard('setMuted', () => engine.setMuted(m), undefined),
-    onChange: (listener) => void engine.onChange(listener),
+    onChange: (listener) => guard('onChange', () => void engine.onChange(listener), undefined),
     preview: (channel) =>
       guard(
         'preview',
@@ -258,7 +308,7 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
         },
         undefined,
       ),
-    level: (channel) => engine.level(channel),
+    level: (channel) => guard('level', () => engine.level(channel), 1),
     setLevel: (channel, level) =>
       guard('setLevel', () => engine.setLevel(channel, level), undefined),
   };
@@ -308,6 +358,35 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
     chat(c, selfId) {
       if (runtime) guard('chat', () => runtime!.chat(c, selfId), undefined);
     },
+    pollGamepads() {
+      if (engine.running) {
+        padDown = false;
+        return;
+      }
+      guard(
+        'pollGamepads',
+        () => {
+          const pads = getGamepads();
+          let down = false;
+          if (pads) {
+            for (let i = 0; i < pads.length && !down; i++) {
+              const b = pads[i]?.buttons;
+              if (!b) continue;
+              for (let j = 0; j < b.length; j++) {
+                if (b[j]?.pressed) {
+                  down = true;
+                  break;
+                }
+              }
+            }
+          }
+          // A new press only: resume() is not retried every frame while a button is held.
+          if (down && !padDown) engine.unlock();
+          padDown = down;
+        },
+        undefined,
+      );
+    },
     debug() {
       const base = {
         runtime: status,
@@ -333,6 +412,9 @@ export function createAudioSystem(opts: AudioSystemOptions): AudioSystem {
       };
       const rt = runtime ? guard('debug', () => runtime!.debug(), empty) : empty;
       return { ...base, ...rt };
+    },
+    contextState() {
+      return guard('contextState', () => engine.context?.state ?? 'none', 'none');
     },
     ready() {
       return readyPromise ?? Promise.resolve(false);

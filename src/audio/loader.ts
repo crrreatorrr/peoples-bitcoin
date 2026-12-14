@@ -69,9 +69,16 @@ export function browserSaveData(): boolean {
   }
 }
 
-/** What decoding needs of a context. */
+/**
+ * What decoding needs of a context. Old Safari only has the callback form and returns undefined;
+ * the loader passes both callbacks and also listens to the promise when there is one.
+ */
 export interface DecodeContext {
-  decodeAudioData(data: ArrayBuffer): Promise<AudioBuffer>;
+  decodeAudioData(
+    data: ArrayBuffer,
+    success?: (buffer: AudioBuffer) => void,
+    error?: (err: unknown) => void,
+  ): Promise<AudioBuffer> | void;
 }
 
 export interface FetchResponseLike {
@@ -99,6 +106,11 @@ export interface LoaderOptions {
   /** Stereo-equivalent seconds. */
   decodedMaxSec?: number;
   zoneGraceMs?: number;
+  /**
+   * Sound ids whose buffers something holds outside `markPlaying` (the music sink's tracks,
+   * playing or about to start). Never evicted. Read only when the cap is exceeded.
+   */
+  inUse?: () => Iterable<string>;
 }
 
 export type LoadStatus = 'missing' | 'idle' | 'loading' | 'ready' | 'failed';
@@ -152,6 +164,7 @@ export class SoundLoader {
   private readonly maxParallel: number;
   private readonly decodedMaxSec: number;
   private readonly zoneGraceMs: number;
+  private readonly inUse: (() => Iterable<string>) | null;
 
   private readonly entries = new Map<string, EntryState>();
   private readonly refs = new Map<string, number>();
@@ -178,6 +191,7 @@ export class SoundLoader {
     this.maxParallel = opts.maxParallel ?? LOADER.maxParallel;
     this.decodedMaxSec = opts.decodedMaxSec ?? LOADER.decodedMaxSec;
     this.zoneGraceMs = opts.zoneGraceMs ?? LOADER.zoneGraceMs;
+    this.inUse = opts.inUse ?? null;
     for (const entry of this.index.entries) {
       const es: EntryState = {
         entry,
@@ -308,6 +322,12 @@ export class SoundLoader {
   markPlaying(id: string, variant: number, delta: 1 | -1): void {
     const v = this.entries.get(id)?.variants[variant];
     if (v) v.playing = Math.max(0, v.playing + delta);
+  }
+
+  /** The data saver skips this id: it never loads (music, beds, the menu scope). */
+  skips(id: string): boolean {
+    const es = this.entries.get(id);
+    return !!es && this.skipped(es.entry);
   }
 
   /** Loads an entry now (ahead of scopes), without waiting. */
@@ -465,13 +485,25 @@ export class SoundLoader {
       v.lastUsed = ++this.useTick;
       this.decoded += costSec(buf);
       this.settle(v.entry, true);
-      this.evict();
+      // Never the buffer just decoded: its waiters have not run yet.
+      this.evict(v);
     };
     const bad = () => {
       if (v.gen === gen && v.state === 'decoding') this.retryOrFail(v);
     };
+    // Both forms: the callbacks (old Safari) and the promise. The state check makes the second
+    // answer a no-op; a throw inside `ok` never becomes an unhandled rejection.
+    const okSafe = (buf: AudioBuffer) => {
+      try {
+        ok(buf);
+      } catch {
+        // Best effort: the buffer stays ready.
+      }
+    };
     try {
-      ctx.decodeAudioData(bytes).then(ok, bad);
+      const p = ctx.decodeAudioData(bytes, okSafe, bad);
+      if (p && typeof (p as Promise<AudioBuffer>).then === 'function')
+        (p as Promise<AudioBuffer>).then(okSafe, bad);
     } catch {
       bad();
     }
@@ -524,20 +556,56 @@ export class SoundLoader {
     for (const v of es.variants) if (v.playing === 0) this.unloadVariant(v);
   }
 
-  /** Over the cap: drop least-recently-used buffers that are not playing and not in a held scope. */
-  private evict(): void {
+  /**
+   * Over the cap (LOADER.decodedMaxSec), drops least-recently-used buffers that are not playing,
+   * not in use (`inUse`) and not `keep`:
+   *
+   * 1. first those whose scopes are all released;
+   * 2. then, when the acquired scopes alone exceed the cap (`boot` ≈ 230 s with the title and
+   *    combat music, plus a zone's ≈ 180 s), the long loops of acquired scopes on the music and
+   *    ambience buses (`mus_*`, `amb_*`, emitter loops). Whoever plays them next gets them back
+   *    through `whenReady` (the music sink, `player.loop`) from the HTTP cache (§2.8, §3.4).
+   *
+   * One-shots of acquired scopes are never evicted: they would play their fallback once.
+   */
+  private evict(keep?: VariantState): void {
+    if (this.decoded <= this.decodedMaxSec) return;
+    const held = this.heldIds();
     while (this.decoded > this.decodedMaxSec) {
-      let victim: VariantState | null = null;
-      for (const es of this.entries.values()) {
-        if (this.acquired(es.entry)) continue;
-        for (const v of es.variants) {
-          if (v.state !== 'ready' || v.playing > 0) continue;
-          if (!victim || v.lastUsed < victim.lastUsed) victim = v;
-        }
-      }
+      const victim = this.lruVictim(false, held, keep) ?? this.lruVictim(true, held, keep);
       if (!victim) return;
       victim.entry.wanted = false;
       this.unloadVariant(victim);
     }
+  }
+
+  /** `inUse` as a set; null without one or when it throws. */
+  private heldIds(): Set<string> | null {
+    try {
+      return this.inUse ? new Set(this.inUse()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private lruVictim(
+    acquiredLoops: boolean,
+    held: Set<string> | null,
+    keep: VariantState | undefined,
+  ): VariantState | null {
+    let victim: VariantState | null = null;
+    for (const es of this.entries.values()) {
+      const e = es.entry;
+      if (held?.has(e.id)) continue;
+      if (acquiredLoops) {
+        if (!e.loop || (e.bus !== 'music' && e.bus !== 'ambience')) continue;
+        if (!this.acquired(e)) continue;
+      } else if (this.acquired(e)) continue;
+      for (const v of es.variants) {
+        if (v === keep || v.state !== 'ready' || v.playing > 0) continue;
+        if (!victim || v.lastUsed < victim.lastUsed) victim = v;
+      }
+    }
+    return victim;
   }
 }

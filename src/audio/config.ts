@@ -98,6 +98,19 @@ export const MIX = {
     dialogueMusicDb: -3,
     heavyImpactMusicDb: -4,
     heavyImpactHoldSec: 0.25,
+    /**
+     * Triggers that are heavy impacts (and their children): explosions, the player's death or a
+     * heavy hit on them, boss slams and splats, a boss falling. Each must be a manifest trigger.
+     */
+    heavyImpactTriggers: [
+      'combat.explode',
+      'combat.death.player',
+      'combat.hurt.player.heavy',
+      'combat.impact.boss',
+      'boss.sludge.splat',
+      'boss.impact_deep',
+      'boss.death',
+    ],
     /** §9: stinger duck −8 dB, 50 ms attack, held for the stinger, 500 ms release. */
     stingerMusicDb: -8,
     stingerAttackSec: 0.05,
@@ -302,6 +315,8 @@ export const MUSIC = {
   captainFleeTimeoutTicks: 40,
   /** The director's state log keeps this many lines. */
   logLines: 50,
+  /** `?audiolog=1`: `window.__audioLog` keeps at most this many entries (oldest dropped). */
+  audioLogMax: 500,
   /** A stinger with no `hitAtSec` in the manifest hits here (one bar of stg_boss_intro, 100 BPM). */
   stingerHitDefaultSec: 2.4,
   /** Stinger lengths (s) as generated, used until the loader reports the decoded duration. */
