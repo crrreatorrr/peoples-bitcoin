@@ -1,0 +1,2837 @@
+[
+ {
+  "id": "mus_title",
+  "bus": "music",
+  "group": "menu",
+  "files": [
+   "audio/music/mus_title.ogg",
+   "audio/music/mus_title.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "director.menu"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "loopSeconds": 64,
+   "key": "B-flat major",
+   "trimTo": 64
+  },
+  "status": "new",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Mock-heroic main theme for a satirical fantasy RPG: a proud, slightly pompous brass fanfare melody over warm synth strings, pizzicato bass, light snare rolls and a twinkling glockenspiel countermelody, grand with a wink. 90 BPM, 4/4, B-flat major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, instrumental, gentle swell in the middle then settles back, steady medium energy, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 67,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_treasury",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_treasury.ogg",
+   "audio/music/mus_zone_treasury.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "director.explore.zone_treasury"
+  ],
+  "music": {
+   "bpm": 105,
+   "beatsPerBar": 4,
+   "bars": 28,
+   "loopSeconds": 64,
+   "key": "F major",
+   "trimTo": 64
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Calm satirical town exploration theme for a government treasury: a pompous, slightly out-of-tune brass-band march melody on cheap soft synth brass and tuba with light brushed snare, floating over a quiet server-room synth pulse of soft arpeggiated computer blips. 105 BPM, 4/4, F major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, civic and hopeful but a little hollow, relaxed steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 67,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_trenches",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_trenches.ogg",
+   "audio/music/mus_zone_trenches.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "director.explore.zone_trenches"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "loopSeconds": 64,
+   "key": "D minor",
+   "trimTo": 64
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Tense but calm exploration theme for muddy war trenches: a dry, restrained military marching snare pattern, a wheezy accordion and harmonium drone, plodding low tuba on the downbeats and a lonely tin-whistle melody, weary and comedic-grim. 90 BPM, 4/4, D minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, low steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 67,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_bunker",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_bunker.ogg",
+   "audio/music/mus_zone_bunker.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_bunker",
+  "triggers": [
+   "director.explore.zone_bunker"
+  ],
+  "music": {
+   "bpm": 75,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 64,
+   "key": "C major",
+   "trimTo": 64
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Cosy lo-fi home theme for a small underground concrete bunker: a gentle music-box melody, soft electric piano chords, warm muted bass, a slow brushed beat and faint vinyl crackle, safe, snug and quietly funny. 75 BPM, 4/4, C major, intimate and soft, steady low energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 68,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_outside",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_outside.ogg",
+   "audio/music/mus_zone_outside.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_outside",
+  "triggers": [
+   "director.explore.zone_outside"
+  ],
+  "music": {
+   "bpm": 75,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 64,
+   "key": "G major",
+   "trimTo": 64
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Open, airy overworld theme for stepping into fresh air after a long confinement: wide soft string pads, a breathy wooden flute melody, gentle fingerpicked acoustic guitar, sparse harp notes and soft timpani swells, hopeful and spacious. 75 BPM, 4/4, G major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, calm steady energy with lots of air, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 68,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_academy",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_academy.ogg",
+   "audio/music/mus_zone_academy.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "director.explore.zone_academy"
+  ],
+  "music": {
+   "bpm": 96,
+   "beatsPerBar": 4,
+   "bars": 26,
+   "loopSeconds": 65,
+   "key": "A minor",
+   "trimTo": 65
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Whimsical, slightly pompous wizard-school theme: busy harpsichord figures, twinkling celesta, a bumbling bassoon melody, pizzicato strings and a light tambourine, mischievous and scholarly. 96 BPM, 4/4, A minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, calm steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 68,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_ranch",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_ranch.ogg",
+   "audio/music/mus_zone_ranch.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_ranch",
+  "triggers": [
+   "director.explore.zone_ranch"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "loopSeconds": 64,
+   "key": "E major",
+   "trimTo": 64
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Tongue-in-cheek country ranch theme with a cheesy TV-show wink: plucky banjo, lazy slide guitar, upright bass on a loping two-step, soft brushed snare and a warm talk-show organ pad, sunny and laid-back. 90 BPM, 4/4, E major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, calm steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 67,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_zone_hatchery",
+  "bus": "music",
+  "group": "zone",
+  "files": [
+   "audio/music/mus_zone_hatchery.ogg",
+   "audio/music/mus_zone_hatchery.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_hatchery",
+  "triggers": [
+   "director.explore.zone_hatchery"
+  ],
+  "music": {
+   "bpm": 108,
+   "beatsPerBar": 4,
+   "bars": 28,
+   "loopSeconds": 62.222,
+   "key": "B-flat major",
+   "trimTo": 62.222
+  },
+  "status": "new",
+  "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Bubbly lounge-jazz lab theme with startup-pitch optimism: bouncing analog synth arpeggios, a smooth vibraphone melody, walking upright bass, light bossa-nova brushed drums and soft bubbling synth blips, cheerful and a little too slick. 108 BPM, 4/4, B-flat major, calm steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 65,
+    "instrumental": true
+   },
+   "takes": 2
+  }
+ },
+ {
+  "id": "mus_combat_general",
+  "bus": "music",
+  "group": "combat",
+  "files": [
+   "audio/music/mus_combat_general.ogg",
+   "audio/music/mus_combat_general.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "director.combat"
+  ],
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "loopSeconds": 48,
+   "key": "C minor",
+   "trimTo": 48
+  },
+  "status": "new",
+  "notes": "Crossfades in over the zone loop (bar-quantised) while a non-boss enemy targets the player; all zones except the Trenches.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Light combat loop for a cartoon fantasy RPG skirmish: a driving snare and tom pattern, staccato low strings, punchy brass stabs and a plucky synth bass, alert and energetic but not epic. 120 BPM, 4/4, C minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, steady medium energy throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 50,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_combat_trenches",
+  "bus": "music",
+  "group": "combat",
+  "files": [
+   "audio/music/mus_combat_trenches.ogg",
+   "audio/music/mus_combat_trenches.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "director.combat.zone_trenches"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 4,
+   "bars": 18,
+   "loopSeconds": 48,
+   "key": "D minor",
+   "trimTo": 48
+  },
+  "status": "new",
+  "notes": "Same BPM and key as mus_zone_trenches so the bar-quantised crossfade is seamless.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Light trench-skirmish combat loop: urgent military snare rolls, a stomping bass drum, wheezy accordion stabs, a low tuba ostinato and a nervous bugle-like brass motif, tense and comedic-grim. 90 BPM, 4/4, D minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, steady medium energy throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 51,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_sludge_mother_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_sludge_mother_p1.ogg",
+   "audio/music/mus_boss_sludge_mother_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:sludge_mother",
+  "triggers": [
+   "director.boss_p1.sludge_mother"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 3,
+   "bars": 30,
+   "loopSeconds": 60,
+   "key": "G minor",
+   "trimTo": 60
+  },
+  "status": "new",
+  "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
+  "bosses": [
+   "enemy_sludge_mother"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Creepy-cute boss waltz for a giant mother sludge monster: a slow lullaby on church organ and wobbling tuba, a bubbling low synth bass, a slightly detuned music-box countermelody and soft timpani on each downbeat, sludgy, menacing and darkly funny. 90 BPM, 3/4 waltz time, G minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, steady heavy energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 62,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_sludge_mother_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_sludge_mother_p2.ogg",
+   "audio/music/mus_boss_sludge_mother_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:sludge_mother",
+  "triggers": [
+   "director.boss_p2.sludge_mother"
+  ],
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 3,
+   "bars": 24,
+   "loopSeconds": 48,
+   "key": "G minor",
+   "trimTo": 48
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take.",
+  "bosses": [
+   "enemy_sludge_mother"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense creepy boss waltz for a giant mother sludge monster: a church organ and tuba lullaby now pounding, hammering timpani, swelling detuned brass, frantic bubbling synth arpeggios and crashing cymbals, overwhelming and urgent. 90 BPM, 3/4 waltz time, G minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 50,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_wrongnamer_chief_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_wrongnamer_chief_p1.ogg",
+   "audio/music/mus_boss_wrongnamer_chief_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:wrongnamer_chief",
+  "triggers": [
+   "director.boss_p1.wrongnamer_chief"
+  ],
+  "music": {
+   "bpm": 128,
+   "beatsPerBar": 4,
+   "bars": 32,
+   "loopSeconds": 60,
+   "key": "E minor",
+   "trimTo": 60
+  },
+  "status": "new",
+  "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
+  "bosses": [
+   "enemy_wrongnamer_chief"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Satirical protest-rally boss march: a brash marching snare and bass drum, nasal kazoo-like brass playing a stubborn chant-like riff, honking tuba and squealing megaphone-like synth accents, rowdy, pushy and absurd. 128 BPM, 4/4, E minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, driving steady energy, instrumental, no vocals, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 62,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_wrongnamer_chief_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_wrongnamer_chief_p2.ogg",
+   "audio/music/mus_boss_wrongnamer_chief_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:wrongnamer_chief",
+  "triggers": [
+   "director.boss_p2.wrongnamer_chief"
+  ],
+  "music": {
+   "bpm": 128,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "loopSeconds": 45,
+   "key": "E minor",
+   "trimTo": 45
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take.",
+  "bosses": [
+   "enemy_wrongnamer_chief"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense satirical protest-rally boss march: the same nasal kazoo-like brass riff and honking tuba now blaring, pounding stomp-and-clap percussion, rapid snare rolls, shrieking megaphone-like synth squeals and crashing cymbals, chaotic and furious. 128 BPM, 4/4, E minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, no vocals, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 47,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_captain_motion_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_captain_motion_p1.ogg",
+   "audio/music/mus_boss_captain_motion_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:captain_motion",
+  "triggers": [
+   "director.boss_p1.captain_motion"
+  ],
+  "music": {
+   "bpm": 160,
+   "beatsPerBar": 4,
+   "bars": 40,
+   "loopSeconds": 60,
+   "key": "B-flat major",
+   "trimTo": 60
+  },
+  "status": "new",
+  "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
+  "bosses": [
+   "enemy_captain_motion"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Comedic galop chase boss theme with an original melody: a breathless galop on bright brass and piccolo, oom-pah tuba bass, rattling snare and woodblock, phrases that never resolve, frantic but playful cartoon running energy. 160 BPM, 4/4, B-flat major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, constant high energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 62,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_captain_motion_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_captain_motion_p2.ogg",
+   "audio/music/mus_boss_captain_motion_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:captain_motion",
+  "triggers": [
+   "director.boss_p2.captain_motion"
+  ],
+  "music": {
+   "bpm": 160,
+   "beatsPerBar": 4,
+   "bars": 32,
+   "loopSeconds": 48,
+   "key": "B-flat major",
+   "trimTo": 48
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take. Also used for the rage-quit flee chase (<=10% HP).",
+  "bosses": [
+   "enemy_captain_motion"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense comedic galop chase boss theme with an original melody: a breathless galop on blaring brass and shrill piccolo, doubled snare and woodblock, pounding oom-pah tuba, slide-whistle swoops and cymbal crashes, out-of-control cartoon chase. 160 BPM, 4/4, B-flat major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 50,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_bureau_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_bureau_p1.ogg",
+   "audio/music/mus_boss_bureau_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:bureau",
+  "triggers": [
+   "director.boss_p1.building_inspector",
+   "director.boss_p1.corporate_raider",
+   "director.boss_p1.lockdown_warden",
+   "director.boss_p1.extractor"
+  ],
+  "music": {
+   "bpm": 96,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "loopSeconds": 40,
+   "key": "C minor",
+   "trimTo": 40
+  },
+  "status": "new",
+  "notes": "Grey-suit bureaucracy family (Inspector Greysuit, Corporate Raider, Lockdown Warden, The Extractor / the Greys): same organ + typewriter + theremin identity in qa_4.",
+  "bosses": [
+   "enemy_building_inspector",
+   "enemy_corporate_raider",
+   "enemy_lockdown_warden",
+   "enemy_extractor"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Ominous bureaucratic boss theme: a dark pipe-organ ostinato, clacking typewriter and rubber-stamp-like percussion, low pizzicato strings and an eerie gliding theremin melody, cold, stiff and sinister with a dry satirical edge. 96 BPM, 4/4, C minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, steady tense energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 43,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_bureau_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_bureau_p2.ogg",
+   "audio/music/mus_boss_bureau_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:bureau",
+  "triggers": [
+   "director.boss_p2.building_inspector",
+   "director.boss_p2.corporate_raider",
+   "director.boss_p2.lockdown_warden",
+   "director.boss_p2.extractor"
+  ],
+  "music": {
+   "bpm": 96,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "loopSeconds": 40,
+   "key": "C minor",
+   "trimTo": 40
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
+  "bosses": [
+   "enemy_building_inspector",
+   "enemy_corporate_raider",
+   "enemy_lockdown_warden",
+   "enemy_extractor"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense ominous bureaucratic boss theme: a thundering pipe-organ ostinato, rapid typewriter and rubber-stamp-like percussion with pounding timpani, sawing low strings, a wailing theremin melody and alarm-like brass stabs, relentless and oppressive. 96 BPM, 4/4, C minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 43,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_showbiz_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_showbiz_p1.ogg",
+   "audio/music/mus_boss_showbiz_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:showbiz",
+  "triggers": [
+   "director.boss_p1.pundit",
+   "director.boss_p1.gatecrasher"
+  ],
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": 18,
+   "loopSeconds": 36,
+   "key": "A minor",
+   "trimTo": 36
+  },
+  "status": "new",
+  "notes": "Treasury spectacle family (The Pundit: news desk; The Plus-One: gala party): both are flashy showbiz satire.",
+  "bosses": [
+   "enemy_pundit",
+   "enemy_gatecrasher"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Flashy showbiz boss theme for a media-circus brawl: slap synth bass, a punchy club kick with claps, bright news-broadcast-style synth brass stabs, party-horn-like synth blips and a cheesy orchestra-hit riff, smug and aggressive. 120 BPM, 4/4, A minor, steady driving energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 38,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_showbiz_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_showbiz_p2.ogg",
+   "audio/music/mus_boss_showbiz_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:showbiz",
+  "triggers": [
+   "director.boss_p2.pundit",
+   "director.boss_p2.gatecrasher"
+  ],
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": 18,
+   "loopSeconds": 36,
+   "key": "A minor",
+   "trimTo": 36
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
+  "bosses": [
+   "enemy_pundit",
+   "enemy_gatecrasher"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense flashy showbiz boss theme: pounding club kick and claps, distorted slap synth bass, blaring news-broadcast-style synth brass stabs, frantic orchestra hits, siren-like synth sweeps and party-horn blips, overloaded and chaotic. 120 BPM, 4/4, A minor, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 38,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_rogue_process_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_rogue_process_p1.ogg",
+   "audio/music/mus_boss_rogue_process_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:rogue_process",
+  "triggers": [
+   "director.boss_p1.rogue_process"
+  ],
+  "music": {
+   "bpm": 132,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 36.364,
+   "key": "F-sharp minor",
+   "trimTo": 36.364
+  },
+  "status": "new",
+  "notes": "Server meltdown boss in the Treasury server wing: alarm klaxon and glitch identity, unlike any other boss.",
+  "bosses": [
+   "enemy_rogue_process"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Glitchy server-meltdown boss theme: stuttering chiptune square-wave arpeggios, a crunchy bitcrushed bass, a tight electronic drum machine, modem-like squeals and an alarm-like two-note synth motif, cold and malfunctioning. 132 BPM, 4/4, F-sharp minor, retro computer sound, steady driving energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 39,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_rogue_process_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_rogue_process_p2.ogg",
+   "audio/music/mus_boss_rogue_process_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:rogue_process",
+  "triggers": [
+   "director.boss_p2.rogue_process"
+  ],
+  "music": {
+   "bpm": 132,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 36.364,
+   "key": "F-sharp minor",
+   "trimTo": 36.364
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
+  "bosses": [
+   "enemy_rogue_process"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense glitchy server-meltdown boss theme: frantic stuttering chiptune arpeggios, distorted bitcrushed bass, pounding drum machine with glitch fills, screeching modem-like squeals and a blaring alarm-like synth motif, total system failure. 132 BPM, 4/4, F-sharp minor, retro computer sound, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 39,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_rugmancer_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_rugmancer_p1.ogg",
+   "audio/music/mus_boss_rugmancer_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:rugmancer",
+  "triggers": [
+   "director.boss_p1.rugmancer"
+  ],
+  "music": {
+   "bpm": 108,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "loopSeconds": 35.556,
+   "key": "D minor",
+   "trimTo": 35.556
+  },
+  "status": "new",
+  "notes": "Academy tower wizard boss: shares the Academy palette (harpsichord) but dark and magical.",
+  "bosses": [
+   "enemy_rugmancer"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Dark wizard duel boss theme: a menacing harpsichord ostinato, swirling celesta and glassy magical shimmers, a low bassoon and cello line, pizzicato strings and taut frame-drum hits, scheming and arcane. 108 BPM, 4/4, D minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, steady tense energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 38,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_rugmancer_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_rugmancer_p2.ogg",
+   "audio/music/mus_boss_rugmancer_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:rugmancer",
+  "triggers": [
+   "director.boss_p2.rugmancer"
+  ],
+  "music": {
+   "bpm": 108,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "loopSeconds": 35.556,
+   "key": "D minor",
+   "trimTo": 35.556
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
+  "bosses": [
+   "enemy_rugmancer"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense dark wizard duel boss theme: a racing harpsichord ostinato, frantic celesta runs and crackling magical shimmers, sawing cellos, pounding frame drums and timpani, wailing brass swells, unravelling chaos. 108 BPM, 4/4, D minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 38,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_grizz_p1",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_grizz_p1.ogg",
+   "audio/music/mus_boss_grizz_p1.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:grizz",
+  "triggers": [
+   "director.boss_p1.grizz"
+  ],
+  "music": {
+   "bpm": 150,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 32,
+   "key": "A major",
+   "trimTo": 32
+  },
+  "status": "new",
+  "notes": "Ranch corral bear boss: country chase identity matching the ranch zone.",
+  "bosses": [
+   "enemy_grizz"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Rowdy country hoedown boss theme: a racing fiddle melody, galloping banjo, slapped upright bass, stomping kick and snare and a growling low brass riff, wild, rustic and cartoonish. 150 BPM, 4/4, A major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, high steady energy, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 34,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "mus_boss_grizz_p2",
+  "bus": "music",
+  "group": "boss",
+  "files": [
+   "audio/music/mus_boss_grizz_p2.ogg",
+   "audio/music/mus_boss_grizz_p2.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 100,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boss:grizz",
+  "triggers": [
+   "director.boss_p2.grizz"
+  ],
+  "music": {
+   "bpm": 150,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "loopSeconds": 32,
+   "key": "A major",
+   "trimTo": 32
+  },
+  "status": "new",
+  "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
+  "bosses": [
+   "enemy_grizz"
+  ],
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Intense rowdy country hoedown boss theme: a screaming fast fiddle, frantic banjo rolls, slapped upright bass, pounding stomps and claps, roaring low brass and harmonica wails, a full stampede. 150 BPM, 4/4, A major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+   "settings": {
+    "duration_seconds": 34,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_boss_intro",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_boss_intro.ogg",
+   "audio/music/stg_boss_intro.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "director.boss_intro"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 100,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "Plays on the boss aggro beat (music dips to -18 dB first); the boss theme starts on the next downbeat after it.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short ominous boss-encounter sting: a deep low brass blast with a big timpani hit and a rising dissonant string tremolo, tense, dramatic and a little cartoonish, cut off sharply on the last chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 5 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 5,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_boss_victory",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_boss_victory.ogg",
+   "audio/music/stg_boss_victory.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "director.victory",
+   "event.death.boss"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "After the 150-300 ms final-blow silence. Also covers barricade bosses (\"The way forward is open.\").",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short victorious boss-defeated fanfare: bold brass melody over a full snare roll, a cymbal crash and ascending strings, triumphant with a pompous wink, ending on a held bright major chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 6 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 6,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_defeat",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_defeat.ogg",
+   "audio/music/stg_defeat.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "director.defeat",
+   "director.boss_dropped",
+   "boss.captain_motion.recover"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 100,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "Boss fight dropped without a kill (target lost, zone left) or Captain Motion recovers from his rage-quit run.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short deflating \"it got away\" sting: a quick descending pizzicato and bassoon run, a sheepish muted brass blat and a closing soft tom thud, comedic letdown, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 4 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 4,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_death",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_death.ogg",
+   "audio/music/stg_death.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "event.death.player"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 80,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "Local player death; replaces the synth death cue.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short comedic-sad death sting: a slow descending muted trombone phrase over a soft low string chord and one gentle timpani thud, cartoonish and deflated, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 5 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 5,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_level_up",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_level_up.ogg",
+   "audio/music/stg_level_up.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "event.levelUp"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short triumphant level-up fanfare: an ascending bright brass and glockenspiel arpeggio with a snare flourish and cymbal swell, ending on a held major chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 4 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 4,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_quest_start",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_quest_start.ogg",
+   "audio/music/stg_quest_start.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "message.quest.started"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 96,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "Triggered by message kind quest starting with \"Quest started:\".",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short curious quest-start motif: plucked pizzicato strings and a soft flute rising in a questioning phrase over a light harp glissando, hopeful and intrigued, ending on an open chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 4 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 4,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_quest_complete",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_quest_complete.ogg",
+   "audio/music/stg_quest_complete.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "event.questComplete"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 112,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short celebratory quest-complete fanfare: a proud, pompous brass melody with timpani and a snare roll and glockenspiel sparkle, cheesy civic-ceremony flavour, resolving to a big major chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 6 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 6,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_zone_discovered",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_zone_discovered.ogg",
+   "audio/music/stg_zone_discovered.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "zone.first_visit"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 90,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "First visit to a zone (client localStorage). Not for zone_outside the first time: stg_the_way_out plays instead.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short new-area discovery sting: a shimmering harp glissando into a warm French horn phrase over soft strings, wonder and arrival, ending on a gentle open major chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 5 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 5,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_rare_drop",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_rare_drop.ogg",
+   "audio/music/stg_rare_drop.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "loot.rare"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 120,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "Tertiary/shared loot rolls (client detects from loot message / ground item def rarity).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Short sparkling rare-loot sting: a twinkling celesta and glockenspiel arpeggio over a soft brass swell, magical and delightful, ending on a bright chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 4 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 4,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "stg_the_way_out",
+  "bus": "music",
+  "group": "stinger",
+  "files": [
+   "audio/music/stg_the_way_out.ogg",
+   "audio/music/stg_the_way_out.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 95,
+  "maxInstances": 1,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "zone.first_visit.zone_outside",
+   "quest.quest_way_out.outside"
+  ],
+  "duckMusicDb": -10,
+  "music": {
+   "bpm": 72,
+   "beatsPerBar": 4,
+   "bars": null,
+   "loopSeconds": null
+  },
+  "status": "new",
+  "notes": "The game's biggest beat: first arrival in The World Out There. Full duck of ambience for its length, then mus_zone_outside fades in.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_music_v2_5",
+   "prompt": "Emotional release sting for escaping into open air for the first time: a hushed string chord blooms into a soaring full orchestra with warm horns, harp glissandi and a gentle cymbal swell, hopeful, vast and moving, resolving on a radiant major chord, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, 8 seconds, clear ending.",
+   "settings": {
+    "duration_seconds": 8,
+    "instrumental": true
+   },
+   "takes": 1
+  }
+ },
+ {
+  "id": "amb_treasury_lawn",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_treasury_lawn.ogg",
+   "audio/ambience/amb_treasury_lawn.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "region.treasury_lawn"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Calm outdoor town lawn ambience: light breeze through grass and trees, scattered songbirds, a flag rope gently clanking on a metal pole, very faint distant wordless crowd murmur, soft and even, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 26,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_treasury_hall",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_treasury_hall.ogg",
+   "audio/ambience/amb_treasury_hall.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "region.treasury_hall"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Large marble government hall room tone: soft echoing reverb, distant footsteps on stone, faint computer terminal beeps, an occasional far-off rubber stamp thud, quiet wordless murmur, soft and even, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_treasury_servers",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_treasury_servers.ogg",
+   "audio/ambience/amb_treasury_servers.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "region.treasury_servers"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Indoor server room ambience: steady computer fan hum, soft hard-drive chatter and clicking relays, faint electrical buzz, gentle liquid-cooling gurgle, dense and even, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_trenches_mud",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_trenches_mud.ogg",
+   "audio/ambience/amb_trenches_mud.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "region.trenches_mud"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Muddy war trench ambience: wet mud squelches and drips, low cold wind, slow thick sludge bubbling, very distant muffled artillery thumps, bleak and quiet, no voices, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 28,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_trenches_nomansland",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_trenches_nomansland.ogg",
+   "audio/ambience/amb_trenches_nomansland.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "region.trenches_nomansland"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Desolate open battlefield ambience: hollow gusting wind over mud, distant crows cawing, faint eerie whispery air, a far-off wordless megaphone squawk echo, tense and empty, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 28,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_trenches_chamber_yard",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_trenches_chamber_yard.ogg",
+   "audio/ambience/amb_trenches_chamber_yard.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "region.trenches_chamber_yard"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Ominous industrial yard ambience: a deep low machine hum, slow heavy stone grinding far away, cold wind, faint distant telephone rings, oppressive and quiet, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_bunker",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_bunker.ogg",
+   "audio/ambience/amb_bunker.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_bunker",
+  "triggers": [
+   "region.bunker"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Small underground concrete bunker room tone: steady ventilation hum, flickering fluorescent light buzz, slow echoing water drips, faint pipe creaks, close and enclosed, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_outside_meadow",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_outside_meadow.ogg",
+   "audio/ambience/amb_outside_meadow.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_outside",
+  "alsoScopes": [
+   "zone:zone_hatchery"
+  ],
+  "triggers": [
+   "region.outside_meadow"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Open countryside meadow ambience: a soft wide breeze, distant songbirds, rustling grass and leaves, a big calm open-air quiet, peaceful and spacious, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 28,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_lakeshore",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_lakeshore.ogg",
+   "audio/ambience/amb_lakeshore.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_outside",
+  "alsoScopes": [
+   "zone:zone_academy"
+  ],
+  "triggers": [
+   "region.lakeshore"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Calm lakeshore ambience: gentle water lapping against the shore and a wooden rowboat hull, light breeze, a few distant gulls, soft reeds rustling, peaceful, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 26,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_academy_grounds",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_academy_grounds.ogg",
+   "audio/ambience/amb_academy_grounds.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "region.academy_grounds"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Castle courtyard grounds ambience: cheerful birdsong, cloth banners flapping in a light breeze, rustling leaves, a faint distant low magical hum, gentle and pleasant, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 26,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_academy_hall",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_academy_hall.ogg",
+   "audio/ambience/amb_academy_hall.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "region.academy_hall"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Great stone dining hall ambience: large hall reverb, soft clinking cutlery and plates, a quiet wordless murmur of many students, an occasional wooden chair scrape, warm and echoing, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_academy_library",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_academy_library.ogg",
+   "audio/ambience/amb_academy_library.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "region.academy_library"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Quiet old library ambience: occasional page turns, a quill scratching on parchment, softly creaking wooden shelves, a faint shimmering magical hum, hushed room tone, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_ranch",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_ranch.ogg",
+   "audio/ambience/amb_ranch.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_ranch",
+  "triggers": [
+   "region.ranch"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Warm evening ranch yard ambience: steady crickets and cicadas, a slowly creaking wooden windmill, a light breeze through dry grass, a faint electrical hum of distant studio lights, relaxed, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 26,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "amb_hatchery_lab",
+  "bus": "ambience",
+  "group": "bed",
+  "files": [
+   "audio/ambience/amb_hatchery_lab.ogg",
+   "audio/ambience/amb_hatchery_lab.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 30,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0,
+  "spatial": false,
+  "scope": "zone:zone_hatchery",
+  "triggers": [
+   "region.hatchery_lab"
+  ],
+  "crossfadeSeconds": 1.5,
+  "status": "new",
+  "notes": "Region bed; regions.json maps region ids to this bed (first matching rect wins, 1-tile hysteresis).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Clean laboratory ambience: warm machine hums, soft electronic beeps and blips, gently bubbling fluid, a quiet air-conditioning hiss, clinical and calm, no music, game ambience, seamless loop",
+   "settings": {
+    "duration_seconds": 24,
+    "prompt_influence": 0.3,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_server_rack",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_server_rack.ogg",
+   "audio/sfx/sfx_emit_server_rack.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 6,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_rack_dusty"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Old dusty computer server rack running, wheezing cooling fans with a slight rattle and a steady electrical hum, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_server_rack_humming",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_server_rack_humming.ogg",
+   "audio/sfx/sfx_emit_server_rack_humming.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 4,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_rack_humming"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Computer server rack running smoothly, deep steady electrical hum with a soft fan whir, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_server_rack_liquid",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_server_rack_liquid.ogg",
+   "audio/sfx/sfx_emit_server_rack_liquid.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 4,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_rack_liquid"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Liquid-cooled server rack, soft pump whir with gentle bubbling coolant gurgles through tubes and a steady hum, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_server_rack_overheated",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_server_rack_overheated.ogg",
+   "audio/sfx/sfx_emit_server_rack_overheated.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 4,
+  "gainDb": -5,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_rack_dusty:depleted",
+   "emitter.obj_rack_humming:depleted",
+   "emitter.obj_rack_liquid:depleted"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Overheated computer server rack, high strained fan whine, hissing steam vent and crackling electrical sizzle, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_fountain",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_fountain.ogg",
+   "audio/sfx/sfx_emit_fountain.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_statue_gremlin"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Small stone garden fountain, steady trickling and splashing water falling into a pond, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_cauldron",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_cauldron.ogg",
+   "audio/sfx/sfx_emit_cauldron.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 3,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "emitter.obj_cauldron"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Large iron cauldron bubbling, thick liquid glooping and popping bubbles over a soft fire crackle, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_crystal_ball",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_crystal_ball.ogg",
+   "audio/sfx/sfx_emit_crystal_ball.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 2,
+  "gainDb": -8,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_academy",
+  "triggers": [
+   "emitter.obj_crystal_ball"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Magical crystal ball, a soft shimmering glassy hum with gentle sparkling twinkles, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_incubator",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_incubator.ogg",
+   "audio/sfx/sfx_emit_incubator.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 3,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_hatchery",
+  "triggers": [
+   "emitter.obj_incubator"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Warm egg incubator machine, soft electrical hum and gentle fan with slow quiet ticking and an occasional tiny eggshell crackle, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_chamber_low",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_chamber_low.ogg",
+   "audio/sfx/sfx_emit_chamber_low.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "emitter.obj_teleport_chamber:flicker",
+   "emitter.obj_teleport_chamber:blink",
+   "emitter.obj_teleport_chamber:hum"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Dormant sci-fi teleport chamber, an unstable flickering electrical buzz and a soft low hum with sputtering crackles, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_chamber_high",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_chamber_high.ogg",
+   "audio/sfx/sfx_emit_chamber_high.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -3,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "emitter.obj_teleport_chamber:purr",
+   "emitter.obj_teleport_chamber:roar",
+   "emitter.obj_return_chamber"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Sci-fi teleport chamber at full power, a deep throbbing energy hum with a pulsing whine and crackling energy arcs, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_bunker_server_farm",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_bunker_server_farm.ogg",
+   "audio/sfx/sfx_emit_bunker_server_farm.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -5,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_bunker",
+  "triggers": [
+   "emitter.build_farm_1",
+   "emitter.build_farm_2",
+   "emitter.build_farm_3"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Several small server racks in a concrete room, layered fan whir and busy hard-drive clicking over a steady hum, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_summoning_circle",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_summoning_circle.ogg",
+   "audio/sfx/sfx_emit_summoning_circle.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_bunker",
+  "triggers": [
+   "emitter.build_circle"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Magical summoning circle, a low mystical drone with soft swirling whooshes and a faint airy shimmer, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 8,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_medbay",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_medbay.ogg",
+   "audio/sfx/sfx_emit_medbay.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -10,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_bunker",
+  "triggers": [
+   "emitter.build_medbay"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Medical monitor on standby, a soft steady beep every second over a faint electrical hum, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_terminal",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_terminal.ogg",
+   "audio/sfx/sfx_emit_terminal.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 3,
+  "gainDb": -9,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_terminal",
+   "emitter.build_terminal",
+   "emitter.obj_hatchery_terminal"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Old computer trading terminal, a soft CRT whine with intermittent quick data beeps and ticker chirps, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_party_chatter",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_party_chatter.ogg",
+   "audio/sfx/sfx_emit_party_chatter.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 2,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_donor_chicken",
+   "emitter.obj_donor_gala",
+   "emitter.obj_donor_yacht"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Small fancy cocktail party, polite indistinct wordless murmur and soft laughter with clinking champagne glasses, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 10,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_lobby_murmur",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_lobby_murmur.ogg",
+   "audio/sfx/sfx_emit_lobby_murmur.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 2,
+  "gainDb": -7,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_treasury",
+  "triggers": [
+   "emitter.obj_lobbyist_junior",
+   "emitter.obj_lobbyist_veteran",
+   "emitter.obj_lobbyist_broker"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "A few people murmuring in hushed indistinct wordless voices, briefcase latch clicks, rustling papers and a muffled phone ring, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 10,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_broadcast_camera",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_broadcast_camera.ogg",
+   "audio/sfx/sfx_emit_broadcast_camera.m4a"
+  ],
+  "variants": 1,
+  "loop": true,
+  "priority": 40,
+  "maxInstances": 1,
+  "gainDb": -8,
+  "pitchJitter": 0.03,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 1.5,
+   "maxDistance": 10,
+   "rolloffFactor": 1.2
+  },
+  "scope": "zone:zone_ranch",
+  "triggers": [
+   "emitter.obj_ranch_camera"
+  ],
+  "status": "new",
+  "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Broadcast TV camera on standby, a steady electrical hum with a faint high whine and soft servo whirs, close-mic, stylized cartoon game sound, clean, seamless loop",
+   "settings": {
+    "duration_seconds": 6,
+    "prompt_influence": 0.35,
+    "loop": true
+   }
+  }
+ },
+ {
+  "id": "sfx_emit_crater_thump",
+  "bus": "ambience",
+  "group": "emitter",
+  "files": [
+   "audio/sfx/sfx_emit_crater_thump_01.ogg",
+   "audio/sfx/sfx_emit_crater_thump_01.m4a",
+   "audio/sfx/sfx_emit_crater_thump_02.ogg",
+   "audio/sfx/sfx_emit_crater_thump_02.m4a",
+   "audio/sfx/sfx_emit_crater_thump_03.ogg",
+   "audio/sfx/sfx_emit_crater_thump_03.m4a"
+  ],
+  "variants": 3,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 1,
+  "gainDb": -12,
+  "pitchJitter": 0.06,
+  "spatial": true,
+  "panner": {
+   "model": "equalpower",
+   "refDistance": 6,
+   "maxDistance": 60,
+   "rolloffFactor": 0.5
+  },
+  "scope": "zone:zone_trenches",
+  "triggers": [
+   "emitter.crater.random"
+  ],
+  "status": "new",
+  "notes": "Random one-shot every 12-30 s from a random crater tile 15+ tiles away. Silent during boss fights.",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Very distant muffled artillery thump, a low dull boom with a soft rumbling tail, far away outdoors, stylized cartoon game sound, clean",
+   "settings": {
+    "duration_seconds": 2.5,
+    "prompt_influence": 0.4,
+    "loop": false
+   }
+  }
+ },
+ {
+  "id": "sfx_npc_blip_a",
+  "bus": "voice",
+  "group": "npc_speech",
+  "files": [
+   "audio/sfx/sfx_npc_blip_a_01.ogg",
+   "audio/sfx/sfx_npc_blip_a_01.m4a",
+   "audio/sfx/sfx_npc_blip_a_02.ogg",
+   "audio/sfx/sfx_npc_blip_a_02.m4a",
+   "audio/sfx/sfx_npc_blip_a_03.ogg",
+   "audio/sfx/sfx_npc_blip_a_03.m4a"
+  ],
+  "variants": 3,
+  "loop": false,
+  "priority": 60,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.06,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "dialogue.line.timbre_a"
+  ],
+  "status": "new",
+  "npcs": [
+   "npc_morelight*",
+   "npc_handler_creed",
+   "npc_foreman_hallows",
+   "npc_sergeant_retain",
+   "npc_doctor_merge",
+   "npc_inducer",
+   "npc_scout_greenhill",
+   "npc_captain_seated",
+   "npc_professor_ironguide"
+  ],
+  "notes": "One blip per dialogue line shown (DialogueBox), round-robin variants; per-NPC fixed pitch offset in src/audio/config.ts (e.g. female/young +3 to +5 semitones). Ids in npcs are approximate (match by speaker name; * = all variants).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Short cartoon gibberish speech blip, a low warm baritone voice mumbling three quick nonsense syllables, rising like a question, no real words, close-mic, stylized cartoon game sound, clean",
+   "settings": {
+    "duration_seconds": 0.6,
+    "prompt_influence": 0.5,
+    "loop": false
+   }
+  }
+ },
+ {
+  "id": "sfx_npc_blip_b",
+  "bus": "voice",
+  "group": "npc_speech",
+  "files": [
+   "audio/sfx/sfx_npc_blip_b_01.ogg",
+   "audio/sfx/sfx_npc_blip_b_01.m4a",
+   "audio/sfx/sfx_npc_blip_b_02.ogg",
+   "audio/sfx/sfx_npc_blip_b_02.m4a",
+   "audio/sfx/sfx_npc_blip_b_03.ogg",
+   "audio/sfx/sfx_npc_blip_b_03.m4a"
+  ],
+  "variants": 3,
+  "loop": false,
+  "priority": 60,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.06,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "dialogue.line.timbre_b"
+  ],
+  "status": "new",
+  "npcs": [
+   "npc_treasurer",
+   "npc_madame_flurry",
+   "npc_reporter",
+   "npc_dev_yolk",
+   "npc_student*"
+  ],
+  "notes": "One blip per dialogue line shown (DialogueBox), round-robin variants; per-NPC fixed pitch offset in src/audio/config.ts (e.g. female/young +3 to +5 semitones). Ids in npcs are approximate (match by speaker name; * = all variants).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Short cartoon gibberish speech blip, a bright quick nervous voice chattering three quick nonsense syllables, rising like a question, no real words, close-mic, stylized cartoon game sound, clean",
+   "settings": {
+    "duration_seconds": 0.6,
+    "prompt_influence": 0.5,
+    "loop": false
+   }
+  }
+ },
+ {
+  "id": "sfx_npc_blip_c",
+  "bus": "voice",
+  "group": "npc_speech",
+  "files": [
+   "audio/sfx/sfx_npc_blip_c_01.ogg",
+   "audio/sfx/sfx_npc_blip_c_01.m4a",
+   "audio/sfx/sfx_npc_blip_c_02.ogg",
+   "audio/sfx/sfx_npc_blip_c_02.m4a",
+   "audio/sfx/sfx_npc_blip_c_03.ogg",
+   "audio/sfx/sfx_npc_blip_c_03.m4a"
+  ],
+  "variants": 3,
+  "loop": false,
+  "priority": 60,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.06,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "dialogue.line.timbre_c"
+  ],
+  "status": "new",
+  "npcs": [
+   "npc_archmage",
+   "npc_staffwright"
+  ],
+  "notes": "One blip per dialogue line shown (DialogueBox), round-robin variants; per-NPC fixed pitch offset in src/audio/config.ts (e.g. female/young +3 to +5 semitones). Ids in npcs are approximate (match by speaker name; * = all variants).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Short cartoon gibberish speech blip, a old wavering wizard voice muttering, warbly three quick nonsense syllables, rising like a question, no real words, close-mic, stylized cartoon game sound, clean",
+   "settings": {
+    "duration_seconds": 0.6,
+    "prompt_influence": 0.5,
+    "loop": false
+   }
+  }
+ },
+ {
+  "id": "sfx_npc_blip_d",
+  "bus": "voice",
+  "group": "npc_speech",
+  "files": [
+   "audio/sfx/sfx_npc_blip_d_01.ogg",
+   "audio/sfx/sfx_npc_blip_d_01.m4a",
+   "audio/sfx/sfx_npc_blip_d_02.ogg",
+   "audio/sfx/sfx_npc_blip_d_02.m4a",
+   "audio/sfx/sfx_npc_blip_d_03.ogg",
+   "audio/sfx/sfx_npc_blip_d_03.m4a"
+  ],
+  "variants": 3,
+  "loop": false,
+  "priority": 60,
+  "maxInstances": 1,
+  "gainDb": -4,
+  "pitchJitter": 0.06,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "dialogue.line.timbre_d"
+  ],
+  "status": "new",
+  "npcs": [
+   "npc_mr_grey*",
+   "npc_sysadmin_opal"
+  ],
+  "notes": "One blip per dialogue line shown (DialogueBox), round-robin variants; per-NPC fixed pitch offset in src/audio/config.ts (e.g. female/young +3 to +5 semitones). Ids in npcs are approximate (match by speaker name; * = all variants).",
+  "source": {
+   "generator": "elevenlabs",
+   "model": "eleven_text_to_sound_v3",
+   "prompt": "Short cartoon gibberish speech blip, a flat monotone voice with an electronic warble filter, eerie and robotic three quick nonsense syllables, rising like a question, no real words, close-mic, stylized cartoon game sound, clean",
+   "settings": {
+    "duration_seconds": 0.6,
+    "prompt_influence": 0.5,
+    "loop": false
+   }
+  }
+ }
+]

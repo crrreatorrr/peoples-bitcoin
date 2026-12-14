@@ -26,7 +26,7 @@ const list = (dir, ext) =>
 
 const entries = [];
 const seen = new Set();
-for (const f of list(fragDir, '.json')) {
+for (const f of list(fragDir, '.json').filter(f => path.basename(f) !== 'regions.json')) {
   for (const e of readJson(f)) {
     if (seen.has(e.id)) throw new Error(`duplicate sound id ${e.id} (${path.basename(f)})`);
     seen.add(e.id);

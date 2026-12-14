@@ -1,0 +1,3892 @@
+[
+  {
+    "id": "sfx_gun_pistol",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_pistol_01.ogg",
+      "audio/sfx/sfx_gun_pistol_01.m4a",
+      "audio/sfx/sfx_gun_pistol_02.ogg",
+      "audio/sfx/sfx_gun_pistol_02.m4a",
+      "audio/sfx/sfx_gun_pistol_03.ogg",
+      "audio/sfx/sfx_gun_pistol_03.m4a",
+      "audio/sfx/sfx_gun_pistol_04.ogg",
+      "audio/sfx/sfx_gun_pistol_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_campaign_pistol",
+      "sim.attack.launch.gun:enemy",
+      "sim.attack.launch.gun:sproto_recruit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_rifle",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_rifle_01.ogg",
+      "audio/sfx/sfx_gun_rifle_01.m4a",
+      "audio/sfx/sfx_gun_rifle_02.ogg",
+      "audio/sfx/sfx_gun_rifle_02.m4a",
+      "audio/sfx/sfx_gun_rifle_03.ogg",
+      "audio/sfx/sfx_gun_rifle_03.m4a",
+      "audio/sfx/sfx_gun_rifle_04.ogg",
+      "audio/sfx/sfx_gun_rifle_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_treasury_rifle",
+      "sim.attack.launch.gun:sproto_sniper"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_shotgun",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_shotgun_01.ogg",
+      "audio/sfx/sfx_gun_shotgun_01.m4a",
+      "audio/sfx/sfx_gun_shotgun_02.ogg",
+      "audio/sfx/sfx_gun_shotgun_02.m4a",
+      "audio/sfx/sfx_gun_shotgun_03.ogg",
+      "audio/sfx/sfx_gun_shotgun_03.m4a",
+      "audio/sfx/sfx_gun_shotgun_04.ogg",
+      "audio/sfx/sfx_gun_shotgun_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_confetti_shotgun"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_smg",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_smg_01.ogg",
+      "audio/sfx/sfx_gun_smg_01.m4a",
+      "audio/sfx/sfx_gun_smg_02.ogg",
+      "audio/sfx/sfx_gun_smg_02.m4a",
+      "audio/sfx/sfx_gun_smg_03.ogg",
+      "audio/sfx/sfx_gun_smg_03.m4a",
+      "audio/sfx/sfx_gun_smg_04.ogg",
+      "audio/sfx/sfx_gun_smg_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_press_pass_smg"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_minigun",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_minigun_01.ogg",
+      "audio/sfx/sfx_gun_minigun_01.m4a",
+      "audio/sfx/sfx_gun_minigun_02.ogg",
+      "audio/sfx/sfx_gun_minigun_02.m4a",
+      "audio/sfx/sfx_gun_minigun_03.ogg",
+      "audio/sfx/sfx_gun_minigun_03.m4a",
+      "audio/sfx/sfx_gun_minigun_04.ogg",
+      "audio/sfx/sfx_gun_minigun_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_diamond_minigun"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_blaster",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_blaster_01.ogg",
+      "audio/sfx/sfx_gun_blaster_01.m4a",
+      "audio/sfx/sfx_gun_blaster_02.ogg",
+      "audio/sfx/sfx_gun_blaster_02.m4a",
+      "audio/sfx/sfx_gun_blaster_03.ogg",
+      "audio/sfx/sfx_gun_blaster_03.m4a",
+      "audio/sfx/sfx_gun_blaster_04.ogg",
+      "audio/sfx/sfx_gun_blaster_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_gremlin_blaster",
+      "sim.attack.launch.gun:gun_ballot_blaster"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_railgun",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_railgun_01.ogg",
+      "audio/sfx/sfx_gun_railgun_01.m4a",
+      "audio/sfx/sfx_gun_railgun_02.ogg",
+      "audio/sfx/sfx_gun_railgun_02.m4a",
+      "audio/sfx/sfx_gun_railgun_03.ogg",
+      "audio/sfx/sfx_gun_railgun_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.gun:gun_flippening_railgun"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cannon_launch",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_cannon_launch_01.ogg",
+      "audio/sfx/sfx_cannon_launch_01.m4a",
+      "audio/sfx/sfx_cannon_launch_02.ogg",
+      "audio/sfx/sfx_cannon_launch_02.m4a",
+      "audio/sfx/sfx_cannon_launch_03.ogg",
+      "audio/sfx/sfx_cannon_launch_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.explosive:gun_hash_cannon",
+      "sim.attack.launch.explosive:gun_golden_veto"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cannon_explode",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_cannon_explode_01.ogg",
+      "audio/sfx/sfx_cannon_explode_01.m4a",
+      "audio/sfx/sfx_cannon_explode_02.ogg",
+      "audio/sfx/sfx_cannon_explode_02.m4a",
+      "audio/sfx/sfx_cannon_explode_03.ogg",
+      "audio/sfx/sfx_cannon_explode_03.m4a",
+      "audio/sfx/sfx_cannon_explode_04.ogg",
+      "audio/sfx/sfx_cannon_explode_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "tracer.arrive.explosive",
+      "sim.hitsplat.splash"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_melee_swing",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_melee_swing_01.ogg",
+      "audio/sfx/sfx_melee_swing_01.m4a",
+      "audio/sfx/sfx_melee_swing_02.ogg",
+      "audio/sfx/sfx_melee_swing_02.m4a",
+      "audio/sfx/sfx_melee_swing_03.ogg",
+      "audio/sfx/sfx_melee_swing_03.m4a",
+      "audio/sfx/sfx_melee_swing_04.ogg",
+      "audio/sfx/sfx_melee_swing_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.melee.windup:k0.35",
+      "sim.attack.launch.melee"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_melee_swing_heavy",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_melee_swing_heavy_01.ogg",
+      "audio/sfx/sfx_melee_swing_heavy_01.m4a",
+      "audio/sfx/sfx_melee_swing_heavy_02.ogg",
+      "audio/sfx/sfx_melee_swing_heavy_02.m4a",
+      "audio/sfx/sfx_melee_swing_heavy_03.ogg",
+      "audio/sfx/sfx_melee_swing_heavy_03.m4a",
+      "audio/sfx/sfx_melee_swing_heavy_04.ogg",
+      "audio/sfx/sfx_melee_swing_heavy_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.melee.windup:item_veto_hammer",
+      "anim.attack.melee.windup:item_filibuster_mace",
+      "anim.attack.melee.windup:boss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_melee_hit_blunt",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_melee_hit_blunt_01.ogg",
+      "audio/sfx/sfx_melee_hit_blunt_01.m4a",
+      "audio/sfx/sfx_melee_hit_blunt_02.ogg",
+      "audio/sfx/sfx_melee_hit_blunt_02.m4a",
+      "audio/sfx/sfx_melee_hit_blunt_03.ogg",
+      "audio/sfx/sfx_melee_hit_blunt_03.m4a",
+      "audio/sfx/sfx_melee_hit_blunt_04.ogg",
+      "audio/sfx/sfx_melee_hit_blunt_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.melee.impact:k0.55",
+      "sim.hitsplat.melee.hit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_melee_hit_slash",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_melee_hit_slash_01.ogg",
+      "audio/sfx/sfx_melee_hit_slash_01.m4a",
+      "audio/sfx/sfx_melee_hit_slash_02.ogg",
+      "audio/sfx/sfx_melee_hit_slash_02.m4a",
+      "audio/sfx/sfx_melee_hit_slash_03.ogg",
+      "audio/sfx/sfx_melee_hit_slash_03.m4a",
+      "audio/sfx/sfx_melee_hit_slash_04.ogg",
+      "audio/sfx/sfx_melee_hit_slash_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "anim.attack.melee.impact:claw",
+      "sim.hitsplat.melee.hit:creature"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_melee_hit_punch",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_melee_hit_punch_01.ogg",
+      "audio/sfx/sfx_melee_hit_punch_01.m4a",
+      "audio/sfx/sfx_melee_hit_punch_02.ogg",
+      "audio/sfx/sfx_melee_hit_punch_02.m4a",
+      "audio/sfx/sfx_melee_hit_punch_03.ogg",
+      "audio/sfx/sfx_melee_hit_punch_03.m4a",
+      "audio/sfx/sfx_melee_hit_punch_04.ogg",
+      "audio/sfx/sfx_melee_hit_punch_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.unarmed.impact:k0.3"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_magic_cast",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_magic_cast_01.ogg",
+      "audio/sfx/sfx_magic_cast_01.m4a",
+      "audio/sfx/sfx_magic_cast_02.ogg",
+      "audio/sfx/sfx_magic_cast_02.m4a",
+      "audio/sfx/sfx_magic_cast_03.ogg",
+      "audio/sfx/sfx_magic_cast_03.m4a",
+      "audio/sfx/sfx_magic_cast_04.ogg",
+      "audio/sfx/sfx_magic_cast_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch.magic:staff_*",
+      "sim.attack.launch.magic:enemy"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_magic_impact",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_magic_impact_01.ogg",
+      "audio/sfx/sfx_magic_impact_01.m4a",
+      "audio/sfx/sfx_magic_impact_02.ogg",
+      "audio/sfx/sfx_magic_impact_02.m4a",
+      "audio/sfx/sfx_magic_impact_03.ogg",
+      "audio/sfx/sfx_magic_impact_03.m4a",
+      "audio/sfx/sfx_magic_impact_04.ogg",
+      "audio/sfx/sfx_magic_impact_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "tracer.arrive.magic"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_hit_bullet",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_hit_bullet_01.ogg",
+      "audio/sfx/sfx_hit_bullet_01.m4a",
+      "audio/sfx/sfx_hit_bullet_02.ogg",
+      "audio/sfx/sfx_hit_bullet_02.m4a",
+      "audio/sfx/sfx_hit_bullet_03.ogg",
+      "audio/sfx/sfx_hit_bullet_03.m4a",
+      "audio/sfx/sfx_hit_bullet_04.ogg",
+      "audio/sfx/sfx_hit_bullet_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "tracer.arrive.gun.hit",
+      "sim.hitsplat.ranged.hit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_hit_slime",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_hit_slime_01.ogg",
+      "audio/sfx/sfx_hit_slime_01.m4a",
+      "audio/sfx/sfx_hit_slime_02.ogg",
+      "audio/sfx/sfx_hit_slime_02.m4a",
+      "audio/sfx/sfx_hit_slime_03.ogg",
+      "audio/sfx/sfx_hit_slime_03.m4a",
+      "audio/sfx/sfx_hit_slime_04.ogg",
+      "audio/sfx/sfx_hit_slime_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 4,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "sim.hitsplat.hit:sludge_family",
+      "tracer.arrive.hit:sludge_family"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_rock_throw",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_rock_throw.ogg",
+      "audio/sfx/sfx_rock_throw.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.rock.release:208ms"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_rock_hit",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_rock_hit_01.ogg",
+      "audio/sfx/sfx_rock_hit_01.m4a",
+      "audio/sfx/sfx_rock_hit_02.ogg",
+      "audio/sfx/sfx_rock_hit_02.m4a",
+      "audio/sfx/sfx_rock_hit_03.ogg",
+      "audio/sfx/sfx_rock_hit_03.m4a",
+      "audio/sfx/sfx_rock_hit_04.ogg",
+      "audio/sfx/sfx_rock_hit_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "tracer.arrive.rock"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_miss_whiff",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_miss_whiff_01.ogg",
+      "audio/sfx/sfx_miss_whiff_01.m4a",
+      "audio/sfx/sfx_miss_whiff_02.ogg",
+      "audio/sfx/sfx_miss_whiff_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.miss.melee"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_miss_ricochet",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_miss_ricochet_01.ogg",
+      "audio/sfx/sfx_miss_ricochet_01.m4a",
+      "audio/sfx/sfx_miss_ricochet_02.ogg",
+      "audio/sfx/sfx_miss_ricochet_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.miss.ranged",
+      "tracer.arrive.miss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_block_shield",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_block_shield_01.ogg",
+      "audio/sfx/sfx_block_shield_01.m4a",
+      "audio/sfx/sfx_block_shield_02.ogg",
+      "audio/sfx/sfx_block_shield_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "sim.hitsplat.miss:enemy_type_shield"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_hit_armor",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_hit_armor_01.ogg",
+      "audio/sfx/sfx_hit_armor_01.m4a",
+      "audio/sfx/sfx_hit_armor_02.ogg",
+      "audio/sfx/sfx_hit_armor_02.m4a",
+      "audio/sfx/sfx_hit_armor_03.ogg",
+      "audio/sfx/sfx_hit_armor_03.m4a",
+      "audio/sfx/sfx_hit_armor_04.ogg",
+      "audio/sfx/sfx_hit_armor_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.player.zero",
+      "sim.hitsplat.hit:armored"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_hit_crit",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_hit_crit_01.ogg",
+      "audio/sfx/sfx_hit_crit_01.m4a",
+      "audio/sfx/sfx_hit_crit_02.ogg",
+      "audio/sfx/sfx_hit_crit_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.big:damage>=0.8*maxHit",
+      "sim.hitsplat.max"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_dry_fire",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_dry_fire.ogg",
+      "audio/sfx/sfx_gun_dry_fire.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.warning:out_of_ammo"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_gun_reload",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_gun_reload.ogg",
+      "audio/sfx/sfx_gun_reload.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.ammo:restocked",
+      "client.equip.gun"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_resist_tink",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_resist_tink.ogg",
+      "audio/sfx/sfx_resist_tink.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.warning:resisted"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_death_poof",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_death_poof_01.ogg",
+      "audio/sfx/sfx_death_poof_01.m4a",
+      "audio/sfx/sfx_death_poof_02.ogg",
+      "audio/sfx/sfx_death_poof_02.m4a",
+      "audio/sfx/sfx_death_poof_03.ogg",
+      "audio/sfx/sfx_death_poof_03.m4a",
+      "audio/sfx/sfx_death_poof_04.ogg",
+      "audio/sfx/sfx_death_poof_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "sim.death.enemy",
+      "render.burst.sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_body_fall",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_body_fall_01.ogg",
+      "audio/sfx/sfx_body_fall_01.m4a",
+      "audio/sfx/sfx_body_fall_02.ogg",
+      "audio/sfx/sfx_body_fall_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "anim.death.fall:450ms"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_player_hurt",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_player_hurt_01.ogg",
+      "audio/sfx/sfx_player_hurt_01.m4a",
+      "audio/sfx/sfx_player_hurt_02.ogg",
+      "audio/sfx/sfx_player_hurt_02.m4a",
+      "audio/sfx/sfx_player_hurt_03.ogg",
+      "audio/sfx/sfx_player_hurt_03.m4a",
+      "audio/sfx/sfx_player_hurt_04.ogg",
+      "audio/sfx/sfx_player_hurt_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.player.hit",
+      "sim.hitsplat.other_player.hit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_player_hurt_heavy",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_player_hurt_heavy_01.ogg",
+      "audio/sfx/sfx_player_hurt_heavy_01.m4a",
+      "audio/sfx/sfx_player_hurt_heavy_02.ogg",
+      "audio/sfx/sfx_player_hurt_heavy_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.player.hit:damage>=0.2*maxHp"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_player_death_fall",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_player_death_fall.ogg",
+      "audio/sfx/sfx_player_death_fall.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.death.fall:player:450ms",
+      "sim.death.player"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_player_respawn",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_player_respawn.ogg",
+      "audio/sfx/sfx_player_respawn.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.player.dyingUntil:cleared"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_teleport_out",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_teleport_out.ogg",
+      "audio/sfx/sfx_teleport_out.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.teleport"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_teleport_in",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_teleport_in.ogg",
+      "audio/sfx/sfx_teleport_in.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.zoneChanged:after_teleport",
+      "render.actor.snap>=2.5tiles"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_eat",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_eat_01.ogg",
+      "audio/sfx/sfx_eat_01.m4a",
+      "audio/sfx/sfx_eat_02.ogg",
+      "audio/sfx/sfx_eat_02.m4a",
+      "audio/sfx/sfx_eat_03.ogg",
+      "audio/sfx/sfx_eat_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:You recite",
+      "state.inventory.food:consumed"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_heal",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_heal.ogg",
+      "audio/sfx/sfx_heal.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:+HP",
+      "sproto.medic.heal"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_drink",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_drink_01.ogg",
+      "audio/sfx/sfx_drink_01.m4a",
+      "audio/sfx/sfx_drink_02.ogg",
+      "audio/sfx/sfx_drink_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:You drink",
+      "state.inventory.drink:consumed"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_drink_can",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_drink_can.ogg",
+      "audio/sfx/sfx_drink_can.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:soda"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_pop_mint",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_pop_mint.ogg",
+      "audio/sfx/sfx_pop_mint.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:You pop"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_grass",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_grass_01.ogg",
+      "audio/sfx/sfx_step_grass_01.m4a",
+      "audio/sfx/sfx_step_grass_02.ogg",
+      "audio/sfx/sfx_step_grass_02.m4a",
+      "audio/sfx/sfx_step_grass_03.ogg",
+      "audio/sfx/sfx_step_grass_03.m4a",
+      "audio/sfx/sfx_step_grass_04.ogg",
+      "audio/sfx/sfx_step_grass_04.m4a",
+      "audio/sfx/sfx_step_grass_05.ogg",
+      "audio/sfx/sfx_step_grass_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.grass"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_path",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_path_01.ogg",
+      "audio/sfx/sfx_step_path_01.m4a",
+      "audio/sfx/sfx_step_path_02.ogg",
+      "audio/sfx/sfx_step_path_02.m4a",
+      "audio/sfx/sfx_step_path_03.ogg",
+      "audio/sfx/sfx_step_path_03.m4a",
+      "audio/sfx/sfx_step_path_04.ogg",
+      "audio/sfx/sfx_step_path_04.m4a",
+      "audio/sfx/sfx_step_path_05.ogg",
+      "audio/sfx/sfx_step_path_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.path"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_floor",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_floor_01.ogg",
+      "audio/sfx/sfx_step_floor_01.m4a",
+      "audio/sfx/sfx_step_floor_02.ogg",
+      "audio/sfx/sfx_step_floor_02.m4a",
+      "audio/sfx/sfx_step_floor_03.ogg",
+      "audio/sfx/sfx_step_floor_03.m4a",
+      "audio/sfx/sfx_step_floor_04.ogg",
+      "audio/sfx/sfx_step_floor_04.m4a",
+      "audio/sfx/sfx_step_floor_05.ogg",
+      "audio/sfx/sfx_step_floor_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.floor"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_carpet",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_carpet_01.ogg",
+      "audio/sfx/sfx_step_carpet_01.m4a",
+      "audio/sfx/sfx_step_carpet_02.ogg",
+      "audio/sfx/sfx_step_carpet_02.m4a",
+      "audio/sfx/sfx_step_carpet_03.ogg",
+      "audio/sfx/sfx_step_carpet_03.m4a",
+      "audio/sfx/sfx_step_carpet_04.ogg",
+      "audio/sfx/sfx_step_carpet_04.m4a",
+      "audio/sfx/sfx_step_carpet_05.ogg",
+      "audio/sfx/sfx_step_carpet_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.carpet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_mud",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_mud_01.ogg",
+      "audio/sfx/sfx_step_mud_01.m4a",
+      "audio/sfx/sfx_step_mud_02.ogg",
+      "audio/sfx/sfx_step_mud_02.m4a",
+      "audio/sfx/sfx_step_mud_03.ogg",
+      "audio/sfx/sfx_step_mud_03.m4a",
+      "audio/sfx/sfx_step_mud_04.ogg",
+      "audio/sfx/sfx_step_mud_04.m4a",
+      "audio/sfx/sfx_step_mud_05.ogg",
+      "audio/sfx/sfx_step_mud_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.mud"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_duckboard",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_duckboard_01.ogg",
+      "audio/sfx/sfx_step_duckboard_01.m4a",
+      "audio/sfx/sfx_step_duckboard_02.ogg",
+      "audio/sfx/sfx_step_duckboard_02.m4a",
+      "audio/sfx/sfx_step_duckboard_03.ogg",
+      "audio/sfx/sfx_step_duckboard_03.m4a",
+      "audio/sfx/sfx_step_duckboard_04.ogg",
+      "audio/sfx/sfx_step_duckboard_04.m4a",
+      "audio/sfx/sfx_step_duckboard_05.ogg",
+      "audio/sfx/sfx_step_duckboard_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.duckboard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_concrete",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_step_concrete_01.ogg",
+      "audio/sfx/sfx_step_concrete_01.m4a",
+      "audio/sfx/sfx_step_concrete_02.ogg",
+      "audio/sfx/sfx_step_concrete_02.m4a",
+      "audio/sfx/sfx_step_concrete_03.ogg",
+      "audio/sfx/sfx_step_concrete_03.m4a",
+      "audio/sfx/sfx_step_concrete_04.ogg",
+      "audio/sfx/sfx_step_concrete_04.m4a",
+      "audio/sfx/sfx_step_concrete_05.ogg",
+      "audio/sfx/sfx_step_concrete_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 6,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.step.concrete"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_item_pickup",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_item_pickup_01.ogg",
+      "audio/sfx/sfx_item_pickup_01.m4a",
+      "audio/sfx/sfx_item_pickup_02.ogg",
+      "audio/sfx/sfx_item_pickup_02.m4a",
+      "audio/sfx/sfx_item_pickup_03.ogg",
+      "audio/sfx/sfx_item_pickup_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.ground.item:taken",
+      "state.inventory.add:pickup"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_item_drop",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_item_drop_01.ogg",
+      "audio/sfx/sfx_item_drop_01.m4a",
+      "audio/sfx/sfx_item_drop_02.ogg",
+      "audio/sfx/sfx_item_drop_02.m4a",
+      "audio/sfx/sfx_item_drop_03.ogg",
+      "audio/sfx/sfx_item_drop_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.intent.drop",
+      "render.groundItem.spawn",
+      "sim.lootDrop"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_equip_gun",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_equip_gun.ogg",
+      "audio/sfx/sfx_equip_gun.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.weapon:gun"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_equip_melee",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_equip_melee.ogg",
+      "audio/sfx/sfx_equip_melee.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.weapon:melee"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_equip_staff",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_equip_staff.ogg",
+      "audio/sfx/sfx_equip_staff.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.weapon:staff"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_equip_cloth",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_equip_cloth.ogg",
+      "audio/sfx/sfx_equip_cloth.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.armor:cloth"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_equip_metal",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_equip_metal.ogg",
+      "audio/sfx/sfx_equip_metal.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment.armor:metal"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_unequip",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_unequip.ogg",
+      "audio/sfx/sfx_unequip.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.equipment:removed"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_coins",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_coins_01.ogg",
+      "audio/sfx/sfx_coins_01.m4a",
+      "audio/sfx/sfx_coins_02.ogg",
+      "audio/sfx/sfx_coins_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:You loot N Tickets",
+      "state.wallet:gain_small",
+      "sim.questEarn"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_coins_big",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_coins_big.ogg",
+      "audio/sfx/sfx_coins_big.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.wallet:gain_large"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_mine_strike",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_mine_strike_01.ogg",
+      "audio/sfx/sfx_mine_strike_01.m4a",
+      "audio/sfx/sfx_mine_strike_02.ogg",
+      "audio/sfx/sfx_mine_strike_02.m4a",
+      "audio/sfx/sfx_mine_strike_03.ogg",
+      "audio/sfx/sfx_mine_strike_03.m4a",
+      "audio/sfx/sfx_mine_strike_04.ogg",
+      "audio/sfx/sfx_mine_strike_04.m4a",
+      "audio/sfx/sfx_mine_strike_05.ogg",
+      "audio/sfx/sfx_mine_strike_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "anim.work.swing.strike:u0.78"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_mine_ore",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_mine_ore_01.ogg",
+      "audio/sfx/sfx_mine_ore_01.m4a",
+      "audio/sfx/sfx_mine_ore_02.ogg",
+      "audio/sfx/sfx_mine_ore_02.m4a",
+      "audio/sfx/sfx_mine_ore_03.ogg",
+      "audio/sfx/sfx_mine_ore_03.m4a",
+      "audio/sfx/sfx_mine_ore_04.ogg",
+      "audio/sfx/sfx_mine_ore_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.xp.mining"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_mine_rare",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_mine_rare.ogg",
+      "audio/sfx/sfx_mine_rare.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": -4,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.levelup:Hash Crystal",
+      "sim.message.levelup:whale"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_fundraise_work",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_fundraise_work_01.ogg",
+      "audio/sfx/sfx_fundraise_work_01.m4a",
+      "audio/sfx/sfx_fundraise_work_02.ogg",
+      "audio/sfx/sfx_fundraise_work_02.m4a",
+      "audio/sfx/sfx_fundraise_work_03.ogg",
+      "audio/sfx/sfx_fundraise_work_03.m4a",
+      "audio/sfx/sfx_fundraise_work_04.ogg",
+      "audio/sfx/sfx_fundraise_work_04.m4a",
+      "audio/sfx/sfx_fundraise_work_05.ogg",
+      "audio/sfx/sfx_fundraise_work_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "anim.work.gesture.tick:fundraising"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_fundraise_success",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_fundraise_success_01.ogg",
+      "audio/sfx/sfx_fundraise_success_01.m4a",
+      "audio/sfx/sfx_fundraise_success_02.ogg",
+      "audio/sfx/sfx_fundraise_success_02.m4a",
+      "audio/sfx/sfx_fundraise_success_03.ogg",
+      "audio/sfx/sfx_fundraise_success_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.xp.fundraising"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_lobby_work",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_lobby_work_01.ogg",
+      "audio/sfx/sfx_lobby_work_01.m4a",
+      "audio/sfx/sfx_lobby_work_02.ogg",
+      "audio/sfx/sfx_lobby_work_02.m4a",
+      "audio/sfx/sfx_lobby_work_03.ogg",
+      "audio/sfx/sfx_lobby_work_03.m4a",
+      "audio/sfx/sfx_lobby_work_04.ogg",
+      "audio/sfx/sfx_lobby_work_04.m4a",
+      "audio/sfx/sfx_lobby_work_05.ogg",
+      "audio/sfx/sfx_lobby_work_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "anim.work.gesture.tick:lobbying"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_lobby_paid",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_lobby_paid_01.ogg",
+      "audio/sfx/sfx_lobby_paid_01.m4a",
+      "audio/sfx/sfx_lobby_paid_02.ogg",
+      "audio/sfx/sfx_lobby_paid_02.m4a",
+      "audio/sfx/sfx_lobby_paid_03.ogg",
+      "audio/sfx/sfx_lobby_paid_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.xp.lobbying"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_lobby_unpaid",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_lobby_unpaid.ogg",
+      "audio/sfx/sfx_lobby_unpaid.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.warning:unpaid"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_spin_work",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_spin_work_01.ogg",
+      "audio/sfx/sfx_spin_work_01.m4a",
+      "audio/sfx/sfx_spin_work_02.ogg",
+      "audio/sfx/sfx_spin_work_02.m4a",
+      "audio/sfx/sfx_spin_work_03.ogg",
+      "audio/sfx/sfx_spin_work_03.m4a",
+      "audio/sfx/sfx_spin_work_04.ogg",
+      "audio/sfx/sfx_spin_work_04.m4a",
+      "audio/sfx/sfx_spin_work_05.ogg",
+      "audio/sfx/sfx_spin_work_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "anim.work.gesture.tick:spin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_spin_success",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_spin_success_01.ogg",
+      "audio/sfx/sfx_spin_success_01.m4a",
+      "audio/sfx/sfx_spin_success_02.ogg",
+      "audio/sfx/sfx_spin_success_02.m4a",
+      "audio/sfx/sfx_spin_success_03.ogg",
+      "audio/sfx/sfx_spin_success_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.xp.spin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_spin_fail",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_spin_fail_01.ogg",
+      "audio/sfx/sfx_spin_fail_01.m4a",
+      "audio/sfx/sfx_spin_fail_02.ogg",
+      "audio/sfx/sfx_spin_fail_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.game:blows up in your face"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_build_hammer",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_build_hammer_01.ogg",
+      "audio/sfx/sfx_build_hammer_01.m4a",
+      "audio/sfx/sfx_build_hammer_02.ogg",
+      "audio/sfx/sfx_build_hammer_02.m4a",
+      "audio/sfx/sfx_build_hammer_03.ogg",
+      "audio/sfx/sfx_build_hammer_03.m4a",
+      "audio/sfx/sfx_build_hammer_04.ogg",
+      "audio/sfx/sfx_build_hammer_04.m4a",
+      "audio/sfx/sfx_build_hammer_05.ogg",
+      "audio/sfx/sfx_build_hammer_05.m4a"
+    ],
+    "variants": 5,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "anim.work.hammer.strike:frac0.75"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_build_saw",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_build_saw_01.ogg",
+      "audio/sfx/sfx_build_saw_01.m4a",
+      "audio/sfx/sfx_build_saw_02.ogg",
+      "audio/sfx/sfx_build_saw_02.m4a",
+      "audio/sfx/sfx_build_saw_03.ogg",
+      "audio/sfx/sfx_build_saw_03.m4a",
+      "audio/sfx/sfx_build_saw_04.ogg",
+      "audio/sfx/sfx_build_saw_04.m4a"
+    ],
+    "variants": 4,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -7,
+    "pitchJitter": 0.06,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "client.build.start",
+      "anim.work.hammer:alt"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_build_complete",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_build_complete_01.ogg",
+      "audio/sfx/sfx_build_complete_01.m4a",
+      "audio/sfx/sfx_build_complete_02.ogg",
+      "audio/sfx/sfx_build_complete_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": -4,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.xp.construction",
+      "sim.message.game:You build"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_summon_contract",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_summon_contract.ogg",
+      "audio/sfx/sfx_summon_contract.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": -4,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "client.intent.summon",
+      "sim.message.game:reports for duty"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_sproto_appear",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_sproto_appear_01.ogg",
+      "audio/sfx/sfx_sproto_appear_01.m4a",
+      "audio/sfx/sfx_sproto_appear_02.ogg",
+      "audio/sfx/sfx_sproto_appear_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.sproto:spawned"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_sproto_dismiss",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_sproto_dismiss.ogg",
+      "audio/sfx/sfx_sproto_dismiss.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.sproto:removed",
+      "sim.message.game:tour ends"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_sproto_attack",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_sproto_attack_01.ogg",
+      "audio/sfx/sfx_sproto_attack_01.m4a",
+      "audio/sfx/sfx_sproto_attack_02.ogg",
+      "audio/sfx/sfx_sproto_attack_02.m4a",
+      "audio/sfx/sfx_sproto_attack_03.ogg",
+      "audio/sfx/sfx_sproto_attack_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 3,
+    "gainDb": -3,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:sproto"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_sproto_hurt",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_sproto_hurt_01.ogg",
+      "audio/sfx/sfx_sproto_hurt_01.m4a",
+      "audio/sfx/sfx_sproto_hurt_02.ogg",
+      "audio/sfx/sfx_sproto_hurt_02.m4a",
+      "audio/sfx/sfx_sproto_hurt_03.ogg",
+      "audio/sfx/sfx_sproto_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 2,
+    "gainDb": -3,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.sproto.hit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_sproto_death",
+    "bus": "sfx",
+    "group": "player",
+    "files": [
+      "audio/sfx/sfx_sproto_death.ogg",
+      "audio/sfx/sfx_sproto_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 70,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.sproto"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_hop",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_step_hop_01.ogg",
+      "audio/sfx/sfx_step_hop_01.m4a",
+      "audio/sfx/sfx_step_hop_02.ogg",
+      "audio/sfx/sfx_step_hop_02.m4a",
+      "audio/sfx/sfx_step_hop_03.ogg",
+      "audio/sfx/sfx_step_hop_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 4,
+    "gainDb": -8,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "anim.hop.land"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_step_heavy",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_step_heavy_01.ogg",
+      "audio/sfx/sfx_step_heavy_01.m4a",
+      "audio/sfx/sfx_step_heavy_02.ogg",
+      "audio/sfx/sfx_step_heavy_02.m4a",
+      "audio/sfx/sfx_step_heavy_03.ogg",
+      "audio/sfx/sfx_step_heavy_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": -6,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "triggers": [
+      "anim.step.heavy:golem",
+      "anim.step.heavy:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_sludge_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_sludge_idle.ogg",
+      "audio/sfx/sfx_cr_sludge_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.creature.idle:sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_sludge_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_sludge_aggro.ogg",
+      "audio/sfx/sfx_cr_sludge_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:sludge",
+      "sim.message.npc:aggro:sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_sludge_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_sludge_attack.ogg",
+      "audio/sfx/sfx_cr_sludge_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_sludge_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_sludge_hurt_01.ogg",
+      "audio/sfx/sfx_cr_sludge_hurt_01.m4a",
+      "audio/sfx/sfx_cr_sludge_hurt_02.ogg",
+      "audio/sfx/sfx_cr_sludge_hurt_02.m4a",
+      "audio/sfx/sfx_cr_sludge_hurt_03.ogg",
+      "audio/sfx/sfx_cr_sludge_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_sludge_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_sludge_death.ogg",
+      "audio/sfx/sfx_cr_sludge_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_robot_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_robot_idle.ogg",
+      "audio/sfx/sfx_cr_robot_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "client.creature.idle:robot"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_robot_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_robot_aggro.ogg",
+      "audio/sfx/sfx_cr_robot_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "state.enemy.target:set:robot",
+      "sim.message.npc:aggro:robot"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_robot_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_robot_attack.ogg",
+      "audio/sfx/sfx_cr_robot_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "sim.attack.launch:robot"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_robot_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_robot_hurt_01.ogg",
+      "audio/sfx/sfx_cr_robot_hurt_01.m4a",
+      "audio/sfx/sfx_cr_robot_hurt_02.ogg",
+      "audio/sfx/sfx_cr_robot_hurt_02.m4a",
+      "audio/sfx/sfx_cr_robot_hurt_03.ogg",
+      "audio/sfx/sfx_cr_robot_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:robot"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_robot_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_robot_death.ogg",
+      "audio/sfx/sfx_cr_robot_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "sim.death.enemy:robot"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_goblin_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_goblin_idle.ogg",
+      "audio/sfx/sfx_cr_goblin_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.creature.idle:goblin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_goblin_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_goblin_aggro.ogg",
+      "audio/sfx/sfx_cr_goblin_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:goblin",
+      "sim.message.npc:aggro:goblin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_goblin_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_goblin_attack.ogg",
+      "audio/sfx/sfx_cr_goblin_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:goblin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_goblin_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_goblin_hurt_01.ogg",
+      "audio/sfx/sfx_cr_goblin_hurt_01.m4a",
+      "audio/sfx/sfx_cr_goblin_hurt_02.ogg",
+      "audio/sfx/sfx_cr_goblin_hurt_02.m4a",
+      "audio/sfx/sfx_cr_goblin_hurt_03.ogg",
+      "audio/sfx/sfx_cr_goblin_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:goblin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_goblin_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_goblin_death.ogg",
+      "audio/sfx/sfx_cr_goblin_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:goblin"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_shouter_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_shouter_idle.ogg",
+      "audio/sfx/sfx_cr_shouter_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "client.creature.idle:shouter"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_shouter_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_shouter_aggro.ogg",
+      "audio/sfx/sfx_cr_shouter_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "state.enemy.target:set:shouter",
+      "sim.message.npc:aggro:shouter"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_shouter_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_shouter_attack.ogg",
+      "audio/sfx/sfx_cr_shouter_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.attack.launch:shouter"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_shouter_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_shouter_hurt_01.ogg",
+      "audio/sfx/sfx_cr_shouter_hurt_01.m4a",
+      "audio/sfx/sfx_cr_shouter_hurt_02.ogg",
+      "audio/sfx/sfx_cr_shouter_hurt_02.m4a",
+      "audio/sfx/sfx_cr_shouter_hurt_03.ogg",
+      "audio/sfx/sfx_cr_shouter_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:shouter"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_shouter_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_shouter_death.ogg",
+      "audio/sfx/sfx_cr_shouter_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.death.enemy:shouter"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_puppet_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_puppet_idle.ogg",
+      "audio/sfx/sfx_cr_puppet_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "client.creature.idle:puppet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_puppet_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_puppet_aggro.ogg",
+      "audio/sfx/sfx_cr_puppet_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "state.enemy.target:set:puppet",
+      "sim.message.npc:aggro:puppet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_puppet_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_puppet_attack.ogg",
+      "audio/sfx/sfx_cr_puppet_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.attack.launch:puppet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_puppet_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_puppet_hurt_01.ogg",
+      "audio/sfx/sfx_cr_puppet_hurt_01.m4a",
+      "audio/sfx/sfx_cr_puppet_hurt_02.ogg",
+      "audio/sfx/sfx_cr_puppet_hurt_02.m4a",
+      "audio/sfx/sfx_cr_puppet_hurt_03.ogg",
+      "audio/sfx/sfx_cr_puppet_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:puppet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_puppet_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_puppet_death.ogg",
+      "audio/sfx/sfx_cr_puppet_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.death.enemy:puppet"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wraith_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wraith_idle.ogg",
+      "audio/sfx/sfx_cr_wraith_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "client.creature.idle:wraith"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wraith_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wraith_aggro.ogg",
+      "audio/sfx/sfx_cr_wraith_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "state.enemy.target:set:wraith",
+      "sim.message.npc:aggro:wraith"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wraith_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wraith_attack.ogg",
+      "audio/sfx/sfx_cr_wraith_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.attack.launch:wraith"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wraith_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wraith_hurt_01.ogg",
+      "audio/sfx/sfx_cr_wraith_hurt_01.m4a",
+      "audio/sfx/sfx_cr_wraith_hurt_02.ogg",
+      "audio/sfx/sfx_cr_wraith_hurt_02.m4a",
+      "audio/sfx/sfx_cr_wraith_hurt_03.ogg",
+      "audio/sfx/sfx_cr_wraith_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:wraith"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wraith_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wraith_death.ogg",
+      "audio/sfx/sfx_cr_wraith_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.death.enemy:wraith"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bear_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bear_idle.ogg",
+      "audio/sfx/sfx_cr_bear_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.creature.idle:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bear_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bear_aggro.ogg",
+      "audio/sfx/sfx_cr_bear_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:bear",
+      "sim.message.npc:aggro:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bear_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bear_attack.ogg",
+      "audio/sfx/sfx_cr_bear_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bear_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bear_hurt_01.ogg",
+      "audio/sfx/sfx_cr_bear_hurt_01.m4a",
+      "audio/sfx/sfx_cr_bear_hurt_02.ogg",
+      "audio/sfx/sfx_cr_bear_hurt_02.m4a",
+      "audio/sfx/sfx_cr_bear_hurt_03.ogg",
+      "audio/sfx/sfx_cr_bear_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bear_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bear_death.ogg",
+      "audio/sfx/sfx_cr_bear_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:bear"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_thug_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_thug_idle.ogg",
+      "audio/sfx/sfx_cr_thug_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.creature.idle:thug"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_thug_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_thug_aggro.ogg",
+      "audio/sfx/sfx_cr_thug_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:thug",
+      "sim.message.npc:aggro:thug"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_thug_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_thug_attack.ogg",
+      "audio/sfx/sfx_cr_thug_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:thug"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_thug_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_thug_hurt_01.ogg",
+      "audio/sfx/sfx_cr_thug_hurt_01.m4a",
+      "audio/sfx/sfx_cr_thug_hurt_02.ogg",
+      "audio/sfx/sfx_cr_thug_hurt_02.m4a",
+      "audio/sfx/sfx_cr_thug_hurt_03.ogg",
+      "audio/sfx/sfx_cr_thug_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:thug"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_thug_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_thug_death.ogg",
+      "audio/sfx/sfx_cr_thug_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:thug"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_golem_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_golem_idle.ogg",
+      "audio/sfx/sfx_cr_golem_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "client.creature.idle:golem"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_golem_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_golem_aggro.ogg",
+      "audio/sfx/sfx_cr_golem_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "state.enemy.target:set:golem",
+      "sim.message.npc:aggro:golem"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_golem_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_golem_attack.ogg",
+      "audio/sfx/sfx_cr_golem_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.attack.launch:golem"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_golem_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_golem_hurt_01.ogg",
+      "audio/sfx/sfx_cr_golem_hurt_01.m4a",
+      "audio/sfx/sfx_cr_golem_hurt_02.ogg",
+      "audio/sfx/sfx_cr_golem_hurt_02.m4a",
+      "audio/sfx/sfx_cr_golem_hurt_03.ogg",
+      "audio/sfx/sfx_cr_golem_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:golem"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_golem_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_golem_death.ogg",
+      "audio/sfx/sfx_cr_golem_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.death.enemy:golem"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_phone_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_phone_idle.ogg",
+      "audio/sfx/sfx_cr_phone_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "client.creature.idle:phone"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_phone_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_phone_aggro.ogg",
+      "audio/sfx/sfx_cr_phone_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "state.enemy.target:set:phone",
+      "sim.message.npc:aggro:phone"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_phone_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_phone_attack.ogg",
+      "audio/sfx/sfx_cr_phone_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.attack.launch:phone"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_phone_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_phone_hurt_01.ogg",
+      "audio/sfx/sfx_cr_phone_hurt_01.m4a",
+      "audio/sfx/sfx_cr_phone_hurt_02.ogg",
+      "audio/sfx/sfx_cr_phone_hurt_02.m4a",
+      "audio/sfx/sfx_cr_phone_hurt_03.ogg",
+      "audio/sfx/sfx_cr_phone_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:phone"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_phone_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_phone_death.ogg",
+      "audio/sfx/sfx_cr_phone_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_trenches",
+    "triggers": [
+      "sim.death.enemy:phone"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wizard_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wizard_idle.ogg",
+      "audio/sfx/sfx_cr_wizard_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_academy",
+    "triggers": [
+      "client.creature.idle:wizard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wizard_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wizard_aggro.ogg",
+      "audio/sfx/sfx_cr_wizard_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_academy",
+    "triggers": [
+      "state.enemy.target:set:wizard",
+      "sim.message.npc:aggro:wizard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wizard_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wizard_attack.ogg",
+      "audio/sfx/sfx_cr_wizard_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_academy",
+    "triggers": [
+      "sim.attack.launch:wizard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wizard_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wizard_hurt_01.ogg",
+      "audio/sfx/sfx_cr_wizard_hurt_01.m4a",
+      "audio/sfx/sfx_cr_wizard_hurt_02.ogg",
+      "audio/sfx/sfx_cr_wizard_hurt_02.m4a",
+      "audio/sfx/sfx_cr_wizard_hurt_03.ogg",
+      "audio/sfx/sfx_cr_wizard_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_academy",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:wizard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_wizard_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_wizard_death.ogg",
+      "audio/sfx/sfx_cr_wizard_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_academy",
+    "triggers": [
+      "sim.death.enemy:wizard"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bureau_idle",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bureau_idle.ogg",
+      "audio/sfx/sfx_cr_bureau_idle.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 2,
+    "gainDb": -6,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "client.creature.idle:bureau"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bureau_aggro",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bureau_aggro.ogg",
+      "audio/sfx/sfx_cr_bureau_aggro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:bureau",
+      "sim.message.npc:aggro:bureau"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bureau_attack",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bureau_attack.ogg",
+      "audio/sfx/sfx_cr_bureau_attack.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.attack.launch:bureau"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bureau_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bureau_hurt_01.ogg",
+      "audio/sfx/sfx_cr_bureau_hurt_01.m4a",
+      "audio/sfx/sfx_cr_bureau_hurt_02.ogg",
+      "audio/sfx/sfx_cr_bureau_hurt_02.m4a",
+      "audio/sfx/sfx_cr_bureau_hurt_03.ogg",
+      "audio/sfx/sfx_cr_bureau_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:bureau"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_bureau_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_bureau_death.ogg",
+      "audio/sfx/sfx_cr_bureau_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:bureau"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_dummy_hurt",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_dummy_hurt_01.ogg",
+      "audio/sfx/sfx_cr_dummy_hurt_01.m4a",
+      "audio/sfx/sfx_cr_dummy_hurt_02.ogg",
+      "audio/sfx/sfx_cr_dummy_hurt_02.m4a",
+      "audio/sfx/sfx_cr_dummy_hurt_03.ogg",
+      "audio/sfx/sfx_cr_dummy_hurt_03.m4a"
+    ],
+    "variants": 3,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "sim.hitsplat.enemy.hit:dummy"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_cr_dummy_death",
+    "bus": "sfx",
+    "group": "enemy",
+    "files": [
+      "audio/sfx/sfx_cr_dummy_death.ogg",
+      "audio/sfx/sfx_cr_dummy_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 50,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "zone:zone_treasury",
+    "triggers": [
+      "sim.death.enemy:dummy"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_sludge_telegraph",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_sludge_telegraph.ogg",
+      "audio/sfx/sfx_boss_sludge_telegraph.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_sludge_mother",
+    "triggers": [
+      "sim.telegraph.sludge"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_sludge_land",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_sludge_land_01.ogg",
+      "audio/sfx/sfx_boss_sludge_land_01.m4a",
+      "audio/sfx/sfx_boss_sludge_land_02.ogg",
+      "audio/sfx/sfx_boss_sludge_land_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 3,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boss:enemy_sludge_mother",
+    "triggers": [
+      "client.telegraph.land:landsAtTick"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_sludge_add",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_sludge_add.ogg",
+      "audio/sfx/sfx_boss_sludge_add.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_sludge_mother",
+    "triggers": [
+      "sim.message.warning:Sludge Mother calls for backup"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_sludge_phase",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_sludge_phase.ogg",
+      "audio/sfx/sfx_boss_sludge_phase.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_sludge_mother",
+    "triggers": [
+      "sim.message.npc:hurt:Sludge Mother"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_sludge_death",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_sludge_death.ogg",
+      "audio/sfx/sfx_boss_sludge_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_sludge_mother",
+    "triggers": [
+      "sim.death.enemy:enemy_sludge_mother"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_shout",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_shout_01.ogg",
+      "audio/sfx/sfx_boss_chief_shout_01.m4a",
+      "audio/sfx/sfx_boss_chief_shout_02.ogg",
+      "audio/sfx/sfx_boss_chief_shout_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "sim.message.npc:SAY IT WITH ME"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_answer_ok",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_answer_ok.ogg",
+      "audio/sfx/sfx_boss_chief_answer_ok.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "sim.message.game:You call it by its name"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_answer_wrong",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_answer_wrong.ogg",
+      "audio/sfx/sfx_boss_chief_answer_wrong.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "sim.message.warning:You let the wrong name stand"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_debuff",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_debuff.ogg",
+      "audio/sfx/sfx_boss_chief_debuff.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "state.player.heckledUntil:set"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_add",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_add.ogg",
+      "audio/sfx/sfx_boss_chief_add.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "sim.message.warning:Chief calls for backup"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_chief_death",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_chief_death.ogg",
+      "audio/sfx/sfx_boss_chief_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_wrongnamer_chief",
+    "triggers": [
+      "sim.death.enemy:enemy_wrongnamer_chief"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_dash",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_dash_01.ogg",
+      "audio/sfx/sfx_boss_captain_dash_01.m4a",
+      "audio/sfx/sfx_boss_captain_dash_02.ogg",
+      "audio/sfx/sfx_boss_captain_dash_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.attack.launch:enemy_captain_motion"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_root",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_root.ogg",
+      "audio/sfx/sfx_boss_captain_root.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.message.warning:no motion",
+      "state.player.run:disabled"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_flip",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_flip.ogg",
+      "audio/sfx/sfx_boss_captain_flip.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.message.npc:I quit"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_flee",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_flee.ogg",
+      "audio/sfx/sfx_boss_captain_flee.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.message.warning:rage-quits and runs"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_recover",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_recover.ogg",
+      "audio/sfx/sfx_boss_captain_recover.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.message.npc:Second wind"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_captain_death",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_captain_death.ogg",
+      "audio/sfx/sfx_boss_captain_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boss:enemy_captain_motion",
+    "triggers": [
+      "sim.death.enemy:enemy_captain_motion"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_intro",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_intro.ogg",
+      "audio/sfx/sfx_boss_intro.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "state.enemy.target:set:boss",
+      "sim.message.npc:aggro:boss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_riser",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_riser.ogg",
+      "audio/sfx/sfx_boss_riser.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.npc:hurt:boss",
+      "director.boss_p2"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_slam",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_slam_01.ogg",
+      "audio/sfx/sfx_boss_slam_01.m4a",
+      "audio/sfx/sfx_boss_slam_02.ogg",
+      "audio/sfx/sfx_boss_slam_02.m4a"
+    ],
+    "variants": 2,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.06,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "anim.attack.melee.impact:boss",
+      "sim.hitsplat.player.hit:boss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_adds",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_adds.ogg",
+      "audio/sfx/sfx_boss_adds.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 2,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.message.warning:calls for backup"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_final_blow",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_final_blow.ogg",
+      "audio/sfx/sfx_boss_final_blow.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.hitsplat.enemy.kill:boss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_boss_death",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_boss_death.ogg",
+      "audio/sfx/sfx_boss_death.m4a"
+    ],
+    "variants": 1,
+    "loop": false,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": 0,
+    "pitchJitter": 0.03,
+    "spatial": true,
+    "scope": "boot",
+    "triggers": [
+      "sim.death.enemy:boss"
+    ],
+    "status": "new"
+  },
+  {
+    "id": "sfx_heartbeat_loop",
+    "bus": "sfx",
+    "group": "boss",
+    "files": [
+      "audio/sfx/sfx_heartbeat_loop.ogg",
+      "audio/sfx/sfx_heartbeat_loop.m4a"
+    ],
+    "variants": 1,
+    "loop": true,
+    "priority": 90,
+    "maxInstances": 1,
+    "gainDb": -4,
+    "pitchJitter": 0,
+    "spatial": false,
+    "scope": "boot",
+    "triggers": [
+      "client.lowhp:start",
+      "director.low_health"
+    ],
+    "status": "new"
+  }
+]
