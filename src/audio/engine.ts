@@ -656,7 +656,7 @@ export class AudioEngine {
     return this.paused;
   }
 
-  /** Offline pause or tab lock: music and ambience −10 dB and the music low-pass at 800 Hz. */
+  /** Offline pause or tab lock (§9): music −8 dB with the low-pass at 900 Hz, ambience −10 dB (MIX). */
   setPaused(paused: boolean): void {
     if (paused === this.paused) return;
     this.paused = paused;

@@ -50,7 +50,13 @@ Added:
 - Prompts for the 27 planned ids that had none (29 files).
 - `boot` scope after the first gesture: 3.35 MB of `.ogg` (ui 0.18, title 0.78, combat 0.57, core
   1.82 MB); all `.ogg` 18.83 MB, all `.m4a` 24.49 MB (382 files each).
-- Cold-boot and chunk sizes: see the audio lead's playtest
+- Build: main chunk 1,050 KB (gzip 386; was 1,018 before the audio work), lazy audio runtime
+  chunk 405 KB (gzip 82), `dist` 52 MB. Cold boot: no sound file or runtime request before the
+  first gesture; after the menu and the first zone, 166 sounds decoded (265–297 s of the 300 s
+  cap), none failed.
+- Playtest (Treasury, Inspector Greysuit): menu → explore → combat → low health → boss intro →
+  defeat → explore, then combat → boss p1 → p2 (p1 lifted, no p2 file yet) → victory → explore;
+  `errors` empty, the only console lines are DEV "no file yet" notes for planned sounds.
 
 Still open (TODO.md): 79 `planned` sounds (113 files with the new prompts and redos), including
 the eight boss p2 themes; two quiet stingers; music ducks that stack across two stages.
