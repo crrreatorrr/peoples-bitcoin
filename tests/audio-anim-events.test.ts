@@ -401,4 +401,18 @@ describe('animSounds', () => {
     ).toBe('step.carpet');
     expect(c.gatherSkillOf('obj_lobbyist_junior')).toBe('lobbying');
   });
+
+  it('silent beats share one frozen empty result; the context knows enemies from the state', () => {
+    const quiet = animSounds({ kind: 'workLoop', skillId: 'spin' }, animCtx());
+    expect(quiet).toBe(animSounds({ kind: 'workLoop', skillId: null }, animCtx()));
+    expect(Object.isFrozen(quiet)).toBe(true);
+    const { state } = newGame();
+    const c = buildAnimContext(state, content(), () => null);
+    const enemy = state.zone.enemies[0];
+    expect(c.kindOf(enemy.id)).toBe('enemy');
+    expect(c.enemyDefId(enemy.id)).toBe(enemy.defId);
+    expect(c.kindOf(PLAYER_ID)).toBe('self');
+    expect(c.kindOf('p:bob')).toBe('other');
+    expect(c.enemyDefId('e_nobody')).toBeNull();
+  });
 });

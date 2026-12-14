@@ -264,6 +264,15 @@ describe('the rules themselves', () => {
     expect(messageTriggers([line, line], mctx())).toHaveLength(1);
   });
 
+  it('keep the first-seen order when several triggers repeat in one tick', () => {
+    const m = (text: string) => ({ type: 'message' as const, kind: 'game' as const, text });
+    const loot = m('You loot 1 Ticket.');
+    const mine = m('You mine some Scrap Hash.');
+    const calls = messageTriggers([loot, mine, loot, m('Nothing here.'), mine], mctx());
+    expect(calls.map((c) => c.trigger)).toEqual(['world.loot.coins', 'skill.mining.success']);
+    expect(messageTriggers([], mctx())).toEqual([]);
+  });
+
   it('every rule is a known gameplay or boss trigger', () => {
     for (const rule of MESSAGE_RULES) {
       expect(rule.trigger).toMatch(/^(skill|item|combat|world|sproto)\./);

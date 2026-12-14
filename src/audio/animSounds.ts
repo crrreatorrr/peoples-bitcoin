@@ -14,7 +14,7 @@ import { PLAYER_ID, type GameState } from '../sim/state';
 import { TIMING, VOICES } from './config';
 import { familyOf, HEAVY_FAMILIES } from './creatures';
 import { surfaceAt, type Surface } from './surfaces';
-import { kindOfId, type EntityKind } from './triggers';
+import { enemyDefIdIn, entityKindIn, type EntityKind } from './triggers';
 import type { TriggerCall } from './types';
 
 export interface AnimSoundContext {
@@ -40,12 +40,18 @@ const NODE_KIND: Readonly<Record<string, string>> = {
 
 const P = VOICES.priority;
 
+/** The shared "no sound" result (no array per silent event). */
+const NONE: readonly TriggerCall[] = Object.freeze([]);
+
 function near(ctx: AnimSoundContext, x: number, z: number, tiles: number): boolean {
   const l = ctx.listener();
   return l === null || Math.hypot(l.x - x, l.z - z) <= tiles;
 }
 
-function step(e: Extract<AnimEvent, { kind: 'step' }>, ctx: AnimSoundContext): TriggerCall[] {
+function step(
+  e: Extract<AnimEvent, { kind: 'step' }>,
+  ctx: AnimSoundContext,
+): readonly TriggerCall[] {
   const kind = ctx.kindOf(e.id);
   let trigger: string;
   const defId = kind === 'enemy' ? ctx.enemyDefId(e.id) : null;
@@ -58,7 +64,7 @@ function step(e: Extract<AnimEvent, { kind: 'step' }>, ctx: AnimSoundContext): T
   if (e.id === ctx.selfId) {
     return [{ trigger, delayMs: 0, self: true, priority: P.items, gainDb: TIMING.selfStepDb }];
   }
-  if (!near(ctx, e.x, e.z, TIMING.otherStepTiles)) return [];
+  if (!near(ctx, e.x, e.z, TIMING.otherStepTiles)) return NONE;
   return [
     {
       trigger,
@@ -70,8 +76,8 @@ function step(e: Extract<AnimEvent, { kind: 'step' }>, ctx: AnimSoundContext): T
   ];
 }
 
-/** The pure AnimEvent → TriggerCall[] mapping. */
-export function animSounds(e: AnimEvent, ctx: AnimSoundContext): TriggerCall[] {
+/** The pure AnimEvent → TriggerCall[] mapping. The result is read-only (often shared). */
+export function animSounds(e: AnimEvent, ctx: AnimSoundContext): readonly TriggerCall[] {
   switch (e.kind) {
     case 'step':
       return step(e, ctx);
@@ -82,11 +88,11 @@ export function animSounds(e: AnimEvent, ctx: AnimSoundContext): TriggerCall[] {
     }
     case 'workLoop':
       // The sound map generated per-beat ticks, not held loops: gestures play on workStrike.
-      return [];
+      return NONE;
     case 'snap': {
       // The local player's teleport and respawn come from the state diff; others arrive here.
       const kind = ctx.kindOf(e.id);
-      if (kind !== 'other' && kind !== 'otherSproto') return [];
+      if (kind !== 'other' && kind !== 'otherSproto') return NONE;
       return [
         {
           trigger: 'world.teleport.arrive',
@@ -99,7 +105,7 @@ export function animSounds(e: AnimEvent, ctx: AnimSoundContext): TriggerCall[] {
     case 'objectState': {
       const skill = ctx.gatherSkillOf(e.defId);
       const node = skill ? NODE_KIND[skill] : undefined;
-      if (!node) return [];
+      if (!node) return NONE;
       return [
         {
           trigger: e.depleted ? `skill.node.deplete.${node}` : 'skill.node.respawn',
@@ -112,7 +118,7 @@ export function animSounds(e: AnimEvent, ctx: AnimSoundContext): TriggerCall[] {
     case 'groundItem': {
       const l = ctx.listener();
       const d = l ? Math.hypot(l.x - e.x, l.z - e.z) : 0;
-      if (l && (d > GROUND_THUD_TILES || d < OWN_TILE)) return [];
+      if (l && (d > GROUND_THUD_TILES || d < OWN_TILE)) return NONE;
       return [
         {
           trigger: 'world.loot.drop',
@@ -132,7 +138,7 @@ export function animSounds(e: AnimEvent, ctx: AnimSoundContext): TriggerCall[] {
         },
       ];
     default:
-      return [];
+      return NONE;
   }
 }
 
@@ -144,9 +150,8 @@ export function buildAnimContext(
 ): AnimSoundContext {
   return {
     selfId: PLAYER_ID,
-    kindOf: (id) =>
-      state.zone.enemies.some((e) => e.id === id) ? 'enemy' : (kindOfId(id) ?? null),
-    enemyDefId: (id) => state.zone.enemies.find((e) => e.id === id)?.defId ?? null,
+    kindOf: (id) => entityKindIn(state, id),
+    enemyDefId: (id) => enemyDefIdIn(state, id),
     surfaceAt: (x, z) => surfaceAt(content, state.zone.id, state.zone.objects, x, z),
     listener,
     gatherSkillOf: (defId) => content.gatherByObject.get(defId)?.skillId ?? null,

@@ -72,6 +72,15 @@ const STRIKE_K: Readonly<Record<MeleeStrike, number>> = {
   lunge: TIMING.lungeImpactK,
 };
 
+/**
+ * What an id is in this state: an enemy in the zone, else by its id alone. Shared by the combat
+ * (`buildTriggerContext`) and animation (`buildAnimContext`) contexts.
+ */
+export function entityKindIn(state: GameState, id: string): EntityKind | null {
+  for (const e of state.zone.enemies) if (e.id === id) return 'enemy';
+  return kindOfId(id);
+}
+
 /** Kind from the id alone: `player`, `sproto`, `p:<pid>`, `s:<pid>`, `e…`, `n…`. */
 export function kindOfId(id: string): EntityKind | null {
   if (id === PLAYER_ID) return 'self';
@@ -105,10 +114,19 @@ function landingMs(atk: AttackEvent, ctx: TriggerContext): number {
   return ctx.flightMs(atk.targetId) ?? (atk.style === 'rock' ? TIMING.throwReleaseMs : 0);
 }
 
-function lastAttacks(events: readonly SimEvent[]): Map<string, AttackEvent> {
+/** The last attack on each target this tick; also whether any of them was explosive. */
+function lastAttacks(events: readonly SimEvent[]): {
+  byTarget: Map<string, AttackEvent>;
+  explosive: boolean;
+} {
   const byTarget = new Map<string, AttackEvent>();
-  for (const e of events) if (e.type === 'attack') byTarget.set(e.targetId, e);
-  return byTarget;
+  let explosive = false;
+  for (const e of events) {
+    if (e.type !== 'attack') continue;
+    byTarget.set(e.targetId, e);
+    if (e.style === 'explosive') explosive = true;
+  }
+  return { byTarget, explosive };
 }
 
 /**
@@ -116,8 +134,14 @@ function lastAttacks(events: readonly SimEvent[]): Map<string, AttackEvent> {
  * killing blow's delay; main.ts can use this map to start falls and sludge bursts in sync.
  */
 export function hitDelays(events: readonly SimEvent[], ctx: TriggerContext): Map<string, number> {
-  const attacks = lastAttacks(events);
-  const explosive = events.some((e) => e.type === 'attack' && e.style === 'explosive');
+  return delaysOf(events, ctx, lastAttacks(events));
+}
+
+function delaysOf(
+  events: readonly SimEvent[],
+  ctx: TriggerContext,
+  { byTarget: attacks, explosive }: ReturnType<typeof lastAttacks>,
+): Map<string, number> {
   const out = new Map<string, number>();
   for (const e of events) {
     const id = e.type === 'hitsplat' ? e.targetId : e.type === 'death' ? e.entityId : null;
@@ -147,19 +171,23 @@ function priorityOf(actorId: string, otherId: string | null, ctx: TriggerContext
   }
 }
 
-/** A call from the local player (non-positional, fallback allowed) or one placed at an entity. */
+/**
+ * A call from the local player (non-positional, fallback allowed) or one placed at an entity,
+ * with an optional playbackRate (creature vocals).
+ */
 function at(
   trigger: string,
   delayMs: number,
   self: boolean,
   entityId: string,
   priority: number,
-  extra: Partial<TriggerCall> = {},
+  rate?: number,
 ): TriggerCall {
   const call: TriggerCall = self
     ? { trigger, delayMs, self: true, priority }
     : { trigger, delayMs, where: { entityId }, priority };
-  return Object.assign(call, extra);
+  if (rate !== undefined) call.rate = rate;
+  return call;
 }
 
 function launch(e: AttackEvent, ctx: TriggerContext, out: TriggerCall[]): void {
@@ -197,9 +225,14 @@ function launch(e: AttackEvent, ctx: TriggerContext, out: TriggerCall[]): void {
       const def = ctx.enemyDef(e.attackerId);
       if (def) {
         out.push(
-          at(creatureTrigger('attack', def.defId), 0, false, e.attackerId, prio, {
-            rate: vocalRateOf(def.defId),
-          }),
+          at(
+            creatureTrigger('attack', def.defId),
+            0,
+            false,
+            e.attackerId,
+            prio,
+            vocalRateOf(def.defId),
+          ),
         );
       }
       if (style !== 'melee') out.push(at(`combat.fire.${style}`, 0, false, e.attackerId, prio));
@@ -213,6 +246,38 @@ function launch(e: AttackEvent, ctx: TriggerContext, out: TriggerCall[]): void {
     const ms = ctx.flightMs(e.targetId) ?? 0;
     out.push(at('combat.explode', ms, self, e.targetId, prio));
   }
+}
+
+/** The hit, block or miss sound of one hitsplat, or null (explosions and splash: none). */
+function impactTrigger(
+  damage: number,
+  style: AttackStyle | null,
+  attacker: string | null,
+  aKind: EntityKind | null,
+  tKind: EntityKind | null,
+  tDef: EnemyInfo | null,
+  ctx: TriggerContext,
+): string | null {
+  if (damage > 0) {
+    if (style === 'melee') {
+      if (aKind === 'enemy') {
+        return ctx.enemyDef(attacker!)?.boss ? 'combat.impact.boss' : 'combat.impact.claw';
+      }
+      return strikeOf(attacker!, ctx) === 'jab' ? 'combat.impact.unarmed' : 'combat.impact.melee';
+    }
+    if (style === 'gun') return 'combat.impact.shot';
+    if (style === 'magic') return 'combat.impact.magic';
+    if (style === 'rock') return 'combat.impact.rock';
+    // Explosive and splash hits are covered by the explosion; sludge falls by its own beat.
+    return null;
+  }
+  if (style === 'melee') {
+    if (tDef?.type === 'shield') return 'combat.block';
+    return tKind === 'self' ? 'combat.block.armour' : 'combat.miss.melee';
+  }
+  if (style === 'gun') return 'combat.miss.shot';
+  if (style === 'magic' || style === 'rock') return 'combat.miss';
+  return null;
 }
 
 function impact(
@@ -235,26 +300,9 @@ function impact(
     : attacker
       ? priorityOf(attacker, target, ctx)
       : priorityOf(target, null, ctx);
-  const hit = (trigger: string, extra?: Partial<TriggerCall>) =>
-    out.push(at(trigger, delayMs, self, target, prio, extra));
-
   const tDef = tKind === 'enemy' ? ctx.enemyDef(target) : null;
-  if (e.damage > 0) {
-    if (style === 'melee') {
-      if (aKind === 'enemy') {
-        hit(ctx.enemyDef(attacker!)?.boss ? 'combat.impact.boss' : 'combat.impact.claw');
-      } else if (strikeOf(attacker!, ctx) === 'jab') hit('combat.impact.unarmed');
-      else hit('combat.impact.melee');
-    } else if (style === 'gun') hit('combat.impact.shot');
-    else if (style === 'magic') hit('combat.impact.magic');
-    else if (style === 'rock') hit('combat.impact.rock');
-    // Explosive and splash hits are covered by the explosion; sludge falls by its own beat.
-  } else if (style === 'melee') {
-    if (tDef?.type === 'shield') hit('combat.block');
-    else if (tKind === 'self') hit('combat.block.armour');
-    else hit('combat.miss.melee');
-  } else if (style === 'gun') hit('combat.miss.shot');
-  else if (style === 'magic' || style === 'rock') hit('combat.miss');
+  const struck = impactTrigger(e.damage, style, attacker, aKind, tKind, tDef, ctx);
+  if (struck) out.push(at(struck, delayMs, self, target, prio));
   if (e.damage <= 0) return;
 
   // Reactions on the target.
@@ -279,9 +327,14 @@ function impact(
       // A killing blow gets the death vocal instead.
       if (!dying) {
         out.push(
-          at(creatureTrigger('hurt', tDef.defId), delayMs, false, target, vocalPrio, {
-            rate: vocalRateOf(tDef.defId),
-          }),
+          at(
+            creatureTrigger('hurt', tDef.defId),
+            delayMs,
+            false,
+            target,
+            vocalPrio,
+            vocalRateOf(tDef.defId),
+          ),
         );
       }
       break;
@@ -328,9 +381,7 @@ function death(
       out.push(at('combat.poof', delayMs, false, id, prio));
       if (!def) break;
       out.push(
-        at(creatureTrigger('death', def.defId), delayMs, false, id, prio, {
-          rate: vocalRateOf(def.defId),
-        }),
+        at(creatureTrigger('death', def.defId), delayMs, false, id, prio, vocalRateOf(def.defId)),
       );
       const body = bodyOf(def.defId);
       if (body === 'humanoid') out.push(at('combat.bodyfall', fallMs, false, id, prio));
@@ -354,8 +405,10 @@ function death(
 /** The pure SimEvents → TriggerCall[] mapping for one shown tick (§2.10). */
 export function combatTriggers(events: readonly SimEvent[], ctx: TriggerContext): TriggerCall[] {
   const out: TriggerCall[] = [];
-  const attacks = lastAttacks(events);
-  const delays = hitDelays(events, ctx);
+  if (events.length === 0) return out;
+  const last = lastAttacks(events);
+  const attacks = last.byTarget;
+  const delays = delaysOf(events, ctx, last);
   const dying = new Set<string>();
   for (const e of events) if (e.type === 'death') dying.add(e.entityId);
   let levelUp = false;
@@ -423,6 +476,30 @@ export interface TriggerWorld {
   prev?: AudioSnapshot | null;
 }
 
+/** The def id of an enemy in the zone, or null. */
+export function enemyDefIdIn(state: GameState, id: string): string | null {
+  for (const e of state.zone.enemies) if (e.id === id) return e.defId;
+  return null;
+}
+
+/** EnemyInfo per def, built once per content (it is read many times a tick). */
+const ENEMY_INFO = new WeakMap<Content, Map<string, EnemyInfo | null>>();
+
+function enemyInfo(content: Content, defId: string): EnemyInfo | null {
+  let byDef = ENEMY_INFO.get(content);
+  if (!byDef) {
+    byDef = new Map();
+    ENEMY_INFO.set(content, byDef);
+  }
+  let info = byDef.get(defId);
+  if (info === undefined) {
+    const def = content.enemies.get(defId);
+    info = def ? { defId: def.id, boss: def.boss !== undefined, hp: def.hp, type: def.type } : null;
+    byDef.set(defId, info);
+  }
+  return info;
+}
+
 /** Builds the TriggerContext for one tick from the client's state (offline or replica). */
 export function buildTriggerContext(
   world: TriggerWorld,
@@ -430,18 +507,14 @@ export function buildTriggerContext(
   splashDelayMs: number,
 ): TriggerContext {
   const { state, content, others } = world;
-  const enemyDefId = (id: string): string | null =>
-    state.zone.enemies.find((e) => e.id === id)?.defId ?? world.prev?.enemies[id] ?? null;
   const enemyDef = (id: string): EnemyInfo | null => {
-    const defId = enemyDefId(id);
-    const def = defId ? content.enemies.get(defId) : undefined;
-    return def ? { defId: def.id, boss: def.boss !== undefined, hp: def.hp, type: def.type } : null;
+    const defId = enemyDefIdIn(state, id) ?? world.prev?.enemies[id] ?? null;
+    return defId ? enemyInfo(content, defId) : null;
   };
   return {
     selfId: PLAYER_ID,
     sprotoId: SPROTO_ID,
-    kindOf: (id) =>
-      state.zone.enemies.some((e) => e.id === id) ? 'enemy' : (kindOfId(id) ?? null),
+    kindOf: (id) => entityKindIn(state, id),
     enemyDef,
     weaponOf: (id) => {
       if (id === PLAYER_ID) return state.player.equipment.weapon?.itemId ?? null;

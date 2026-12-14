@@ -3,6 +3,7 @@ import { AUDIO, CUES, MIX, type CueId } from '../src/audio/config';
 import { cuesFor } from '../src/audio/cues';
 import { AudioEngine, type EngineContext } from '../src/audio/engine';
 import { defaultAudioSettings, loadAudioSettings, type SettingsStore } from '../src/audio/settings';
+import * as sfxModule from '../src/audio/sfx';
 import { Sfx } from '../src/audio/sfx';
 import type { SimEvent } from '../src/sim/state';
 import { FakeAudioContext, type FakeGain, type FakeNode, memoryStore } from './audioFakes';
@@ -182,5 +183,14 @@ describe('Sfx on the AudioEngine', () => {
     expect(loadAudioSettings({ getItem: () => 'not json', setItem() {} })).toEqual(
       defaultAudioSettings(),
     );
+  });
+});
+
+describe('the synth module', () => {
+  it('only plays through the engine: the deprecated standalone API is gone', () => {
+    // No own AudioContext factory, no two-field settings loader, no standalone constructor.
+    expect(Object.keys(sfxModule).sort()).toEqual(['Sfx']);
+    const { engine } = fakeEngine();
+    expect(() => new Sfx(engine)).not.toThrow();
   });
 });

@@ -13,6 +13,7 @@ import { surfaceAt, surfaceOfTerrain, SURFACES, TERRAIN_SURFACE } from '../src/a
 import {
   buildTriggerContext,
   combatTriggers,
+  entityKindIn,
   hitDelays,
   kindOfId,
   type EnemyInfo,
@@ -481,5 +482,53 @@ describe('vocabulary', () => {
       expect(isKnownTrigger(t), t).toBe(true);
       expect(resolves(t), t).toBe(true);
     }
+  });
+});
+
+describe('trigger helpers', () => {
+  it('calls carry a rate only for creature vocals, and no events make no calls', () => {
+    const calls = combatTriggers(
+      [
+        { type: 'attack', attackerId: PLAYER_ID, targetId: 'e1', style: 'gun' },
+        { type: 'hitsplat', targetId: 'e1', damage: 2 },
+      ],
+      ctx(),
+    );
+    for (const c of calls) {
+      expect('rate' in c, c.trigger).toBe(c.trigger.startsWith('creature.'));
+    }
+    expect(find(calls, 'creature.hurt.sludge.enemy_sludgeling')!.rate).toBe(
+      vocalRateOf('enemy_sludgeling'),
+    );
+    expect(combatTriggers([], ctx())).toEqual([]);
+  });
+
+  it('the real context shares one EnemyInfo per def and knows kinds from the state', () => {
+    const { state } = newGame();
+    const enemy = state.zone.enemies[0];
+    const a = buildTriggerContext({ state, content: content() }, new Map(), 0);
+    const b = buildTriggerContext({ state, content: content() }, new Map(), 0);
+    expect(a.enemyDef(enemy.id)).toBe(b.enemyDef(enemy.id));
+    expect(a.enemyDef(enemy.id)!.defId).toBe(enemy.defId);
+    expect(a.enemyDef('e_nobody')).toBeNull();
+    expect(entityKindIn(state, enemy.id)).toBe('enemy');
+    expect(entityKindIn(state, SPROTO_ID)).toBe('sproto');
+    expect(entityKindIn(state, 'nobody')).toBeNull();
+  });
+
+  it('a slot that only the newer snapshot has still sounds its equip', () => {
+    const { state } = newGame();
+    const before = snapshot(state);
+    const after = snapshot(state);
+    delete before.equipment.weapon;
+    after.equipment.weapon = 'staff_hopium';
+    expect(gameplayDiff(before, after, content()).map((t) => t.trigger)).toEqual([
+      'item.equip.weapon.staff',
+    ]);
+    // And one that only the older has, emptied, is an unequip.
+    const gone = snapshot(state);
+    delete gone.equipment.body;
+    const worn = { ...snapshot(state), equipment: { ...gone.equipment, body: 'item_flak_vest' } };
+    expect(gameplayDiff(worn, gone, content()).map((t) => t.trigger)).toEqual(['item.unequip']);
   });
 });

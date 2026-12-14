@@ -8,6 +8,14 @@
  *
  * `loop(id, where?)` returns a handle for beds and emitters (ambience) that starts as soon as the
  * buffer is decoded. Music tracks are built by WP2's music sink, which needs exact offsets.
+ *
+ * Variation (§2.5): every one-shot and every loop takes its variant from the shuffle bag. Unless
+ * it is music or an ambience bed, a one-shot gets pitch (`pitchJitter`) and gain jitter, and a
+ * loop gets pitch jitter only (so two identical emitters do not phase; its level stays the one
+ * its owner sets).
+ *
+ * Nodes: buffer sources are one-shot, but the per-voice gain nodes are pooled (GainPool) and
+ * reused once their source has ended and been disconnected.
  */
 import { LOADER, SPATIAL, VOICES } from './config';
 import type { AudioEngine, EngineContext } from './engine';
@@ -16,11 +24,21 @@ import type { LoadStatus } from './loader';
 import { dbToGain } from './settings';
 import type { Sfx } from './sfx';
 import { distance2d, setPannerPosition, Spatializer, type SpatialVoice } from './spatial';
-import type { ManifestEntry, TriggerCall, Where } from './types';
-import { jitter, ShuffleBag, VoiceManager, type Voice, type VoiceHandle } from './voices';
+import type { BusId, ManifestEntry, TriggerCall, Where } from './types';
+import {
+  jitter,
+  ShuffleBag,
+  VoiceManager,
+  type Jitter,
+  type Voice,
+  type VoiceHandle,
+} from './voices';
 
 /** A loop waits this long for its buffer before giving up (it can be started again). */
 const LOOP_READY_TIMEOUT_MS = LOADER.loopReadyTimeoutMs;
+
+/** Released per-voice gain nodes kept for reuse. */
+const GAIN_POOL_MAX = 32; // TODO(config)
 
 /** What the player needs of the loader. */
 export interface PlayerLoader {
@@ -59,6 +77,11 @@ export interface LoopOptions {
   priority?: number;
 }
 
+export interface PlayIdOptions {
+  /** Plays on this bus instead of the entry's (the settings preview plays on each channel). */
+  bus?: BusId;
+}
+
 export interface LoopHandle {
   readonly id: string;
   /** Started and not stopped. */
@@ -74,6 +97,64 @@ export interface LoopHandle {
 
 const MIN_GAIN = 0.0001;
 
+/**
+ * A stop fade of `fadeSec` uses time constant fadeSec / STOP_FADE_TAUS, so the gain is about
+ * −43 dB when the source stops at the end of it (with /3 it was −26 dB: an audible click).
+ */
+const STOP_FADE_TAUS = 5; // TODO(config)
+
+/** Music and ambience beds play exactly as mixed: no pitch or gain jitter (§2.5). */
+function jitters(entry: ManifestEntry, bus: BusId = entry.bus): boolean {
+  return bus !== 'music' && entry.group !== 'bed';
+}
+
+/**
+ * Per-voice gain nodes for reuse. A node goes back only after its source has ended and every
+ * connection is cut; it comes out with its automation cleared. The pool empties when the
+ * context changes (nodes belong to one context).
+ */
+export class GainPool {
+  private ctx: EngineContext | null = null;
+  private readonly free: GainNode[] = [];
+
+  constructor(private readonly max: number = GAIN_POOL_MAX) {}
+
+  /** Nodes waiting for reuse (tests, debug). */
+  get size(): number {
+    return this.free.length;
+  }
+
+  acquire(ctx: EngineContext): GainNode {
+    if (ctx !== this.ctx) {
+      this.ctx = ctx;
+      this.free.length = 0;
+    }
+    const g = this.free.pop();
+    if (!g) return ctx.createGain();
+    try {
+      g.gain.cancelScheduledValues(0);
+    } catch {
+      return ctx.createGain();
+    }
+    return g;
+  }
+
+  /** Disconnects `g` and keeps it for reuse (unless the pool is full or the context changed). */
+  release(ctx: EngineContext | null, g: GainNode): void {
+    try {
+      g.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+    if (ctx !== null && ctx === this.ctx && this.free.length < this.max && !this.free.includes(g)) {
+      this.free.push(g);
+    }
+  }
+}
+
+/** `frame` re-positions every loop with this (no closure per frame). */
+const followLoop = (l: LoopVoice): void => l.follow();
+
 export class SoundPlayer {
   private readonly engine: PlayerEngine;
   private readonly index: SoundIndex;
@@ -86,7 +167,11 @@ export class SoundPlayer {
   private readonly bag: ShuffleBag;
   private spatial: Spatializer | null = null;
   private spatialCtx: EngineContext | null = null;
+  /** The listener on the ground plane; updated in place each frame. */
   private listenerPos: { x: number; z: number } | null = null;
+  readonly gains = new GainPool();
+  /** Reused by every jitter() call (play must not allocate for it). */
+  private readonly jit: Jitter = { rate: 1, gainDb: 0 };
   private readonly lastUi = new Map<string, number>();
   private readonly loops = new Set<LoopVoice>();
   private readonly loopDeps: LoopDeps;
@@ -107,8 +192,12 @@ export class SoundPlayer {
       voices: this.voices,
       spatializer: () => this.spatializer(),
       resolveWhere: (w) => this.resolveWhere(w),
+      positionOf: this.positionOf,
       listener: () => this.listenerPos,
       forget: (l) => this.loops.delete(l),
+      pickVariant: (e) => this.pickVariant(e),
+      loopRate: (e) => (jitters(e) ? jitter(this.rand, e.pitchJitter, 0, 0, this.jit).rate : 1),
+      gains: this.gains,
     };
   }
 
@@ -116,10 +205,13 @@ export class SoundPlayer {
   frame(listener: { x: number; z: number; yawRad: number } | null): void {
     try {
       if (listener) {
-        this.listenerPos = { x: listener.x, z: listener.z };
+        if (this.listenerPos) {
+          this.listenerPos.x = listener.x;
+          this.listenerPos.z = listener.z;
+        } else this.listenerPos = { x: listener.x, z: listener.z };
         this.spatializer()?.setListener(listener.x, listener.z, listener.yawRad);
       }
-      for (const loop of this.loops) loop.follow();
+      if (this.loops.size > 0) this.loops.forEach(followLoop);
     } catch {
       // Positions catch up next frame.
     }
@@ -135,25 +227,34 @@ export class SoundPlayer {
     }
   }
 
-  /** Plays a sound by id (bypassing trigger resolution). */
-  playId(id: string, call: Omit<TriggerCall, 'trigger'> = {}): boolean {
+  /**
+   * Plays a sound by id (bypassing trigger resolution), optionally on another bus. Use this
+   * instead of building sources outside the player: it keeps the voice limits and variation.
+   */
+  playId(id: string, call: Omit<TriggerCall, 'trigger'> = {}, opts: PlayIdOptions = {}): boolean {
     try {
       const entry = this.index.byId.get(id);
-      return entry ? this.playEntry(entry, { ...call, trigger: id }) : false;
+      return entry ? this.playEntry(entry, { ...call, trigger: id }, opts.bus) : false;
     } catch {
       return false;
     }
   }
 
-  private playEntry(entry: ManifestEntry, call: TriggerCall): boolean {
+  private playEntry(entry: ManifestEntry, call: TriggerCall, busOverride?: BusId): boolean {
     const ctx = this.engine.context;
     if (!ctx || !this.engine.running) return false;
+    const bus = busOverride ?? entry.bus;
+    // A bus override plays on the bus itself, not on the entry's sfx group.
+    const group = busOverride === undefined ? entry.group : undefined;
+    // Placed at an entity (or point) we cannot locate: a despawned or undrawn source must not
+    // sound as if it were at the listener. The local player's own sounds stay non-positional.
+    const pos = call.self ? null : this.resolveWhere(call.where);
+    if (!call.self && call.where && pos === null) return false;
     const variant = this.pickVariant(entry);
     if (variant === null) {
       if (this.loader.status(entry.id) === 'idle') this.loader.request(entry.id);
-      return this.fallback(entry, call);
+      return this.fallback(entry, call, bus, group);
     }
-    const pos = call.self ? null : this.resolveWhere(call.where);
     const positional = pos !== null && entry.spatial !== false;
     const distance =
       positional && this.listenerPos
@@ -162,7 +263,7 @@ export class SoundPlayer {
           ? 0
           : null;
     let priority = call.priority ?? entry.priority;
-    if (entry.bus === 'ui') {
+    if (bus === 'ui') {
       const now = this.clock();
       const last = this.lastUi.get(entry.id);
       this.lastUi.set(entry.id, now);
@@ -181,8 +282,8 @@ export class SoundPlayer {
     const voice = this.voices.start(
       {
         id: entry.id,
-        bus: entry.bus,
-        group: entry.group,
+        bus,
+        group,
         priority,
         maxInstances: entry.maxInstances,
         source,
@@ -193,6 +294,8 @@ export class SoundPlayer {
         this.startOneShot(
           ctx,
           entry,
+          bus,
+          group,
           variant,
           call,
           pos && positional ? pos : null,
@@ -210,6 +313,8 @@ export class SoundPlayer {
   private startOneShot(
     ctx: EngineContext,
     entry: ManifestEntry,
+    bus: BusId,
+    group: string | undefined,
     variant: number,
     call: TriggerCall,
     pos: { x: number; z: number } | null,
@@ -218,61 +323,79 @@ export class SoundPlayer {
     onEnd: () => void,
   ): VoiceHandle | null {
     const buffer = this.loader.buffer(entry.id, variant);
-    const dest = this.engine.input(entry.bus, entry.group);
+    const dest = this.engine.input(bus, group);
     if (!buffer || !dest) return null;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    const noJitter = entry.bus === 'music' || entry.group === 'bed';
-    const j = noJitter
-      ? { rate: 1, gainDb: entry.gainDb }
-      : jitter(this.rand, entry.pitchJitter, entry.gainDb);
-    src.playbackRate.value = j.rate * (call.rate ?? 1);
-    const gain = ctx.createGain();
-    gain.gain.value = dbToGain(j.gainDb + (call.gainDb ?? 0));
-    src.connect(gain);
-    let sv: SpatialVoice | null = null;
-    if (pos) {
-      sv =
-        this.spatializer()?.createPanner({
-          x: pos.x,
-          z: pos.z,
-          distance: distance ?? 0,
-          priority,
-          boss: entry.group === 'boss',
-          override: entry.panner,
-        }) ?? null;
-    }
-    if (sv) {
-      gain.connect(sv.node);
-      sv.node.connect(dest);
+    const j = this.jit;
+    if (jitters(entry, bus)) {
+      jitter(this.rand, entry.pitchJitter, entry.gainDb, undefined, j);
     } else {
-      gain.connect(dest);
+      j.rate = 1;
+      j.gainDb = entry.gainDb;
     }
-    const when = ctx.currentTime + Math.max(0, call.delayMs ?? 0) / 1000;
-    src.start(when);
-    this.loader.markPlaying(entry.id, variant, 1);
+    src.playbackRate.value = j.rate * (call.rate ?? 1);
+    const gain = this.gains.acquire(ctx);
+    gain.gain.value = dbToGain(j.gainDb + (call.gainDb ?? 0));
+    let sv: SpatialVoice | null = null;
     let ended = false;
+    let started = false;
     const cleanup = () => {
       if (ended) return;
       ended = true;
-      this.loader.markPlaying(entry.id, variant, -1);
+      if (started) this.loader.markPlaying(entry.id, variant, -1);
       sv?.release();
       try {
         src.disconnect();
-        gain.disconnect();
         sv?.node.disconnect();
       } catch {
         // Already disconnected.
       }
-      onEnd();
+      this.gains.release(ctx, gain);
+      if (started) onEnd();
     };
+    try {
+      src.connect(gain);
+      if (pos) {
+        sv =
+          this.spatializer()?.createPanner({
+            x: pos.x,
+            z: pos.z,
+            distance: distance ?? 0,
+            priority,
+            boss: entry.group === 'boss',
+            override: entry.panner,
+          }) ?? null;
+      }
+      if (sv) {
+        gain.connect(sv.node);
+        sv.node.connect(dest);
+      } else {
+        gain.connect(dest);
+      }
+    } catch {
+      cleanup();
+      return null;
+    }
+    const when = ctx.currentTime + Math.max(0, call.delayMs ?? 0) / 1000;
     src.onended = cleanup;
+    try {
+      src.start(when);
+    } catch {
+      // Nothing started: free the nodes now, the voice is not admitted.
+      cleanup();
+      return null;
+    }
+    started = true;
+    this.loader.markPlaying(entry.id, variant, 1);
     return {
       stop: (fadeSec) => {
+        // Ended: its gain node may already serve another voice.
+        if (ended) return;
         try {
           const t = ctx.currentTime;
           gain.gain.cancelScheduledValues(t);
-          gain.gain.setTargetAtTime(0, t, Math.max(0.001, fadeSec / 3));
+          gain.gain.setTargetAtTime(0, t, Math.max(0.001, fadeSec / STOP_FADE_TAUS));
           src.stop(Math.max(t, when) + fadeSec);
         } catch {
           cleanup();
@@ -281,11 +404,16 @@ export class SoundPlayer {
     };
   }
 
-  private fallback(entry: ManifestEntry, call: TriggerCall): boolean {
+  private fallback(
+    entry: ManifestEntry,
+    call: TriggerCall,
+    bus: BusId,
+    group: string | undefined,
+  ): boolean {
     if (!call.self || !entry.fallback || !this.sfx) return false;
-    return this.sfx.play(entry.fallback, entry.bus, {
+    return this.sfx.play(entry.fallback, bus, {
       delaySec: Math.max(0, call.delayMs ?? 0) / 1000,
-      dest: this.engine.input(entry.bus, entry.group),
+      dest: this.engine.input(bus, group),
     });
   }
 
@@ -360,8 +488,15 @@ interface LoopDeps {
   voices: VoiceManager;
   spatializer(): Spatializer | null;
   resolveWhere(w: Where | undefined): { x: number; z: number } | null;
+  /** The entity's position as given (not copied): `follow` reads it straight away. */
+  positionOf(entityId: string): { x: number; z: number } | null;
   listener(): { x: number; z: number } | null;
   forget(l: LoopVoice): void;
+  /** The shuffle bag's next decoded variant, or null with none decoded. */
+  pickVariant(entry: ManifestEntry): number | null;
+  /** The playbackRate for one start (pitch jitter; 1 for music and beds). */
+  loopRate(entry: ManifestEntry): number;
+  gains: GainPool;
 }
 
 class LoopVoice implements LoopHandle {
@@ -373,6 +508,8 @@ class LoopVoice implements LoopHandle {
   private sv: SpatialVoice | null = null;
   private voice: Voice | null = null;
   private variant = 0;
+  /** markPlaying(+1) was called for the current source. */
+  private marked = false;
 
   constructor(
     private readonly deps: LoopDeps,
@@ -404,12 +541,17 @@ class LoopVoice implements LoopHandle {
   }
 
   private start(): void {
-    const { engine, loader, voices, spatializer, resolveWhere, listener } = this.deps;
+    const { engine, loader, voices, spatializer, resolveWhere, listener, gains } = this.deps;
+    if (this.done) return;
     const ctx = engine.context;
-    if (this.done || !ctx) return;
-    const ready = loader.readyVariants(this.entry.id);
-    if (ready.length === 0) return;
-    this.variant = ready[0];
+    const variant = ctx ? this.deps.pickVariant(this.entry) : null;
+    if (!ctx || variant === null) {
+      // Nothing to start on: end the handle (callers may start the loop again) rather than
+      // leaving it neither playing nor done.
+      this.finish();
+      return;
+    }
+    this.variant = variant;
     const pos = resolveWhere(this.where);
     const positional = pos !== null && this.entry.spatial !== false;
     const lp = listener();
@@ -435,7 +577,8 @@ class LoopVoice implements LoopHandle {
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         src.loop = true;
-        const gain = ctx.createGain();
+        src.playbackRate.value = this.deps.loopRate(this.entry);
+        const gain = gains.acquire(ctx);
         const t = ctx.currentTime;
         const target = dbToGain(this.entry.gainDb + this.offsetDb);
         const fade = this.opts.fadeInSec ?? 0;
@@ -446,6 +589,8 @@ class LoopVoice implements LoopHandle {
         } else {
           gain.gain.value = target;
         }
+        this.src = src;
+        this.gain = gain;
         src.connect(gain);
         if (positional && pos) {
           this.sv =
@@ -466,12 +611,11 @@ class LoopVoice implements LoopHandle {
         }
         const len = buffer.duration > 0 ? buffer.duration : 1;
         const offset = (((this.opts.offsetSec ?? 0) % len) + len) % len;
+        src.onended = () => this.finish();
         src.start(t, offset);
         loader.markPlaying(this.entry.id, this.variant, 1);
-        this.src = src;
-        this.gain = gain;
+        this.marked = true;
         this.playing = true;
-        src.onended = () => this.finish();
         return { stop: (f) => this.stop(f) };
       },
     );
@@ -481,13 +625,17 @@ class LoopVoice implements LoopHandle {
   /** Re-positions a loop that follows an entity. */
   follow(): void {
     if (!this.playing || !this.sv || !this.where || !('entityId' in this.where)) return;
-    const { resolveWhere, engine } = this.deps;
-    const p = resolveWhere(this.where);
-    const ctx = engine.context;
-    if (p && ctx) setPannerPosition(this.sv.node, p.x, p.z, ctx.currentTime);
+    const p = this.deps.positionOf(this.where.entityId);
+    const ctx = this.deps.engine.context;
+    if (p && ctx && Number.isFinite(p.x) && Number.isFinite(p.z)) {
+      // Glide like the listener, so per-frame steps do not zipper.
+      setPannerPosition(this.sv.node, p.x, p.z, ctx.currentTime, SPATIAL.listenerTauSec);
+    }
   }
 
   setGain(db: number, rampSec: number): void {
+    // A stopping loop keeps fading out: a late ramp must not bring it back.
+    if (this.done) return;
     this.offsetDb = db;
     const ctx = this.deps.engine.context;
     if (!this.gain || !ctx) return;
@@ -505,6 +653,7 @@ class LoopVoice implements LoopHandle {
   }
 
   setPosition(x: number, z: number): void {
+    if (this.done) return;
     const ctx = this.deps.engine.context;
     if (this.sv && ctx) setPannerPosition(this.sv.node, x, z, ctx.currentTime);
   }
@@ -522,7 +671,7 @@ class LoopVoice implements LoopHandle {
       try {
         const t = ctx.currentTime;
         this.gain.gain.cancelScheduledValues(t);
-        this.gain.gain.setTargetAtTime(0, t, Math.max(0.001, fadeSec / 3));
+        this.gain.gain.setTargetAtTime(0, t, Math.max(0.001, fadeSec / STOP_FADE_TAUS));
         this.src.stop(t + Math.max(0, fadeSec));
       } catch {
         this.finish();
@@ -536,17 +685,22 @@ class LoopVoice implements LoopHandle {
   }
 
   private finish(): void {
-    const { loader, voices, forget } = this.deps;
+    const { loader, voices, forget, gains, engine } = this.deps;
     if (this.src) {
-      loader.markPlaying(this.entry.id, this.variant, -1);
+      if (this.marked) loader.markPlaying(this.entry.id, this.variant, -1);
+      this.marked = false;
       try {
+        this.src.onended = null;
         this.src.disconnect();
-        this.gain?.disconnect();
         this.sv?.node.disconnect();
       } catch {
         // Already gone.
       }
       this.src = null;
+    }
+    if (this.gain) {
+      gains.release(engine.context, this.gain);
+      this.gain = null;
     }
     this.sv?.release();
     this.sv = null;

@@ -104,15 +104,19 @@ export function messageTrigger(
   return null;
 }
 
+/** A tick has a handful of lines at most: a scan beats a Set per tick. */
+function alreadyCalled(out: readonly TriggerCall[], trigger: string): boolean {
+  for (const c of out) if (c.trigger === trigger) return true;
+  return false;
+}
+
 /** The pure chat lines → TriggerCall[] mapping for one shown tick. One call per trigger. */
 export function messageTriggers(events: readonly SimEvent[], mctx?: MessageContext): TriggerCall[] {
-  const seen = new Set<string>();
   const out: TriggerCall[] = [];
   for (const e of events) {
     if (e.type !== 'message') continue;
     const trigger = messageTrigger(e, mctx);
-    if (!trigger || seen.has(trigger)) continue;
-    seen.add(trigger);
+    if (!trigger || alreadyCalled(out, trigger)) continue;
     const priority = trigger.startsWith('skill.')
       ? VOICES.priority.skilling
       : VOICES.priority.items;
