@@ -92,6 +92,8 @@ describe('model files', () => {
         id,
       ).toEqual([IDLE_CLIP]);
       for (const s of anims[0].samplers) {
+        // Meshopt-compressed keys can't be read here; tools/blender/prop_idle.py bakes the loop
+        // closed and its QA renders check it.
         if (g.json.bufferViews[g.json.accessors[s.output].bufferView!].extensions) continue;
         const [first, last] = ends(g, s.output);
         // q and -q are the same turn (a full spin ends on -q).
