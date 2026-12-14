@@ -200,6 +200,11 @@ export type MusicCommand =
   | { kind: 'stinger'; id: string; at: number }
   | { kind: 'sfx'; trigger: string; at: number }
   | { kind: 'loop'; trigger: string; on: boolean; fadeSec: number; gainDb?: number }
+  /**
+   * Load a track now so it is decoded before it is needed (explore after a victory or a defeat:
+   * its buffer may have been evicted while the boss played).
+   */
+  | { kind: 'prefetch'; trackId: string }
   /** Per-track level (the −3 dB explore duck under a combat layer, the p2 intensity lift). */
   | { kind: 'gain'; trackId: string; db: number; at: number; rampSec: number }
   /** Per-track high shelf (the intensity lift while a p2 theme is missing). */

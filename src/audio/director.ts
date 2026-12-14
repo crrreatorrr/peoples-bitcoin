@@ -25,9 +25,9 @@ export const STINGER_LENGTH_SEC: Readonly<Record<string, number>> = MUSIC.stinge
 export const STINGER_LENGTH_DEFAULT_SEC = MUSIC.stingerLengthDefaultSec;
 /**
  * `sfx_boss_riser` (shared pack, 4.0 s, ends on a hard stop) until the loader reports its
- * decoded length; it is scheduled to END on the p2 bar. TODO(config): MUSIC.riserSec = 4.
+ * decoded length; it is scheduled to END on the p2 bar.
  */
-export const RISER_SEC = 4;
+export const RISER_SEC = MUSIC.riserSec;
 export const INTENSITY_LIFT = MUSIC.intensityLift;
 export const INDOOR_RAMP_SEC = MUSIC.indoorRampSec;
 export const FINAL_BLOW_ATTACK_SEC = MUSIC.finalBlowAttackSec;
@@ -40,9 +40,9 @@ const DOWNBEAT_FADE_SEC = 0.02;
 const COMBAT_ENTER_SEC = TIMING.tickMs / 1000;
 /**
  * The indoor flag must hold this long before the low-pass and −3 dB follow it, so a listener
- * jittering on a region edge does not pump the filter. TODO(config): MUSIC.indoorSettleSec.
+ * jittering on a region edge does not pump the filter.
  */
-export const INDOOR_SETTLE_SEC = 0.25;
+export const INDOOR_SETTLE_SEC = MUSIC.indoorSettleSec;
 /** AUDIO_SPEC §9: a transition whose next bar is further than this goes on the next beat. */
 export const BEAT_FALLBACK_SEC = MUSIC.quantizeBeatFallbackSec;
 /** AUDIO_SPEC §9 final-blow release (attack MUSIC.finalBlowAttackSec, hold MUSIC.finalBlowMs). */
@@ -162,13 +162,8 @@ export function trackTableFromManifest(
  * Everything the director emits: `MusicCommand` (types.ts), which includes the per-track gain
  * and shelf and the loop gain the director needed beyond the P0 contract.
  */
-export type DirectorCommand =
-  | MusicCommand
-  /**
-   * Load a track now so it is decoded before it is needed (explore after a victory or a defeat:
-   * its buffer may have been evicted while the boss played). TODO(types): move into MusicCommand.
-   */
-  | { kind: 'prefetch'; trackId: string };
+/** Everything the director sends its sink (kept as a name for the sink and the tests). */
+export type DirectorCommand = MusicCommand;
 
 /** One director log entry (AUDIO_SPEC §9 `?audiolog=1`): a transition or a modifier change. */
 export interface DirectorLogEntry {

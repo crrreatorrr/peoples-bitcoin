@@ -167,9 +167,9 @@ const LISTENER_EPSILON = SPATIAL.listenerEpsilon;
 
 /**
  * Released panners kept for reuse. A panner is recycled only after its voice released it, and is
- * disconnected and has its scheduled position ramps cancelled first. TODO(config)
+ * disconnected and has its scheduled position ramps cancelled first.
  */
-const PANNER_POOL_MAX = 32;
+const PANNER_POOL_MAX = SPATIAL.pannerPoolMax;
 
 /** Builds panners, keeps the HRTF count under SPATIAL.hrtfMax and reuses released panners. */
 export class Spatializer {

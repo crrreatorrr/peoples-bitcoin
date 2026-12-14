@@ -157,6 +157,10 @@ export const MIX = {
 export const VOICES = {
   /** §9: 32 on desktop; a full pool steals its lowest-priority (then oldest) voice. */
   globalCap: 32,
+  /** Released gain nodes kept for reuse by the player. */
+  gainPoolMax: 32,
+  /** A stop fade's setTargetAtTime constant is its length / this (5 τ ≈ −43 dB at the stop). */
+  stopFadeTaus: 5,
   busCaps: { music: 4, ambience: 12, sfx: 32, ui: 8, voice: 4 },
   groupCaps: { player: 10, enemy: 12, boss: 6, world: 8 },
   /** Creature vocals share the enemy group's cap but never take more than this many voices. */
@@ -211,6 +215,8 @@ export const VARIATION = {
 export const SPATIAL = {
   /** Positional sounds farther than this are never started. */
   cullTiles: 20,
+  /** Released panner nodes kept for reuse. */
+  pannerPoolMax: 32,
   distanceModel: 'inverse',
   refDistance: 3,
   maxDistance: 24,
@@ -333,8 +339,13 @@ export const MUSIC = {
     stg_zone_discovered: 5.06,
   } as Readonly<Record<string, number>>,
   stingerLengthDefaultSec: 5,
-  /** `sfx_boss_riser` length: it is scheduled so its end lands on a p1 bar. */
-  riserSec: 2,
+  /**
+   * `sfx_boss_riser` length (shared pack, 4.0 s, ends on a hard stop) until the loader reports its
+   * decoded length: it is scheduled so its end lands on the p2 bar.
+   */
+  riserSec: 4,
+  /** The indoor flag must hold this long before the indoor low-pass follows it (no pumping). */
+  indoorSettleSec: 0.25,
   /** A missing p2 theme: p1 gets this lift instead (high shelf and gain), ramped over rampSec. */
   intensityLift: { shelfDb: 3, gainDb: 1.5, rampSec: 0.5 },
   /** The indoor low-pass and −3 dB ramp in and out over this. */

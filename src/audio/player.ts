@@ -38,7 +38,7 @@ import {
 const LOOP_READY_TIMEOUT_MS = LOADER.loopReadyTimeoutMs;
 
 /** Released per-voice gain nodes kept for reuse. */
-const GAIN_POOL_MAX = 32; // TODO(config)
+const GAIN_POOL_MAX = VOICES.gainPoolMax;
 
 /** What the player needs of the loader. */
 export interface PlayerLoader {
@@ -101,7 +101,7 @@ const MIN_GAIN = 0.0001;
  * A stop fade of `fadeSec` uses time constant fadeSec / STOP_FADE_TAUS, so the gain is about
  * −43 dB when the source stops at the end of it (with /3 it was −26 dB: an audible click).
  */
-const STOP_FADE_TAUS = 5; // TODO(config)
+const STOP_FADE_TAUS = VOICES.stopFadeTaus;
 
 /** Music and ambience beds play exactly as mixed: no pitch or gain jitter (§2.5). */
 function jitters(entry: ManifestEntry, bus: BusId = entry.bus): boolean {

@@ -140,6 +140,7 @@ describe('Sfx on the AudioEngine', () => {
       music: MIX.defaults.music,
       ambience: MIX.defaults.ambience,
       sfx: MIX.defaults.sfx,
+      voice: MIX.defaults.voice,
     });
   });
 

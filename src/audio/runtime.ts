@@ -22,7 +22,12 @@ import { animSounds, buildAnimContext, type AnimSoundContext } from './animSound
 import { BossBeatDetector, bossBeatCalls } from './bossBeats';
 import { LOADER, MIX, MUSIC } from './config';
 import { familyOf } from './creatures';
-import { MusicDirector, trackTableFromManifest, type DirectorCommand } from './director';
+import {
+  MusicDirector,
+  trackTableFromManifest,
+  type DirectorCommand,
+  type DirectorLogEntry,
+} from './director';
 import type { AudioEngine } from './engine';
 import { devWarn, parseManifest, type SoundIndex } from './manifest';
 import { messageContextOf, messageTriggers, type MessageContext } from './messageTriggers';
@@ -93,18 +98,6 @@ export function portalKind(defId: string): string | null {
   return null;
 }
 
-const LOG_TRANSITION = /^t=(-?[\d.]+) (\S+)→(\S+)(?: \((.*)\))?$/;
-const LOG_NOTE = /^t=(-?[\d.]+) (.*)$/;
-
-/** A director log line → an `?audiolog=1` entry. */
-export function parseLogLine(line: string, state: string): AudioLogEntry {
-  const m = LOG_TRANSITION.exec(line);
-  if (m) return { t: Number(m[1]), from: m[2], to: m[3], reason: m[4] ?? '' };
-  const n = LOG_NOTE.exec(line);
-  if (n) return { t: Number(n[1]), from: state, to: state, reason: n[2] };
-  return { t: 0, from: state, to: state, reason: line };
-}
-
 /** Sound counts by loader status (`missing` = planned or no files in the bundle). */
 export function soundCounts(index: SoundIndex, status: (id: string) => LoadStatus): SoundCounts {
   const out: SoundCounts = { total: 0, loaded: 0, pending: 0, idle: 0, failed: 0, planned: 0 };
@@ -172,8 +165,8 @@ class Runtime implements AudioRuntime {
   private readonly playBlip = (c: TriggerCall): void => void this.player.play(c);
   /** `?audiolog=1` entries (shared with `window.__audioLog`), or null. */
   private readonly log: AudioLogEntry[] | null;
-  /** The newest director log line already copied into `log`. */
-  private logSeen: string | null = null;
+  /** The newest director log entry already copied into `log`. */
+  private logSeen: DirectorLogEntry | null = null;
   /** Sound ids already reported as missing (DEV). */
   private readonly missingNoted = new Set<string>();
   /** The dialogue music duck is on. */
@@ -331,25 +324,24 @@ class Runtime implements AudioRuntime {
     this.syncLog();
   }
 
-  /**
-   * Copies new director log lines into the `?audiolog=1` log as `{ t, from, to, reason }`.
-   * Transitions ("t=12.00 explore→combat (detail)") keep from/to; other lines ("low_health on")
-   * are entries with from = to = the current state. Only runs with the flag.
-   */
+  /** Copies new director log entries (`{ t, from, to, reason }`) into the `?audiolog=1` log. */
   private syncLog(): void {
     const out = this.log;
     if (!out) return;
-    const lines = this.director.log;
-    const n = lines.length;
-    if (n === 0 || lines[n - 1] === this.logSeen) return;
+    const entries = this.director.entries;
+    const n = entries.length;
+    if (n === 0 || entries[n - 1] === this.logSeen) return;
     let start = 0;
     if (this.logSeen !== null) {
-      const i = lines.lastIndexOf(this.logSeen);
+      const i = entries.lastIndexOf(this.logSeen);
       start = i >= 0 ? i + 1 : 0;
     }
-    for (let i = start; i < n; i++) out.push(parseLogLine(lines[i], this.director.state));
+    for (let i = start; i < n; i++) {
+      const e = entries[i];
+      out.push({ t: e.t, from: e.from, to: e.to, reason: e.reason });
+    }
     if (out.length > MUSIC.audioLogMax) out.splice(0, out.length - MUSIC.audioLogMax);
-    this.logSeen = lines[n - 1];
+    this.logSeen = entries[n - 1];
   }
 
   attach(world: AudioAttach): void {

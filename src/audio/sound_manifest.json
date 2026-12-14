@@ -10601,7 +10601,7 @@
       "triggers": [
         "stg.boss_intro"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 100,
         "beatsPerBar": 4,
@@ -10647,7 +10647,7 @@
       "triggers": [
         "stg.boss_victory"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 120,
         "beatsPerBar": 4,
@@ -10693,7 +10693,7 @@
       "triggers": [
         "stg.defeat"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 100,
         "beatsPerBar": 4,
@@ -10739,7 +10739,7 @@
       "triggers": [
         "stg.death"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 80,
         "beatsPerBar": 4,
@@ -10786,7 +10786,7 @@
         "stg.level_up"
       ],
       "fallback": "levelUp",
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 120,
         "beatsPerBar": 4,
@@ -10831,7 +10831,7 @@
       "triggers": [
         "stg.quest_start"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 96,
         "beatsPerBar": 4,
@@ -10878,7 +10878,7 @@
         "stg.quest_complete"
       ],
       "fallback": "questComplete",
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 112,
         "beatsPerBar": 4,
@@ -10923,7 +10923,7 @@
       "triggers": [
         "stg.zone_discovered"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 90,
         "beatsPerBar": 4,
@@ -10969,7 +10969,7 @@
       "triggers": [
         "stg.rare_drop"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 120,
         "beatsPerBar": 4,
@@ -11015,7 +11015,7 @@
       "triggers": [
         "stg.the_way_out"
       ],
-      "duckMusicDb": -10,
+      "duckMusicDb": -8,
       "music": {
         "bpm": 72,
         "beatsPerBar": 4,

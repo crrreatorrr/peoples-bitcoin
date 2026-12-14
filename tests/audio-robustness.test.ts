@@ -6,12 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { SoundLoader, type FetchResponseLike } from '../src/audio/loader';
 import { parseManifest } from '../src/audio/manifest';
-import {
-  createRuntimeWith,
-  HEAVY_IMPACT_TRIGGERS,
-  isHeavyImpact,
-  parseLogLine,
-} from '../src/audio/runtime';
+import { createRuntimeWith, HEAVY_IMPACT_TRIGGERS, isHeavyImpact } from '../src/audio/runtime';
 import manifestJson from '../src/audio/sound_manifest.json';
 import {
   createAudioSystem,
@@ -627,21 +622,6 @@ describe('runtime: the master preview', () => {
 });
 
 describe('?audiolog=1', () => {
-  it('parses director lines into { t, from, to, reason }', () => {
-    expect(parseLogLine('t=12.00 explore→boss_intro (sludge_mother)', 'x')).toEqual({
-      t: 12,
-      from: 'explore',
-      to: 'boss_intro',
-      reason: 'sludge_mother',
-    });
-    expect(parseLogLine('t=3.50 low_health on', 'combat')).toEqual({
-      t: 3.5,
-      from: 'combat',
-      to: 'combat',
-      reason: 'low_health on',
-    });
-  });
-
   it('fills window.__audioLog with the flag, and only with it', async () => {
     const g = globalThis as unknown as { __audioLog?: unknown[] };
     delete g.__audioLog;
@@ -659,6 +639,10 @@ describe('?audiolog=1', () => {
     expect(log.some((e) => e.to === 'explore')).toBe(true);
     // No duplicates from repeated frames.
     expect(log.filter((e) => e.to === 'explore')).toHaveLength(1);
+    // Copies of the director's structured entries, not shared objects.
+    const first = log[0] as unknown as { t: number; reason: string };
+    expect(typeof first.t).toBe('number');
+    expect(typeof first.reason).toBe('string');
     delete g.__audioLog;
   });
 });
