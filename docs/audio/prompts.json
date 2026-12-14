@@ -597,7 +597,7 @@
         "model_id": "eleven_text_to_sound_v3",
         "prompt": "Very soft tiny double tick, quiet waiting blip, extremely short, close-mic, stylized cartoon game sound, clean",
         "model_parameters": {
-          "duration_seconds": 0.4,
+          "duration_seconds": 0.5,
           "prompt_influence": 0.6,
           "loop": false
         },
@@ -612,7 +612,7 @@
         "model_id": "eleven_text_to_sound_v3",
         "prompt": "Soft cloth tap of a small item set down on felt, extremely short, close-mic, stylized cartoon game sound, clean",
         "model_parameters": {
-          "duration_seconds": 0.4,
+          "duration_seconds": 0.5,
           "prompt_influence": 0.6,
           "loop": false
         },
@@ -7047,7 +7047,7 @@
         "kind": "sfx",
         "node_type": "sfx",
         "model_id": "eleven_text_to_sound_v3",
-        "prompt": "Liquid-cooled server rack, soft pump whir with gentle bubbling coolant gurgles through tubes and a steady hum, close-mic, stylized cartoon game sound, clean, seamless loop",
+        "prompt": "Water-cooled computer cabinet: a soft steady pump whir, gentle bubbling and trickling through clear tubes, a low electrical hum, close, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
         "model_parameters": {
           "duration_seconds": 8,
           "prompt_influence": 0.35,
@@ -7302,7 +7302,7 @@
         "kind": "sfx",
         "node_type": "sfx",
         "model_id": "eleven_text_to_sound_v3",
-        "prompt": "Very distant soft explosion thump, a deep muffled whump with light dirt patter tail, far away outdoors, stylized cartoon game sound, clean",
+        "prompt": "Very distant heavy ground thud, a deep muffled whump followed by a light patter of falling dirt, far away outdoors, stylized cartoon game sound, clean",
         "model_parameters": {
           "duration_seconds": 2.5,
           "prompt_influence": 0.4,
