@@ -14,7 +14,8 @@
     "coverage": "vitest run --coverage",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "build:sim": "node scripts/build-sim-bundle.mjs"
+    "build:sim": "node scripts/build-sim-bundle.mjs",
+    "audio:check": "node scripts/audio-check.mjs"
   },
   "dependencies": {
     "@metaverse/hub-sdk": "file:vendor/hub-sdk",
