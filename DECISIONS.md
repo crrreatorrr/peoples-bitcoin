@@ -1604,3 +1604,18 @@ and the §9 deviations (§8).
 - Music stingers are brought to −16 LUFS with a manifest `gainDb` (−16 minus the measured LUFS from
   the cross-game loudness scan), not re-encoded: `stg_level_up` +5.7, `stg_quest_start` +5.9,
   `stg_the_way_out` +2.5, `stg_boss_victory` −2.8 dB. The limiter catches the boosted peaks.
+
+- **3D models, batch 2** (2026-12-14, `docs/ASSET-QA-BATCH-2.md`). Unspecified choices made:
+  - The Greys have large pointed ears.
+  - Morelight at the Ranch wears a brown cowboy hat and keeps Morelight's 1.16 scale.
+  - The Grizz is a darker, bigger bear (2.4 m) with a back zip.
+  - The Busy Lobbyist has its own GLB.
+  - Extractor and Grey (+1) are rigged at their final height, so they lose their 1.05 scale.
+  - Props are fitted to their tile footprint, with small overhangs allowed for the tree,
+    flagpole, pillar and fountain.
+  - Prop GLBs keep to 2k tris and one 512 px JPEG, not ART_GUIDE's few hundred and 64×64; owner
+    to confirm.
+  - One blank signpost GLB serves all 12 signs, with the label painted on a `label_anchor` node.
+  - The `hotspot` GLB is a 1-tile pad, centred on the 2×1 Server Farm space too.
+  - Prop idle clips loop from a random phase per copy, so rows of the same prop never move in
+    step.

@@ -806,7 +806,7 @@
     "id": "obj_corral_stone",
     "name": "Corral Stone",
     "examine": "An old cornerstone poking out of the corral mud, carved with stars. The Sprotos sleep on it, and it glows when they do.",
-    "model": "pillar_marble",
+    "model": "corral_stone",
     "actions": [],
     "blocks": true,
     "role": "scenery"

@@ -21,8 +21,10 @@ import {
   type Look,
 } from './actors';
 import { share } from './kit';
+import { IDLE_CLIP, startIdle } from './idle';
 import { flatten, isRigged, riggedActor } from './rigged';
 import { buildPlaceholder, iconCanvas, terrainPart, type TerrainPart } from './placeholders';
+import { labelSign } from './props';
 
 const AssetEntrySchema = z
   .object({
@@ -79,6 +81,8 @@ function held(entry: AssetEntry): Partial<Look> {
   return { left, right, pose };
 }
 
+/** The clip a prop GLB loops on its own: small movements the game does not drive (DECISIONS.md). */
+
 const MISSING: AssetEntry = {
   placeholder: 'box',
   color: '#ff00ff',
@@ -93,6 +97,8 @@ export function createGltfLoader(): GLTFLoader {
 
 export class AssetLoader {
   private readonly models = new Map<string, THREE.Object3D>();
+  /** Animation clips that came with each id's GLB (props play the one named `idle`). */
+  private readonly clips = new Map<string, THREE.AnimationClip[]>();
   private readonly icons = new Map<string, HTMLCanvasElement>();
   private readonly iconTextures = new Map<string, THREE.Texture>();
   private readonly terrain = new Map<string, TerrainPart>();
@@ -115,7 +121,10 @@ export class AssetLoader {
 
   private readonly gltf = createGltfLoader();
   /** One fetch and parse per GLB URL, however many ids share it. */
-  private readonly byUrl = new Map<string, Promise<THREE.Object3D | null>>();
+  private readonly byUrl = new Map<
+    string,
+    Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }>
+  >();
   private readonly loading = new Map<string, Promise<void>>();
   /** Ids drawn as placeholders while their GLB was still loading (see takeMissed). */
   private missed = new Set<string>();
@@ -142,12 +151,13 @@ export class AssetLoader {
         if (!url) continue;
         let scene = this.byUrl.get(url);
         if (!scene) {
-          scene = this.gltf.loadAsync(url).then((g) => g.scene);
+          scene = this.gltf.loadAsync(url);
           this.byUrl.set(url, scene);
         }
         job = scene.then(
-          (root) => {
-            if (root) this.models.set(id, root);
+          (g) => {
+            this.models.set(id, g.scene);
+            this.clips.set(id, g.animations);
           },
           (err: unknown) => {
             // Forget the failure so a later ensure can try again; the id stays a placeholder.
@@ -220,7 +230,10 @@ export class AssetLoader {
       root.userData.actor = actor;
       return root;
     }
-    root.add(this.model(id, entry));
+    const model = this.model(id, entry);
+    root.add(model);
+    // A prop's own idle loop (a swaying tree, a bubbling cauldron), advanced by the caller.
+    if (model.userData.mixer) root.userData.mixer = model.userData.mixer;
     return root;
   }
 
@@ -240,6 +253,9 @@ export class AssetLoader {
     const source = this.models.get(id);
     const model = source ? cloneSkinned(source) : buildPlaceholder(entry);
     if (source) flatten(model);
+    if (source && entry.placeholder === 'signpost') labelSign(model, entry.label);
+    const idle = this.clips.get(id)?.find((c) => c.name === IDLE_CLIP);
+    if (source && idle) model.userData.mixer = startIdle(model, idle);
     model.scale.multiplyScalar(entry.scale);
     model.rotation.y += THREE.MathUtils.degToRad(entry.rotationYDeg);
     return model;

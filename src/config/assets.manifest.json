@@ -91,65 +91,81 @@
     "placeholder": "rack",
     "color": "#625d55",
     "accent": "#7cff6b",
-    "sprite": "sprites/rack_dusty.png"
+    "sprite": "sprites/rack_dusty.png",
+    "path": "models/rack_dusty.glb"
   },
   "rack_humming": {
     "placeholder": "rack",
     "color": "#3c4350",
     "accent": "#ffd23f",
-    "sprite": "sprites/rack_humming.png"
+    "sprite": "sprites/rack_humming.png",
+    "path": "models/rack_humming.glb"
   },
   "rack_liquid": {
     "placeholder": "rack",
     "color": "#22303f",
     "accent": "#3fd8ff",
-    "sprite": "sprites/rack_liquid.png"
+    "sprite": "sprites/rack_liquid.png",
+    "path": "models/rack_liquid.glb"
   },
   "rack_overheated": {
     "placeholder": "rack",
     "color": "#3a3330",
     "accent": "#ff3b2f",
     "smoke": true,
-    "sprite": "sprites/rack_overheated.png"
+    "sprite": "sprites/rack_overheated.png",
+    "path": "models/rack_overheated.glb"
   },
   "board_roadmap": {
     "placeholder": "board",
     "color": "#1b1b1b",
     "accent": "#3fdc5a",
-    "sprite": "sprites/board_roadmap.png"
+    "sprite": "sprites/board_roadmap.png",
+    "path": "models/board_roadmap.glb"
   },
   "bank_booth": {
     "placeholder": "booth",
     "color": "#6b4a2b",
     "accent": "#d2a63a",
-    "sprite": "sprites/bank_booth.png"
+    "sprite": "sprites/bank_booth.png",
+    "path": "models/bank_booth.glb"
   },
   "pillar_marble": {
     "placeholder": "pillar",
     "color": "#e8e2d4",
-    "sprite": "sprites/pillar_marble.png"
+    "sprite": "sprites/pillar_marble.png",
+    "path": "models/pillar_marble.glb"
+  },
+  "corral_stone": {
+    "placeholder": "box",
+    "color": "#8a8578",
+    "path": "models/corral_stone.glb"
   },
   "flagpole": {
     "placeholder": "flagpole",
     "color": "#c9c9c9",
     "accent": "#2f9e44",
-    "sprite": "sprites/flagpole.png"
+    "sprite": "sprites/flagpole.png",
+    "path": "models/flagpole.glb"
   },
   "bench_park": {
     "placeholder": "bench",
     "color": "#6b4a2b",
-    "sprite": "sprites/bench_park.png"
+    "sprite": "sprites/bench_park.png",
+    "path": "models/bench_park.glb"
   },
   "statue_gremlin": {
     "placeholder": "gremlin",
     "color": "#d4a83a",
-    "sprite": "sprites/statue_gremlin.png"
+    "sprite": "sprites/statue_gremlin.png",
+    "path": "models/statue_gremlin.glb"
   },
   "tree_oak": {
     "placeholder": "tree",
     "color": "#3f7a2c",
     "accent": "#5b3b22",
-    "sprite": "sprites/tree_oak.png"
+    "sprite": "sprites/tree_oak.png",
+    "path": "models/tree_oak.glb"
   },
   "tab_combat": {
     "placeholder": "glyph",
@@ -651,25 +667,29 @@
     "placeholder": "donor",
     "variant": "chicken",
     "color": "#f2efe6",
-    "sprite": "sprites/donor_chicken.png"
+    "sprite": "sprites/donor_chicken.png",
+    "path": "models/donor_chicken.glb"
   },
   "donor_empty": {
     "placeholder": "donor",
     "variant": "empty",
     "color": "#f2efe6",
-    "sprite": "sprites/donor_empty.png"
+    "sprite": "sprites/donor_empty.png",
+    "path": "models/donor_empty.glb"
   },
   "donor_gala": {
     "placeholder": "donor",
     "variant": "gala",
     "color": "#d9b44a",
-    "sprite": "sprites/donor_gala.png"
+    "sprite": "sprites/donor_gala.png",
+    "path": "models/donor_gala.glb"
   },
   "donor_yacht": {
     "placeholder": "donor",
     "variant": "yacht",
     "color": "#f4f4f4",
-    "sprite": "sprites/donor_yacht.png"
+    "sprite": "sprites/donor_yacht.png",
+    "path": "models/donor_yacht.glb"
   },
   "lobbyist_junior": {
     "placeholder": "humanoid",
@@ -698,7 +718,7 @@
       "pose": "phone"
     },
     "sprite": "sprites/lobbyist_busy.png",
-    "path": "models/lobbyist_junior.glb"
+    "path": "models/lobbyist_busy.glb"
   },
   "lobbyist_veteran": {
     "placeholder": "humanoid",
@@ -734,96 +754,113 @@
   "press_podium": {
     "placeholder": "podium",
     "color": "#7a4a2a",
-    "sprite": "sprites/press_podium.png"
+    "sprite": "sprites/press_podium.png",
+    "path": "models/press_podium.glb"
   },
   "terminal": {
     "placeholder": "terminal",
     "color": "#d8ccaa",
-    "sprite": "sprites/terminal.png"
+    "sprite": "sprites/terminal.png",
+    "path": "models/terminal.glb"
   },
   "bunker_hatch": {
     "placeholder": "hatch",
     "color": "#5c636c",
-    "sprite": "sprites/bunker_hatch.png"
+    "sprite": "sprites/bunker_hatch.png",
+    "path": "models/bunker_hatch.glb"
   },
   "ladder": {
     "placeholder": "ladder",
     "color": "#7a5530",
-    "sprite": "sprites/ladder.png"
+    "sprite": "sprites/ladder.png",
+    "path": "models/ladder.glb"
   },
   "trench_entrance": {
     "placeholder": "trench",
     "color": "#a08c62",
-    "sprite": "sprites/trench_entrance.png"
+    "sprite": "sprites/trench_entrance.png",
+    "path": "models/trench_entrance.glb"
   },
   "barricade": {
     "placeholder": "barricade",
     "color": "#7a5530",
-    "sprite": "sprites/barricade.png"
+    "sprite": "sprites/barricade.png",
+    "path": "models/barricade.glb"
   },
   "hotspot": {
     "placeholder": "hotspot",
     "color": "#e8c22a",
-    "sprite": "sprites/hotspot.png"
+    "sprite": "sprites/hotspot.png",
+    "path": "models/hotspot.glb"
   },
   "build_locker": {
     "placeholder": "locker",
     "color": "#8a929c",
-    "sprite": "sprites/build_locker.png"
+    "sprite": "sprites/build_locker.png",
+    "path": "models/build_locker.glb"
   },
   "build_medbay": {
     "placeholder": "medbay",
     "color": "#4b5a2e",
-    "sprite": "sprites/build_medbay.png"
+    "sprite": "sprites/build_medbay.png",
+    "path": "models/build_medbay.glb"
   },
   "build_home_terminal": {
     "placeholder": "desk",
     "color": "#5c636c",
-    "sprite": "sprites/build_home_terminal.png"
+    "sprite": "sprites/build_home_terminal.png",
+    "path": "models/build_home_terminal.glb"
   },
   "build_bed": {
     "placeholder": "bunkbed",
     "color": "#3e4a26",
-    "sprite": "sprites/build_bed.png"
+    "sprite": "sprites/build_bed.png",
+    "path": "models/build_bed.glb"
   },
   "build_farm_1": {
     "placeholder": "farm",
     "variant": "1",
     "color": "#2b2f38",
     "accent": "#7cff6b",
-    "sprite": "sprites/build_farm_1.png"
+    "sprite": "sprites/build_farm_1.png",
+    "path": "models/build_farm_1.glb"
   },
   "build_farm_2": {
     "placeholder": "farm",
     "variant": "2",
     "color": "#2b2f38",
     "accent": "#ffd23f",
-    "sprite": "sprites/build_farm_2.png"
+    "sprite": "sprites/build_farm_2.png",
+    "path": "models/build_farm_2.glb"
   },
   "build_farm_3": {
     "placeholder": "farm",
     "variant": "3",
     "color": "#22303f",
     "accent": "#3fd8ff",
-    "sprite": "sprites/build_farm_3.png"
+    "sprite": "sprites/build_farm_3.png",
+    "path": "models/build_farm_3.glb"
   },
   "build_armory_1": {
     "placeholder": "armory",
     "variant": "1",
     "color": "#6b4a2b",
-    "sprite": "sprites/build_armory_1.png"
+    "sprite": "sprites/build_armory_1.png",
+    "path": "models/build_armory_1.glb"
   },
   "build_armory_2": {
     "placeholder": "armory",
     "variant": "2",
     "color": "#7d858f",
-    "sprite": "sprites/build_armory_2.png"
+    "sprite": "sprites/build_armory_2.png",
+    "path": "models/build_armory_2.glb"
   },
   "build_circle": {
     "placeholder": "circle",
     "color": "#5c5c62",
     "accent": "#3fa8ff",
-    "sprite": "sprites/build_circle.png"
+    "sprite": "sprites/build_circle.png",
+    "path": "models/build_circle.glb"
   },
   "npc_sysadmin": {
     "placeholder": "humanoid",
@@ -1068,6 +1105,20 @@
     },
     "sprite": "sprites/enemy_bear_raider.png",
     "path": "models/enemy_bear_raider.glb"
+  },
+  "enemy_grizz": {
+    "placeholder": "humanoid",
+    "look": {
+      "head": "bear",
+      "skin": "#4a3020",
+      "top": "#4a3020",
+      "pants": "#3f2818",
+      "shoes": "#3a2a1c",
+      "hands": "#4a3020",
+      "belt": "#3a2a1c",
+      "build": 1.45
+    },
+    "path": "models/enemy_grizz.glb"
   },
   "enemy_rug_puller": {
     "placeholder": "humanoid",
@@ -1407,11 +1458,13 @@
   "teleport_chamber": {
     "placeholder": "chamber",
     "color": "#5c636c",
-    "accent": "#3fd8ff"
+    "accent": "#3fd8ff",
+    "path": "models/teleport_chamber.glb"
   },
   "signpost": {
     "placeholder": "signpost",
-    "color": "#7a5530"
+    "color": "#7a5530",
+    "path": "models/signpost.glb"
   },
   "icon_focus_soda": {
     "placeholder": "icon",
@@ -1837,37 +1890,44 @@
   "sign_expedition": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "EXPEDITION/ONE: NORTH"
+    "label": "EXPEDITION/ONE: NORTH",
+    "path": "models/signpost.glb"
   },
   "sign_tally": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "DAY 412/STILL HERE"
+    "label": "DAY 412/STILL HERE",
+    "path": "models/signpost.glb"
   },
   "sign_go_home": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "GO HOME/NO OUTSIDE"
+    "label": "GO HOME/NO OUTSIDE",
+    "path": "models/signpost.glb"
   },
   "sign_keep_moving": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "KEEP/MOVING"
+    "label": "KEEP/MOVING",
+    "path": "models/signpost.glb"
   },
   "sign_chamber": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "CHAMBER/AHEAD"
+    "label": "CHAMBER/AHEAD",
+    "path": "models/signpost.glb"
   },
   "crate_expedition": {
     "placeholder": "prop",
     "color": "#6b4a2b",
-    "height": 0.6
+    "height": 0.6,
+    "path": "models/crate_expedition.glb"
   },
   "crate_pack": {
     "placeholder": "prop",
     "color": "#5a6b3a",
-    "height": 0.35
+    "height": 0.35,
+    "path": "models/crate_pack.glb"
   },
   "npc_archmage": {
     "placeholder": "humanoid",
@@ -2005,44 +2065,53 @@
   "stall_staffs": {
     "placeholder": "booth",
     "color": "#5a3d8a",
-    "accent": "#e0b43a"
+    "accent": "#e0b43a",
+    "path": "models/stall_staffs.glb"
   },
   "rowboat": {
     "placeholder": "boat",
-    "color": "#7a4f2a"
+    "color": "#7a4f2a",
+    "path": "models/rowboat.glb"
   },
   "bookshelf": {
     "placeholder": "bookshelf",
-    "color": "#5a3a22"
+    "color": "#5a3a22",
+    "path": "models/bookshelf.glb"
   },
   "cauldron": {
     "placeholder": "cauldron",
     "color": "#26272c",
-    "accent": "#7cff6b"
+    "accent": "#7cff6b",
+    "path": "models/cauldron.glb"
   },
   "crystal_ball": {
     "placeholder": "orb",
     "color": "#8a8f99",
-    "accent": "#a8d8ff"
+    "accent": "#a8d8ff",
+    "path": "models/crystal_ball.glb"
   },
   "long_table": {
     "placeholder": "longtable",
-    "color": "#6b4a2b"
+    "color": "#6b4a2b",
+    "path": "models/long_table.glb"
   },
   "sign_academy": {
     "placeholder": "signpost",
     "color": "#1d2a5a",
-    "label": "MOONWARD/ACADEMY"
+    "label": "MOONWARD/ACADEMY",
+    "path": "models/signpost.glb"
   },
   "turret": {
     "placeholder": "turret",
     "color": "#b8b0a0",
-    "accent": "#1d2a5a"
+    "accent": "#1d2a5a",
+    "path": "models/turret.glb"
   },
   "great_rug": {
     "placeholder": "rug",
     "color": "#8a1d2a",
-    "height": 3
+    "height": 3,
+    "path": "models/great_rug.glb"
   },
   "enemy_sergeant_sandbag": {
     "placeholder": "humanoid",
@@ -2090,7 +2159,8 @@
   "treasury_gates": {
     "placeholder": "gates",
     "color": "#8a8478",
-    "accent": "#d4a83a"
+    "accent": "#d4a83a",
+    "path": "models/treasury_gates.glb"
   },
   "npc_captain_seated": {
     "placeholder": "humanoid",
@@ -2125,7 +2195,8 @@
       "left": "clipboard",
       "hat": "boonie",
       "hatColor": "#8a5a2b"
-    }
+    },
+    "path": "models/npc_morelight_ranch.glb"
   },
   "npc_hatchery_dev": {
     "placeholder": "humanoid",
@@ -2138,11 +2209,11 @@
       "glasses": "round",
       "hat": "headset",
       "left": "tablet"
-    }
+    },
+    "path": "models/npc_hatchery_dev.glb"
   },
   "enemy_extractor": {
     "placeholder": "humanoid",
-    "scale": 1.05,
     "look": {
       "skin": "#9aa3a8",
       "eyes": "#111418",
@@ -2154,72 +2225,86 @@
       "shoes": "#1a1a1a",
       "right": "briefcase",
       "headSize": 1.25
-    }
+    },
+    "path": "models/enemy_extractor.glb"
   },
   "sign_trail_ranch": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "SPROTO RANCH/WEST"
+    "label": "SPROTO RANCH/WEST",
+    "path": "models/signpost.glb"
   },
   "sign_road_hatchery": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "HATCHERY/EAST"
+    "label": "HATCHERY/EAST",
+    "path": "models/signpost.glb"
   },
   "sign_trail_back": {
     "placeholder": "signpost",
     "color": "#7a5530",
-    "label": "CHAMBER/THIS WAY"
+    "label": "CHAMBER/THIS WAY",
+    "path": "models/signpost.glb"
   },
   "sign_ranch": {
     "placeholder": "signpost",
     "color": "#8a5a2b",
-    "label": "SPROTO/RANCH"
+    "label": "SPROTO/RANCH",
+    "path": "models/signpost.glb"
   },
   "sign_hatchery": {
     "placeholder": "signpost",
     "color": "#5c636c",
-    "label": "THE/HATCHERY"
+    "label": "THE/HATCHERY",
+    "path": "models/signpost.glb"
   },
   "ranch_camera": {
     "placeholder": "prop",
     "color": "#2b2b33",
-    "height": 1.4
+    "height": 1.4,
+    "path": "models/ranch_camera.glb"
   },
   "incubator": {
     "placeholder": "chamber",
     "color": "#c9b48a",
-    "accent": "#f2c11e"
+    "accent": "#f2c11e",
+    "path": "models/incubator.glb"
   },
   "lore_paper": {
     "placeholder": "prop",
     "color": "#e8e2d0",
-    "height": 0.12
+    "height": 0.12,
+    "path": "models/lore_paper.glb"
   },
   "lore_file": {
     "placeholder": "prop",
     "color": "#c9a25a",
-    "height": 0.18
+    "height": 0.18,
+    "path": "models/lore_file.glb"
   },
   "lore_tablet": {
     "placeholder": "prop",
     "color": "#9a9488",
-    "height": 0.7
+    "height": 0.7,
+    "path": "models/lore_tablet.glb"
   },
   "lore_corkboard": {
     "placeholder": "prop",
     "color": "#8a5a32",
-    "height": 1.1
+    "height": 1.1,
+    "path": "models/lore_corkboard.glb"
   },
   "lore_portraits": {
     "placeholder": "prop",
     "color": "#c4b48a",
-    "height": 1.4
+    "height": 1.4,
+    "path": "models/lore_portraits.glb"
   },
   "prop_goggles": {
     "placeholder": "prop",
     "color": "#7eb6d6",
-    "height": 0.25
+    "height": 0.25,
+    "path": "models/prop_goggles.glb"
   },
   "icon_pin_red": {
     "placeholder": "icon",
@@ -2263,11 +2348,11 @@
       "pants": "#4a4e52",
       "shoes": "#1a1a1a",
       "glasses": "shades"
-    }
+    },
+    "path": "models/npc_mr_grey.glb"
   },
   "npc_mr_grey_plus_one": {
     "placeholder": "humanoid",
-    "scale": 1.05,
     "look": {
       "skin": "#b8b8b8",
       "hair": "#b8b8b8",
@@ -2279,6 +2364,7 @@
       "shoes": "#111111",
       "glasses": "aviators",
       "coat": "#7a7e84"
-    }
+    },
+    "path": "models/npc_mr_grey_plus_one.glb"
   }
 }

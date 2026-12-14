@@ -511,10 +511,10 @@ function teleportChamber(e: AssetEntry): THREE.Group {
 }
 
 /** A post with a painted board; `label` is its two lines, split by "/". */
-function signpost(e: AssetEntry): THREE.Group {
-  const wood = lambert(e.color);
-  const [top, bottom = ''] = (e.label ?? 'THE WORLD/OUT THERE').split('/');
-  const board = canvasTexture(`signpost:${e.label ?? ''}`, 64, 32, (ctx) => {
+/** A sign's painted words: `label` is two lines split by "/", on bare boards. */
+export function signBoard(label: string | undefined): THREE.Texture {
+  const [top, bottom = ''] = (label ?? 'THE WORLD/OUT THERE').split('/');
+  return canvasTexture(`signpost:${label ?? ''}`, 64, 32, (ctx) => {
     ctx.fillStyle = '#c9a66b';
     ctx.fillRect(0, 0, 64, 32);
     ctx.fillStyle = '#3a2a1c';
@@ -523,6 +523,27 @@ function signpost(e: AssetEntry): THREE.Group {
     ctx.fillText(top, 32, 13, 60);
     ctx.fillText(bottom, 32, 25, 60);
   });
+}
+
+const SIGN_FACE = new THREE.PlaneGeometry(1, 1);
+
+/**
+ * Paints a sign's words on a signpost GLB: the board is blank, and a `label_anchor` node marks its
+ * face (centre, width in x, height in z; tools/blender/sign_anchor.py). Every sign shares one GLB.
+ */
+export function labelSign(model: THREE.Object3D, label: string | undefined): void {
+  const anchor = model.getObjectByName('label_anchor');
+  if (!anchor?.parent) return;
+  const face = new THREE.Mesh(SIGN_FACE, lambert('#ffffff', { map: signBoard(label) }));
+  face.name = 'label';
+  face.position.copy(anchor.position);
+  face.scale.set(anchor.scale.x, anchor.scale.z, 1);
+  anchor.parent.add(face);
+}
+
+function signpost(e: AssetEntry): THREE.Group {
+  const wood = lambert(e.color);
+  const board = signBoard(e.label);
   return group([
     box(0.1, 1.5, 0.1, wood, 0, 0.75, 0),
     box(0.9, 0.45, 0.05, lambert('#ffffff', { map: board }), 0, 1.3, 0.06),
