@@ -6,7 +6,7 @@ Every sound id, its bus, group, variants, loop, priority, scope and the triggers
 
 Status: `new` = generated with ElevenLabs; `planned` = no files yet (plays its synth `fallback` for the local player, else nothing); `synth` = code fallback only. A fallback names a cue in `src/audio/config.ts` `CUES`.
 
-Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 triggers.
+Totals: 303 sound ids (222 new, 81 planned), 378 files (×2 formats), 384 triggers.
 
 ## UI and economy
 
@@ -96,10 +96,10 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 | `sfx_drink` | sfx/player | 2 |  | 70 | boot |  | item.drink | new |
 | `sfx_drink_can` | sfx/player | 1 |  | 70 | boot |  | item.drink.soda | new |
 | `sfx_pop_mint` | sfx/player | 1 |  | 70 | boot |  | item.eat.mint | new |
-| `sfx_step_grass` | sfx/player | 5 |  | 70 | boot | yes | step.grass | new |
-| `sfx_step_path` | sfx/player | 5 |  | 70 | boot | yes | step.dirt | new |
-| `sfx_step_floor` | sfx/player | 5 |  | 70 | boot | yes | step, step.stone | new |
-| `sfx_step_carpet` | sfx/player | 5 |  | 70 | boot | yes | step.carpet | new |
+| `sfx_step_grass` | sfx/player | 2 |  | 70 | boot | yes | step.grass | new |
+| `sfx_step_path` | sfx/player | 1 |  | 70 | boot | yes | step.dirt | planned |
+| `sfx_step_floor` | sfx/player | 1 |  | 70 | boot | yes | step, step.stone | planned |
+| `sfx_step_carpet` | sfx/player | 3 |  | 70 | boot | yes | step.carpet | new |
 | `sfx_step_mud` | sfx/player | 5 |  | 70 | boot | yes | step.mud | new |
 | `sfx_step_duckboard` | sfx/player | 5 |  | 70 | boot | yes | step.wood | new |
 | `sfx_step_concrete` | sfx/player | 5 |  | 70 | boot | yes | step.concrete | new |
@@ -131,9 +131,9 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 | `sfx_sproto_appear` | sfx/player | 2 |  | 70 | boot | yes | sproto.appear | new |
 | `sfx_sproto_dismiss` | sfx/player | 1 |  | 70 | boot | yes | sproto.dismiss | new |
 | `sfx_sproto_attack` | sfx/player | 3 |  | 70 | boot | yes | sproto.attack | new |
-| `sfx_sproto_hurt` | sfx/player | 3 |  | 70 | boot | yes | sproto.hurt | new |
-| `sfx_sproto_death` | sfx/player | 1 |  | 70 | boot | yes | sproto.ko | new |
-| `sfx_step_hop` | sfx/enemy | 3 |  | 50 | boot | yes | step.blob | new |
+| `sfx_sproto_hurt` | sfx/player | 1 |  | 70 | boot | yes | sproto.hurt | new |
+| `sfx_sproto_death` | sfx/player | 1 |  | 70 | boot | yes | sproto.ko | planned |
+| `sfx_step_hop` | sfx/enemy | 2 |  | 50 | boot | yes | step.blob | new |
 | `sfx_step_heavy` | sfx/enemy | 3 |  | 50 | boot | yes | step.heavy | new |
 | `sfx_cr_sludge_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.sludge | new |
 | `sfx_cr_sludge_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.sludge | new |
@@ -173,50 +173,50 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 | `sfx_cr_thug_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.thug | new |
 | `sfx_cr_thug_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.thug | new |
 | `sfx_cr_thug_attack` | sfx/enemy | 1 |  | 50 | boot | yes | creature.attack.thug | new |
-| `sfx_cr_thug_hurt` | sfx/enemy | 3 |  | 50 | boot | yes | creature.hurt.thug | new |
-| `sfx_cr_thug_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.thug | new |
-| `sfx_cr_golem_idle` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.idle.golem | new |
-| `sfx_cr_golem_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.aggro.golem | new |
-| `sfx_cr_golem_attack` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.attack.golem | new |
-| `sfx_cr_golem_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_trenches | yes | creature.hurt.golem | new |
-| `sfx_cr_golem_death` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.death.golem | new |
-| `sfx_cr_phone_idle` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.idle.phone | new |
-| `sfx_cr_phone_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.aggro.phone | new |
-| `sfx_cr_phone_attack` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.attack.phone | new |
-| `sfx_cr_phone_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_trenches | yes | creature.hurt.phone | new |
-| `sfx_cr_phone_death` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.death.phone | new |
-| `sfx_cr_wizard_idle` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.idle.wizard | new |
-| `sfx_cr_wizard_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.aggro.wizard | new |
-| `sfx_cr_wizard_attack` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.attack.wizard | new |
-| `sfx_cr_wizard_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_academy | yes | creature.hurt.wizard | new |
-| `sfx_cr_wizard_death` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.death.wizard | new |
-| `sfx_cr_bureau_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.bureau | new |
-| `sfx_cr_bureau_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.bureau | new |
-| `sfx_cr_bureau_attack` | sfx/enemy | 1 |  | 50 | boot | yes | creature.attack.bureau | new |
-| `sfx_cr_bureau_hurt` | sfx/enemy | 3 |  | 50 | boot | yes | creature.hurt.bureau | new |
-| `sfx_cr_bureau_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.bureau | new |
-| `sfx_cr_dummy_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_treasury | yes | creature.hurt.dummy | new |
-| `sfx_cr_dummy_death` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.death.dummy | new |
-| `sfx_boss_sludge_telegraph` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.pour | new |
-| `sfx_boss_sludge_land` | sfx/boss | 2 |  | 90 | boss:sludge_mother | yes | boss.sludge.splat | new |
-| `sfx_boss_sludge_add` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.adds | new |
-| `sfx_boss_sludge_phase` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.phase.enemy_sludge_mother | new |
-| `sfx_boss_sludge_death` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.death.enemy_sludge_mother | new |
-| `sfx_boss_chief_shout` | sfx/boss | 2 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.shout | new |
-| `sfx_boss_chief_answer_ok` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.answered | new |
-| `sfx_boss_chief_answer_wrong` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.heckled | new |
-| `sfx_boss_chief_debuff` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.debuff | new |
-| `sfx_boss_chief_add` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.adds | new |
-| `sfx_boss_chief_death` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.death.enemy_wrongnamer_chief | new |
-| `sfx_boss_captain_dash` | sfx/boss | 2 |  | 90 | boss:captain_motion | yes | boss.captain.dash | new |
-| `sfx_boss_captain_root` | sfx/boss | 1 |  | 90 | boss:captain_motion |  | boss.captain.root, boss.captain.whistle | new |
-| `sfx_boss_captain_flip` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flip | new |
-| `sfx_boss_captain_flee` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flee | new |
-| `sfx_boss_captain_recover` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.recover | new |
-| `sfx_boss_captain_death` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.death.enemy_captain_motion | new |
-| `sfx_boss_intro` | sfx/boss | 1 |  | 90 | boot |  | boss.engage, boss.impact_deep | new |
-| `sfx_boss_riser` | sfx/boss | 1 |  | 90 | boot |  | boss.riser | new |
-| `sfx_boss_slam` | sfx/boss | 2 |  | 90 | boot | yes | combat.impact.boss | new |
+| `sfx_cr_thug_hurt` | sfx/enemy | 1 |  | 50 | boot | yes | creature.hurt.thug | new |
+| `sfx_cr_thug_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.thug | planned |
+| `sfx_cr_golem_idle` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.idle.golem | planned |
+| `sfx_cr_golem_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.aggro.golem | planned |
+| `sfx_cr_golem_attack` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.attack.golem | planned |
+| `sfx_cr_golem_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.hurt.golem | planned |
+| `sfx_cr_golem_death` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.death.golem | planned |
+| `sfx_cr_phone_idle` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.idle.phone | planned |
+| `sfx_cr_phone_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.aggro.phone | planned |
+| `sfx_cr_phone_attack` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.attack.phone | planned |
+| `sfx_cr_phone_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.hurt.phone | planned |
+| `sfx_cr_phone_death` | sfx/enemy | 1 |  | 50 | zone:zone_trenches | yes | creature.death.phone | planned |
+| `sfx_cr_wizard_idle` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.idle.wizard | planned |
+| `sfx_cr_wizard_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.aggro.wizard | planned |
+| `sfx_cr_wizard_attack` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.attack.wizard | planned |
+| `sfx_cr_wizard_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.hurt.wizard | planned |
+| `sfx_cr_wizard_death` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.death.wizard | planned |
+| `sfx_cr_bureau_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.bureau | planned |
+| `sfx_cr_bureau_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.bureau | planned |
+| `sfx_cr_bureau_attack` | sfx/enemy | 1 |  | 50 | boot | yes | creature.attack.bureau | planned |
+| `sfx_cr_bureau_hurt` | sfx/enemy | 1 |  | 50 | boot | yes | creature.hurt.bureau | planned |
+| `sfx_cr_bureau_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.bureau | planned |
+| `sfx_cr_dummy_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.hurt.dummy | planned |
+| `sfx_cr_dummy_death` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.death.dummy | planned |
+| `sfx_boss_sludge_telegraph` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.pour | planned |
+| `sfx_boss_sludge_land` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.splat | planned |
+| `sfx_boss_sludge_add` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.adds | planned |
+| `sfx_boss_sludge_phase` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.phase.enemy_sludge_mother | planned |
+| `sfx_boss_sludge_death` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.death.enemy_sludge_mother | planned |
+| `sfx_boss_chief_shout` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.shout | planned |
+| `sfx_boss_chief_answer_ok` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.answered | planned |
+| `sfx_boss_chief_answer_wrong` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.heckled | planned |
+| `sfx_boss_chief_debuff` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.debuff | planned |
+| `sfx_boss_chief_add` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.adds | planned |
+| `sfx_boss_chief_death` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.death.enemy_wrongnamer_chief | planned |
+| `sfx_boss_captain_dash` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.dash | planned |
+| `sfx_boss_captain_root` | sfx/boss | 1 |  | 90 | boss:captain_motion |  | boss.captain.root, boss.captain.whistle | planned |
+| `sfx_boss_captain_flip` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flip | planned |
+| `sfx_boss_captain_flee` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flee | planned |
+| `sfx_boss_captain_recover` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.recover | planned |
+| `sfx_boss_captain_death` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.death.enemy_captain_motion | planned |
+| `sfx_boss_intro` | sfx/boss | 1 |  | 90 | boot |  | boss.engage, boss.impact_deep | planned |
+| `sfx_boss_riser` | sfx/boss | 1 |  | 90 | boot |  | boss.riser | planned |
+| `sfx_boss_slam` | sfx/boss | 1 |  | 90 | boot | yes | combat.impact.boss | new |
 | `sfx_boss_adds` | sfx/boss | 1 |  | 90 | boot | yes | boss.adds | new |
 | `sfx_boss_final_blow` | sfx/boss | 1 |  | 90 | boot | yes | boss.final_blow | new |
 | `sfx_boss_death` | sfx/boss | 1 |  | 90 | boot | yes | boss.death | new |
@@ -226,32 +226,32 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 
 | id | bus/group | var | loop | prio | scope | 3D | triggers | status |
 |---|---|---|---|---|---|---|---|---|
-| `mus_title` (90 BPM, 4/4, 24 bars, 64 s) | music/menu | 1 | yes | 100 | boot |  | music.menu | new |
+| `mus_title` (90 BPM, 4/4, 23 bars, 61.333 s) | music/menu | 1 | yes | 100 | boot |  | music.menu | new |
 | `mus_zone_treasury` (105 BPM, 4/4, 28 bars, 64 s) | music/zone | 1 | yes | 100 | zone:zone_treasury |  | music.explore.zone_treasury | new |
-| `mus_zone_trenches` (90 BPM, 4/4, 24 bars, 64 s) | music/zone | 1 | yes | 100 | zone:zone_trenches |  | music.explore.zone_trenches | new |
-| `mus_zone_bunker` (75 BPM, 4/4, 20 bars, 64 s) | music/zone | 1 | yes | 100 | zone:zone_bunker |  | music.explore.zone_bunker | new |
+| `mus_zone_trenches` (90 BPM, 4/4, 23 bars, 61.333 s) | music/zone | 1 | yes | 100 | zone:zone_trenches |  | music.explore.zone_trenches | new |
+| `mus_zone_bunker` (75 BPM, 4/4, 19 bars, 60.8 s) | music/zone | 1 | yes | 100 | zone:zone_bunker |  | music.explore.zone_bunker | new |
 | `mus_zone_outside` (75 BPM, 4/4, 20 bars, 64 s) | music/zone | 1 | yes | 100 | zone:zone_outside |  | music.explore.zone_outside | new |
 | `mus_zone_academy` (96 BPM, 4/4, 26 bars, 65 s) | music/zone | 1 | yes | 100 | zone:zone_academy |  | music.explore.zone_academy | new |
 | `mus_zone_ranch` (90 BPM, 4/4, 24 bars, 64 s) | music/zone | 1 | yes | 100 | zone:zone_ranch |  | music.explore.zone_ranch | new |
-| `mus_zone_hatchery` (108 BPM, 4/4, 28 bars, 62.222 s) | music/zone | 1 | yes | 100 | zone:zone_hatchery |  | music.explore.zone_hatchery | new |
-| `mus_combat_general` (120 BPM, 4/4, 24 bars, 48 s) | music/combat | 1 | yes | 100 | boot |  | music.combat | new |
-| `mus_combat_trenches` (90 BPM, 4/4, 18 bars, 48 s) | music/combat | 1 | yes | 100 | zone:zone_trenches |  | music.combat.zone_trenches | new |
-| `mus_boss_sludge_mother_p1` (90 BPM, 3/4, 30 bars, 60 s) | music/boss | 1 | yes | 100 | boss:sludge_mother |  | music.boss_p1.enemy_sludge_mother | new |
-| `mus_boss_sludge_mother_p2` (90 BPM, 3/4, 24 bars, 48 s) | music/boss | 1 | yes | 100 | boss:sludge_mother |  | music.boss_p2.enemy_sludge_mother | new |
-| `mus_boss_wrongnamer_chief_p1` (128 BPM, 4/4, 32 bars, 60 s) | music/boss | 1 | yes | 100 | boss:wrongnamer_chief |  | music.boss_p1.enemy_wrongnamer_chief | new |
-| `mus_boss_wrongnamer_chief_p2` (128 BPM, 4/4, 24 bars, 45 s) | music/boss | 1 | yes | 100 | boss:wrongnamer_chief |  | music.boss_p2.enemy_wrongnamer_chief | new |
-| `mus_boss_captain_motion_p1` (160 BPM, 4/4, 40 bars, 60 s) | music/boss | 1 | yes | 100 | boss:captain_motion |  | music.boss_p1.enemy_captain_motion | new |
-| `mus_boss_captain_motion_p2` (160 BPM, 4/4, 32 bars, 48 s) | music/boss | 1 | yes | 100 | boss:captain_motion |  | music.boss_p2.enemy_captain_motion | new |
-| `mus_boss_bureau_p1` (96 BPM, 4/4, 16 bars, 40 s) | music/boss | 1 | yes | 100 | boss:bureau |  | music.boss_p1.enemy_building_inspector, music.boss_p1.enemy_corporate_raider, music.boss_p1.enemy_lockdown_warden, music.boss_p1.enemy_extractor | new |
-| `mus_boss_bureau_p2` (96 BPM, 4/4, 16 bars, 40 s) | music/boss | 1 | yes | 100 | boss:bureau |  | music.boss_p2.enemy_building_inspector, music.boss_p2.enemy_corporate_raider, music.boss_p2.enemy_lockdown_warden, music.boss_p2.enemy_extractor | new |
-| `mus_boss_showbiz_p1` (120 BPM, 4/4, 18 bars, 36 s) | music/boss | 1 | yes | 100 | boss:showbiz |  | music.boss_p1.enemy_pundit, music.boss_p1.enemy_gatecrasher | new |
-| `mus_boss_showbiz_p2` (120 BPM, 4/4, 18 bars, 36 s) | music/boss | 1 | yes | 100 | boss:showbiz |  | music.boss_p2.enemy_pundit, music.boss_p2.enemy_gatecrasher | new |
-| `mus_boss_rogue_process_p1` (132 BPM, 4/4, 20 bars, 36.364 s) | music/boss | 1 | yes | 100 | boss:rogue_process |  | music.boss_p1.enemy_rogue_process | new |
-| `mus_boss_rogue_process_p2` (132 BPM, 4/4, 20 bars, 36.364 s) | music/boss | 1 | yes | 100 | boss:rogue_process |  | music.boss_p2.enemy_rogue_process | new |
-| `mus_boss_rugmancer_p1` (108 BPM, 4/4, 16 bars, 35.556 s) | music/boss | 1 | yes | 100 | boss:rugmancer |  | music.boss_p1.enemy_rugmancer | new |
-| `mus_boss_rugmancer_p2` (108 BPM, 4/4, 16 bars, 35.556 s) | music/boss | 1 | yes | 100 | boss:rugmancer |  | music.boss_p2.enemy_rugmancer | new |
-| `mus_boss_grizz_p1` (150 BPM, 4/4, 20 bars, 32 s) | music/boss | 1 | yes | 100 | boss:grizz |  | music.boss_p1.enemy_grizz | new |
-| `mus_boss_grizz_p2` (150 BPM, 4/4, 20 bars, 32 s) | music/boss | 1 | yes | 100 | boss:grizz |  | music.boss_p2.enemy_grizz | new |
+| `mus_zone_hatchery` (108 BPM, 4/4, 27 bars, 60 s) | music/zone | 1 | yes | 100 | zone:zone_hatchery |  | music.explore.zone_hatchery | new |
+| `mus_combat_general` (120 BPM, 4/4, 23 bars, 46 s) | music/combat | 1 | yes | 100 | boot |  | music.combat | new |
+| `mus_combat_trenches` (90 BPM, 4/4, 17 bars, 45.333 s) | music/combat | 1 | yes | 100 | zone:zone_trenches |  | music.combat.zone_trenches | new |
+| `mus_boss_sludge_mother_p1` (90 BPM, 3/4, 30 bars, 60.007 s) | music/boss | 1 | yes | 100 | boss:sludge_mother |  | music.boss_p1.enemy_sludge_mother | new |
+| `mus_boss_sludge_mother_p2` (90 BPM, 3/4, 24 bars, 48 s) | music/boss | 1 | yes | 100 | boss:sludge_mother |  | music.boss_p2.enemy_sludge_mother | planned |
+| `mus_boss_wrongnamer_chief_p1` (128 BPM, 4/4, 32 bars, 60.007 s) | music/boss | 1 | yes | 100 | boss:wrongnamer_chief |  | music.boss_p1.enemy_wrongnamer_chief | new |
+| `mus_boss_wrongnamer_chief_p2` (128 BPM, 4/4, 24 bars, 45 s) | music/boss | 1 | yes | 100 | boss:wrongnamer_chief |  | music.boss_p2.enemy_wrongnamer_chief | planned |
+| `mus_boss_captain_motion_p1` (160 BPM, 4/4, 40 bars, 60.007 s) | music/boss | 1 | yes | 100 | boss:captain_motion |  | music.boss_p1.enemy_captain_motion | new |
+| `mus_boss_captain_motion_p2` (160 BPM, 4/4, 32 bars, 48 s) | music/boss | 1 | yes | 100 | boss:captain_motion |  | music.boss_p2.enemy_captain_motion | planned |
+| `mus_boss_bureau_p1` (96 BPM, 4/4, 16 bars, 40.007 s) | music/boss | 1 | yes | 100 | boss:bureau |  | music.boss_p1.enemy_building_inspector, music.boss_p1.enemy_corporate_raider, music.boss_p1.enemy_lockdown_warden, music.boss_p1.enemy_extractor | new |
+| `mus_boss_bureau_p2` (96 BPM, 4/4, 16 bars, 40 s) | music/boss | 1 | yes | 100 | boss:bureau |  | music.boss_p2.enemy_building_inspector, music.boss_p2.enemy_corporate_raider, music.boss_p2.enemy_lockdown_warden, music.boss_p2.enemy_extractor | planned |
+| `mus_boss_showbiz_p1` (120 BPM, 4/4, 16 bars, 32.007 s) | music/boss | 1 | yes | 100 | boss:showbiz |  | music.boss_p1.enemy_pundit, music.boss_p1.enemy_gatecrasher | new |
+| `mus_boss_showbiz_p2` (120 BPM, 4/4, 18 bars, 36 s) | music/boss | 1 | yes | 100 | boss:showbiz |  | music.boss_p2.enemy_pundit, music.boss_p2.enemy_gatecrasher | planned |
+| `mus_boss_rogue_process_p1` (132 BPM, 4/4, 20 bars, 36.37 s) | music/boss | 1 | yes | 100 | boss:rogue_process |  | music.boss_p1.enemy_rogue_process | new |
+| `mus_boss_rogue_process_p2` (132 BPM, 4/4, 20 bars, 36.364 s) | music/boss | 1 | yes | 100 | boss:rogue_process |  | music.boss_p2.enemy_rogue_process | planned |
+| `mus_boss_rugmancer_p1` (108 BPM, 4/4, 16 bars, 35.562 s) | music/boss | 1 | yes | 100 | boss:rugmancer |  | music.boss_p1.enemy_rugmancer | new |
+| `mus_boss_rugmancer_p2` (108 BPM, 4/4, 16 bars, 35.556 s) | music/boss | 1 | yes | 100 | boss:rugmancer |  | music.boss_p2.enemy_rugmancer | planned |
+| `mus_boss_grizz_p1` (150 BPM, 4/4, 20 bars, 32.007 s) | music/boss | 1 | yes | 100 | boss:grizz |  | music.boss_p1.enemy_grizz | new |
+| `mus_boss_grizz_p2` (150 BPM, 4/4, 20 bars, 32 s) | music/boss | 1 | yes | 100 | boss:grizz |  | music.boss_p2.enemy_grizz | planned |
 | `stg_boss_intro` (100 BPM, 4/4) | music/stinger | 1 |  | 95 | boot |  | stg.boss_intro | new |
 | `stg_boss_victory` (120 BPM, 4/4) | music/stinger | 1 |  | 95 | boot |  | stg.boss_victory | new |
 | `stg_defeat` (100 BPM, 4/4) | music/stinger | 1 |  | 95 | boot |  | stg.defeat | new |
@@ -278,7 +278,7 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 | `amb_hatchery_lab` | ambience/bed | 1 | yes | 30 | zone:zone_hatchery |  | amb.bed.hatchery_lab | new |
 | `sfx_emit_server_rack` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_dusty | new |
 | `sfx_emit_server_rack_humming` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_humming | new |
-| `sfx_emit_server_rack_liquid` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_liquid | new |
+| `sfx_emit_server_rack_liquid` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_liquid | planned |
 | `sfx_emit_server_rack_overheated` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_dusty.depleted, amb.emit.obj_rack_humming.depleted, amb.emit.obj_rack_liquid.depleted | new |
 | `sfx_emit_fountain` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_statue_gremlin | new |
 | `sfx_emit_cauldron` | ambience/emitter | 1 | yes | 40 | zone:zone_academy | yes | amb.emit.obj_cauldron | new |
@@ -293,7 +293,7 @@ Totals: 303 sound ids (276 new, 27 planned), 465 files (×2 formats), 384 trigge
 | `sfx_emit_party_chatter` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_donor_chicken, amb.emit.obj_donor_gala, amb.emit.obj_donor_yacht | new |
 | `sfx_emit_lobby_murmur` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_lobbyist_junior, amb.emit.obj_lobbyist_veteran, amb.emit.obj_lobbyist_broker | new |
 | `sfx_emit_broadcast_camera` | ambience/emitter | 1 | yes | 40 | zone:zone_ranch | yes | amb.emit.obj_ranch_camera | new |
-| `sfx_emit_crater_thump` | ambience/emitter | 3 |  | 20 | zone:zone_trenches | yes | amb.oneshot.shell_distant | new |
+| `sfx_emit_crater_thump` | ambience/emitter | 2 |  | 20 | zone:zone_trenches | yes | amb.oneshot.shell_distant | new |
 | `sfx_npc_blip_a` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip, voice.blip.authority_m, voice.blip.soldier, voice.blip.president | new |
 | `sfx_npc_blip_b` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip.authority_f, voice.blip.nervous | new |
 | `sfx_npc_blip_c` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip.wizard | new |

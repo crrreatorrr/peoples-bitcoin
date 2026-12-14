@@ -21,10 +21,9 @@
   "music": {
    "bpm": 90,
    "beatsPerBar": 4,
-   "bars": 24,
-   "loopSeconds": 64,
-   "key": "B-flat major",
-   "trimTo": 64
+   "bars": 23,
+   "loopSeconds": 61.333,
+   "key": "B-flat major"
   },
   "status": "new",
   "source": {
@@ -62,8 +61,7 @@
    "beatsPerBar": 4,
    "bars": 28,
    "loopSeconds": 64,
-   "key": "F major",
-   "trimTo": 64
+   "key": "F major"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -100,10 +98,9 @@
   "music": {
    "bpm": 90,
    "beatsPerBar": 4,
-   "bars": 24,
-   "loopSeconds": 64,
-   "key": "D minor",
-   "trimTo": 64
+   "bars": 23,
+   "loopSeconds": 61.333,
+   "key": "D minor"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -140,10 +137,9 @@
   "music": {
    "bpm": 75,
    "beatsPerBar": 4,
-   "bars": 20,
-   "loopSeconds": 64,
-   "key": "C major",
-   "trimTo": 64
+   "bars": 19,
+   "loopSeconds": 60.8,
+   "key": "C major"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -182,8 +178,7 @@
    "beatsPerBar": 4,
    "bars": 20,
    "loopSeconds": 64,
-   "key": "G major",
-   "trimTo": 64
+   "key": "G major"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -222,8 +217,7 @@
    "beatsPerBar": 4,
    "bars": 26,
    "loopSeconds": 65,
-   "key": "A minor",
-   "trimTo": 65
+   "key": "A minor"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -262,8 +256,7 @@
    "beatsPerBar": 4,
    "bars": 24,
    "loopSeconds": 64,
-   "key": "E major",
-   "trimTo": 64
+   "key": "E major"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -300,10 +293,9 @@
   "music": {
    "bpm": 108,
    "beatsPerBar": 4,
-   "bars": 28,
-   "loopSeconds": 62.222,
-   "key": "B-flat major",
-   "trimTo": 62.222
+   "bars": 27,
+   "loopSeconds": 60,
+   "key": "B-flat major"
   },
   "status": "new",
   "notes": "Indoor regions (regions.json indoor:true) play this loop through a ~1.8 kHz low-pass and -3 dB.",
@@ -340,10 +332,9 @@
   "music": {
    "bpm": 120,
    "beatsPerBar": 4,
-   "bars": 24,
-   "loopSeconds": 48,
-   "key": "C minor",
-   "trimTo": 48
+   "bars": 23,
+   "loopSeconds": 46,
+   "key": "C minor"
   },
   "status": "new",
   "notes": "Crossfades in over the zone loop (bar-quantised) while a non-boss enemy targets the player; all zones except the Trenches.",
@@ -380,10 +371,9 @@
   "music": {
    "bpm": 90,
    "beatsPerBar": 4,
-   "bars": 18,
-   "loopSeconds": 48,
-   "key": "D minor",
-   "trimTo": 48
+   "bars": 17,
+   "loopSeconds": 45.333,
+   "key": "D minor"
   },
   "status": "new",
   "notes": "Same BPM and key as mus_zone_trenches so the bar-quantised crossfade is seamless.",
@@ -421,9 +411,8 @@
    "bpm": 90,
    "beatsPerBar": 3,
    "bars": 30,
-   "loopSeconds": 60,
-   "key": "G minor",
-   "trimTo": 60
+   "loopSeconds": 60.007,
+   "key": "G minor"
   },
   "status": "new",
   "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
@@ -507,9 +496,8 @@
    "bpm": 128,
    "beatsPerBar": 4,
    "bars": 32,
-   "loopSeconds": 60,
-   "key": "E minor",
-   "trimTo": 60
+   "loopSeconds": 60.007,
+   "key": "E minor"
   },
   "status": "new",
   "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
@@ -593,9 +581,8 @@
    "bpm": 160,
    "beatsPerBar": 4,
    "bars": 40,
-   "loopSeconds": 60,
-   "key": "B-flat major",
-   "trimTo": 60
+   "loopSeconds": 60.007,
+   "key": "B-flat major"
   },
   "status": "new",
   "notes": "Base theme from engage until 50% HP (hurt bark). Bar-quantised crossfade to _p2.",
@@ -682,9 +669,8 @@
    "bpm": 96,
    "beatsPerBar": 4,
    "bars": 16,
-   "loopSeconds": 40,
-   "key": "C minor",
-   "trimTo": 40
+   "loopSeconds": 40.007,
+   "key": "C minor"
   },
   "status": "new",
   "notes": "Grey-suit bureaucracy family (Inspector Greysuit, Corporate Raider, Lockdown Warden, The Extractor / the Greys): same organ + typewriter + theremin identity in qa_4.",
@@ -777,10 +763,9 @@
   "music": {
    "bpm": 120,
    "beatsPerBar": 4,
-   "bars": 18,
-   "loopSeconds": 36,
-   "key": "A minor",
-   "trimTo": 36
+   "bars": 16,
+   "loopSeconds": 32.007,
+   "key": "A minor"
   },
   "status": "new",
   "notes": "Treasury spectacle family (The Pundit: news desk; The Plus-One: gala party): both are flashy showbiz satire.",
@@ -867,9 +852,8 @@
    "bpm": 132,
    "beatsPerBar": 4,
    "bars": 20,
-   "loopSeconds": 36.364,
-   "key": "F-sharp minor",
-   "trimTo": 36.364
+   "loopSeconds": 36.37,
+   "key": "F-sharp minor"
   },
   "status": "new",
   "notes": "Server meltdown boss in the Treasury server wing: alarm klaxon and glitch identity, unlike any other boss.",
@@ -953,9 +937,8 @@
    "bpm": 108,
    "beatsPerBar": 4,
    "bars": 16,
-   "loopSeconds": 35.556,
-   "key": "D minor",
-   "trimTo": 35.556
+   "loopSeconds": 35.562,
+   "key": "D minor"
   },
   "status": "new",
   "notes": "Academy tower wizard boss: shares the Academy palette (harpsichord) but dark and magical.",
@@ -1039,9 +1022,8 @@
    "bpm": 150,
    "beatsPerBar": 4,
    "bars": 20,
-   "loopSeconds": 32,
-   "key": "A major",
-   "trimTo": 32
+   "loopSeconds": 32.007,
+   "key": "A major"
   },
   "status": "new",
   "notes": "Ranch corral bear boss: country chase identity matching the ranch zone.",
@@ -2086,7 +2068,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 4,
-  "gainDb": -5,
+  "gainDb": -14.5,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2164,7 +2146,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 3,
-  "gainDb": -6,
+  "gainDb": -7.9,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2202,7 +2184,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 2,
-  "gainDb": -8,
+  "gainDb": -12.6,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2433,7 +2415,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 1,
-  "gainDb": -10,
+  "gainDb": -19.1,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2471,7 +2453,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 3,
-  "gainDb": -9,
+  "gainDb": -14.3,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2590,7 +2572,7 @@
   "loop": true,
   "priority": 40,
   "maxInstances": 1,
-  "gainDb": -8,
+  "gainDb": -16.9,
   "pitchJitter": 0.03,
   "spatial": true,
   "panner": {
@@ -2632,7 +2614,7 @@
   "loop": false,
   "priority": 20,
   "maxInstances": 1,
-  "gainDb": -12,
+  "gainDb": -15.2,
   "pitchJitter": 0.06,
   "spatial": true,
   "panner": {

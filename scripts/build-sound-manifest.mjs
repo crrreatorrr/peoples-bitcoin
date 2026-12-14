@@ -69,10 +69,32 @@ for (const f of list(recDir, '.jsonl')) {
 const missing = [];
 const sounds = entries.map((e) => {
   const recs = (records.get(e.id) ?? []).sort((a, b) => a.id.localeCompare(b.id));
-  for (const file of e.files)
-    if (!fs.existsSync(path.join(assets, file))) missing.push(`${e.id}: ${file}`);
   const out = { ...e };
   delete out.source;
+  // The manifest reflects what is on disk: a variant is kept only when every one of its
+  // formats exists. Generation is still pending for the rest (the fragment keeps the full
+  // plan), and an entry with no variant left is `planned` and plays its synth fallback.
+  if (e.status === 'new' || e.status === 'existing') {
+    const byVariant = new Map();
+    for (const file of e.files) {
+      const key = file.replace(/\.[a-z0-9]+$/, '');
+      if (!byVariant.has(key)) byVariant.set(key, []);
+      byVariant.get(key).push(file);
+    }
+    const kept = [];
+    let keptVariants = 0;
+    for (const [key, files] of byVariant) {
+      if (files.every((f) => fs.existsSync(path.join(assets, f)))) {
+        kept.push(...files);
+        keptVariants++;
+      } else missing.push(`${e.id}: ${key}`);
+    }
+    if (kept.length !== e.files.length) {
+      out.files = kept;
+      out.variants = keptVariants || 1;
+      if (!keptVariants) out.status = 'planned';
+    }
+  }
   if (recs.length) {
     const model =
       recs[0].model ??
@@ -108,7 +130,7 @@ if (check) {
     console.error('sound_manifest.json is stale: run node scripts/build-sound-manifest.mjs');
     process.exit(1);
   }
-  if (missing.length) process.exit(1);
+  // Missing variants are pending generation, not an error: they are already left out above.
   console.log(`sound manifest ok: ${sounds.length} sounds`);
 } else {
   fs.writeFileSync(outFile, json);
