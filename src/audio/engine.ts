@@ -171,6 +171,14 @@ export class AudioEngine {
   private readonly contextListeners = new Set<(ctx: EngineContext) => void>();
   private readonly onVisibility = () => this.visibilityChanged();
   private readonly onGesture = () => this.unlock();
+  /**
+   * iOS moves a running context to `interrupted` (a call, Siri) and back to `suspended` when the
+   * interruption ends: resume then without waiting for the next gesture, but only a context that
+   * has run before, and never while hidden (we suspend it ourselves then).
+   */
+  private readonly onStateChange = () => {
+    if (this.unlocked && !this.hidden) this.resumeIfStopped();
+  };
 
   constructor(opts: AudioEngineOptions) {
     this.settingsNow = { ...opts.settings };
@@ -226,6 +234,10 @@ export class AudioEngine {
         if (!ctx) return;
         this.ctx = ctx;
         this.build(ctx);
+        const events = ctx as unknown as {
+          addEventListener?: (type: string, fn: () => void) => void;
+        };
+        events.addEventListener?.('statechange', this.onStateChange);
       } catch {
         // A half-built graph is useless: drop it (closing the context, so retries do not leak
         // contexts towards the browser's limit) and let the next gesture try again.

@@ -1059,19 +1059,24 @@ async function boot(): Promise<void> {
     // When each killing blow lands (melee strikes, shots, splashes): falls and bursts start then.
     let killDelays: Map<string, number> | null = null;
     const killDelay = (id: string) => {
-      killDelays ??= hitDelays(
-        events,
-        buildTriggerContext(
-          {
-            state,
-            content,
-            others: online?.replica.others,
-            meleeStrike: (aid) => view.entities.meleeStrikeOf(aid),
-          },
-          flight,
-          splashDelay,
-        ),
-      );
+      // Audio-side timing helper: a throw in it must never reach the game loop.
+      try {
+        killDelays ??= hitDelays(
+          events,
+          buildTriggerContext(
+            {
+              state,
+              content,
+              others: online?.replica.others,
+              meleeStrike: (aid) => view.entities.meleeStrikeOf(aid),
+            },
+            flight,
+            splashDelay,
+          ),
+        );
+      } catch {
+        killDelays = new Map();
+      }
       return killDelays.get(id) ?? flight.get(id) ?? 0;
     };
     for (const e of events) {

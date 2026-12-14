@@ -376,6 +376,42 @@ describe('mixer: pause, low-pass and the context lifecycle', () => {
     expect(engine.running).toBe(true);
   });
 
+  it('iOS interruption ending (statechange) resumes without a gesture, only once it had run and while visible', async () => {
+    const ctx = new FakeAudioContext({ state: 'suspended' });
+    const listeners: (() => void)[] = [];
+    (ctx as unknown as { addEventListener: (t: string, fn: () => void) => void }).addEventListener =
+      (type, fn) => {
+        if (type === 'statechange') listeners.push(fn);
+      };
+    const fire = () => listeners.forEach((fn) => fn());
+    const { doc, engine } = setup({ ctx });
+    // Created inside the gesture but refused by autoplay: a statechange alone must not resume.
+    const refuse = ctx.resume.bind(ctx);
+    ctx.resume = () => Promise.reject(new Error('NotAllowedError'));
+    engine.unlock();
+    await flushMicrotasks();
+    expect(listeners).toHaveLength(1);
+    ctx.state = 'suspended';
+    fire();
+    expect(ctx.resumes).toBe(0);
+    // Once running, an interruption that ends resumes on its own.
+    ctx.resume = refuse;
+    doc.dispatch('pointerdown');
+    await flushMicrotasks();
+    expect(engine.running).toBe(true);
+    ctx.state = 'interrupted';
+    fire();
+    ctx.state = 'suspended'; // iOS: interruption over
+    fire();
+    expect(engine.running).toBe(true);
+    // Hidden: our own suspend must not bounce back.
+    const before = ctx.resumes;
+    doc.setHidden(true);
+    ctx.state = 'suspended';
+    fire();
+    expect(ctx.resumes).toBe(before);
+  });
+
   it('a failed build closes the half-made context and the next gesture builds a fresh one', () => {
     const broken = new FakeAudioContext();
     broken.createDynamicsCompressor = () => {
