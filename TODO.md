@@ -173,12 +173,14 @@ bring, and the death message says the pile is lost on reload.
 - Phase 6 sound: effects shipped 2026-11-11 (synthesised); the audio overhaul (2026-12-14) added
   sound files, music (zones, combat, bosses, stingers), ambience and 3D sound; the architecture
   pass the same day aligned it with AUDIO_SPEC §9 (docs/audio/SOUND_ARCHITECTURE.md §7–§8). Open:
-  - [ ] Generation backlog (ElevenLabs paused; 113 files by the audio lead's count): the 8 boss
-        p2 themes (generation nodes ready, p1 takes as reference), creature vocals (golem,
-        phone, wizard, bureau, dummy, thug death), boss mechanic SFX (sludge, heckle, Captain),
-        footsteps (path, floor) and the Captain's step, the 27 newly prompted ids (29 files) and 5
-        quality redos. Then `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`;
-        the director switches to a p2 theme by itself once it has files
+  - [x] The 8 boss p2 themes (2026-12-14, bar-exact loops at −16 LUFS), plus thug, golem and phone
+        vocals, wizard idle/aggro/attack, Sproto hurt and death, Sludge Mother mechanics, the chief's
+        shouts and the path, floor, carpet and grass footsteps
+  - [ ] Generation backlog (59 files, `node scripts/build-sound-manifest.mjs --check` lists them):
+        wizard hurt/death, bureau and dummy vocals, the chief's answer/debuff/add/death, Captain
+        Motion's SFX and steps, Sproto specials, portals, node depletion, emitters, boss loops, four
+        UI sounds, the two failed emitter takes and quality redos. Then
+        `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`
   - [x] Stinger loudness (AUDIO_SPEC §9, ±3 LU of −16): manifest `gainDb` = −16 − measured LUFS for
         `stg_level_up` +5.7, `stg_quest_start` +5.9, `stg_the_way_out` +2.5, `stg_boss_victory` −2.8
   - [ ] Music ducks stack across two stages (engine music bus and music sink); make the deepest

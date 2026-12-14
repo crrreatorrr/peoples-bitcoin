@@ -190,7 +190,7 @@ describe('director edges: boss theme availability', () => {
 
   it('a p1 with no files keeps the current music and the fight still runs to victory', () => {
     const table = trackTableFromManifest(REAL, {
-      available: (e) => e.id !== 'mus_boss_sludge_mother_p1' && e.files.length > 0,
+      available: (e) => !/^mus_boss_sludge_mother_p[12]$/.test(e.id) && e.files.length > 0,
     });
     const { d, run, of } = rig(table);
     run({}, 2);

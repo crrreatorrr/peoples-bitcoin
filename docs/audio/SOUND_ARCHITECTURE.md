@@ -761,7 +761,7 @@ The test splits `boot` into the rows it stands for: `ui` (ui/shop ids), `menu` (
 | `boss:<signature>` (sludge, chief, captain) | 1.8 MB | 0.716–0.884 MB (p2 missing) |
 | `boss:<family>` | 1.5 MB | 0.402–0.576 MB (p2 missing) |
 | Any single file | 1.0 MB `.ogg`, 1.3 MB `.m4a` | 0.918 MB (`mus_zone_outside`) |
-| All `.ogg` / all `.m4a` | 24 MB / 30 MB | 18.83 / 24.49 MB |
+| All `.ogg` / all `.m4a` | 26 MB / 34 MB (was 24 / 30 until the boss p2 themes) | 22.92 / 30.14 MB |
 
 The test also checks `.ogg`/`.m4a` pairs and magic bytes (`OggS` + `OpusHead`, `ftyp`), no audio
 under `public/` and no file outside `src/assets/audio/{music,ambience,sfx,ui}`.
