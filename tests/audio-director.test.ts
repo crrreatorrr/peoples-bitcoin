@@ -759,6 +759,9 @@ describe('music sink', () => {
     expect(ctx.made.biquads[0].type).toBe('highshelf');
     sink.apply({ kind: 'stop', trackId: 'mus_zone_trenches', at: 5, fadeOutSec: 1.5 });
     expect(src.stoppedAt).toBeCloseTo(6.55, 6);
+    // Held (not evictable) until the fade-out has ended.
+    expect(sink.playing).toEqual(['mus_zone_trenches']);
+    ctx.advance(6.6);
     expect(sink.playing).toEqual([]);
   });
 

@@ -162,6 +162,8 @@ interface DuckSpan {
 
 export class MusicSink {
   private readonly tracks = new Map<string, Track>();
+  /** Stopped tracks → when their fade-out ends. */
+  private readonly fading = new Map<string, number>();
   private readonly loops = new Map<string, LoopHandle | null>();
   private readonly ducks = new Map<string, DuckSpan>();
   private tracksGain: GainLike | null = null;
@@ -173,9 +175,19 @@ export class MusicSink {
     private readonly table: TrackTable,
   ) {}
 
-  /** Track ids that are playing or waiting for their buffer (debug and tests). */
+  /**
+   * Track ids the sink holds: playing, waiting for their buffer, or still fading out. The loader
+   * never evicts these (its `inUse`); a stopped track is let go once its fade has ended, so the
+   * explore and combat loops left behind by a boss fight become evictable.
+   */
   get playing(): string[] {
-    return [...this.tracks.keys()];
+    const now = this.now();
+    const out = [...this.tracks.keys()];
+    for (const [id, end] of this.fading) {
+      if (end <= now) this.fading.delete(id);
+      else if (!this.tracks.has(id)) out.push(id);
+    }
+    return out;
   }
 
   apply(c: DirectorCommand): void {
@@ -250,6 +262,10 @@ export class MusicSink {
         break;
       case 'release':
         this.deps.release(c.scope);
+        break;
+      case 'prefetch':
+        // `whenReady` starts the load; nothing waits on the answer.
+        this.deps.whenReady(c.trackId, LOADER.bossReadyTimeoutMs).catch(() => undefined);
         break;
     }
   }
@@ -370,6 +386,7 @@ export class MusicSink {
       end = at + fade + 0.05;
     }
     t.source?.stop(end);
+    this.fading.set(t.id, Math.max(this.fading.get(t.id) ?? 0, end));
     this.at(end + 0.1, () => {
       t.source?.disconnect();
       t.shelf.disconnect();

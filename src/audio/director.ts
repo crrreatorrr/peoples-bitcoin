@@ -162,7 +162,13 @@ export function trackTableFromManifest(
  * Everything the director emits: `MusicCommand` (types.ts), which includes the per-track gain
  * and shelf and the loop gain the director needed beyond the P0 contract.
  */
-export type DirectorCommand = MusicCommand;
+export type DirectorCommand =
+  | MusicCommand
+  /**
+   * Load a track now so it is decoded before it is needed (explore after a victory or a defeat:
+   * its buffer may have been evicted while the boss played). TODO(types): move into MusicCommand.
+   */
+  | { kind: 'prefetch'; trackId: string };
 
 /** One director log entry (AUDIO_SPEC §9 `?audiolog=1`): a transition or a modifier change. */
 export interface DirectorLogEntry {
@@ -635,7 +641,14 @@ export class MusicDirector {
     this.victoryEndsAt = null;
     this.stopAll(now, MUSIC.defeatFadeOutSec);
     this.sting('stg.defeat', now);
+    this.prefetchExplore();
     this.note(now, 'defeat');
+  }
+
+  /** Re-requests the zone's explore loop ahead of its return (victory, defeat). */
+  private prefetchExplore(): void {
+    const info = this.exploreTrack(this.zoneId);
+    if (info) this.sink({ kind: 'prefetch', trackId: info.id });
   }
 
   private respawn(now: number, input: DirectorInput): void {
@@ -956,6 +969,7 @@ export class MusicDirector {
     this.lastEngaged.delete(fight.boss.enemyId);
     const musicId = fight.boss.musicId;
     this.endFight();
+    this.prefetchExplore();
     this.note(now, 'victory', musicId);
   }
 

@@ -575,3 +575,58 @@ describe('director edges: the shared riser and phase hit', () => {
     expect(hit.at - 20).toBeGreaterThanOrEqual(3.7);
   });
 });
+
+describe('director edges: buffers around a boss fight', () => {
+  it('re-requests the explore loop on victory and on defeat, before it is needed', () => {
+    const { run, of, cmds } = rig();
+    run({}, 2);
+    run({ boss: sludge(0.4) }, 6);
+    let n = cmds.length;
+    run({ bossDefeated: { enemyId: 'e900', delayMs: 0 } }, 6.05);
+    expect(of('prefetch', n)).toEqual([
+      expect.objectContaining({ kind: 'prefetch', trackId: 'mus_zone_trenches' }),
+    ]);
+    run({}, 20);
+    n = cmds.length;
+    run({ dead: true, hpShare: 0 }, 21);
+    expect(of('prefetch', n)).toEqual([
+      expect.objectContaining({ kind: 'prefetch', trackId: 'mus_zone_trenches' }),
+    ]);
+  });
+
+  it('the sink lets go of a stopped explore loop once faded, and prefetch starts a load', async () => {
+    const ctx = new FakeAudioContext();
+    const asked: string[] = [];
+    const deps: MusicSinkDeps = {
+      ctx: () => ctx as never,
+      musicBus: () => ctx.createGain() as never,
+      buffer: (id) => (id === 'mus_zone_trenches' ? new FakeAudioBuffer(61.333) : null),
+      whenReady: (id) => (asked.push(id), Promise.resolve(true)),
+      acquire: () => undefined,
+      release: () => undefined,
+      duck: () => undefined,
+      unduck: () => undefined,
+      setMusicLowpass: () => undefined,
+      play: () => true,
+      loop: () => null,
+      entry: () => null,
+      later: () => undefined,
+    };
+    const sink = new MusicSink(deps, trackTableFromManifest(REAL));
+    sink.apply({
+      kind: 'play',
+      trackId: 'mus_zone_trenches',
+      role: 'main',
+      at: 0,
+      offsetSec: 0,
+      fadeInSec: 0,
+    });
+    // Boss intro: explore stops at the sting's hit (2.4 s) with a 0.3 s fade.
+    sink.apply({ kind: 'stop', trackId: 'mus_zone_trenches', at: 2.4, fadeOutSec: 0.3 });
+    expect(sink.playing).toEqual(['mus_zone_trenches']);
+    ctx.advance(2.8);
+    expect(sink.playing).toEqual([]);
+    sink.apply({ kind: 'prefetch', trackId: 'mus_zone_trenches' });
+    expect(asked).toEqual(['mus_zone_trenches']);
+  });
+});
