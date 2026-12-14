@@ -13,6 +13,7 @@
  */
 import { LOADER, MIX, MUSIC } from './config';
 import {
+  loopSec,
   STINGER_LENGTH_DEFAULT_SEC,
   STINGER_LENGTH_SEC,
   type DirectorCommand,
@@ -24,6 +25,40 @@ import type { BusId, ManifestEntry, ScopeId, SfxGroup, TriggerCall } from './typ
 export const SHELF_HZ = MIX.musicShelfHz;
 /** A track replaced by a new play of the same id fades out over this. */
 export const REPLACE_FADE_SEC = MUSIC.replaceFadeSec;
+/**
+ * AUDIO_SPEC §9 stinger duck on the music tracks: −8 dB, 50 ms attack, held for the stinger,
+ * 500 ms release. The stinger itself is not under it. It replaces the manifest's per-stinger
+ * `duckMusicDb` (−10, the old §4.1 value).
+ */
+export const STINGER_DUCK = {
+  db: MIX.ducks.stingerMusicDb,
+  attackSec: MIX.ducks.stingerAttackSec,
+  releaseSec: MIX.ducks.stingerReleaseSec,
+} as const;
+/** Linear segments per equal-power fade (a sin/cos curve; setValueCurveAtTime is not in ParamLike). */
+const CURVE_STEPS = 8;
+
+/**
+ * Schedules an equal-power fade on `p` from `start` over `dur`: in, 0 → 1 as sin(x·π/2); out,
+ * `from` → 0 as from·cos(x·π/2). Two equal-power fades over the same span keep constant power.
+ */
+export function equalPowerFade(
+  p: ParamLike,
+  dir: 'in' | 'out',
+  start: number,
+  dur: number,
+  from = 1,
+): void {
+  for (let i = 1; i <= CURVE_STEPS; i++) {
+    const x = i / CURVE_STEPS;
+    const v = dir === 'in' ? Math.sin((x * Math.PI) / 2) : from * Math.cos((x * Math.PI) / 2);
+    p.linearRampToValueAtTime(i === CURVE_STEPS ? (dir === 'in' ? 1 : 0) : v, start + x * dur);
+  }
+}
+
+/** The equal-power fade-in level `elapsed` seconds into a `dur` fade. */
+const fadeInLevel = (elapsed: number, dur: number): number =>
+  dur > 0 ? Math.sin((Math.min(1, Math.max(0, elapsed / dur)) * Math.PI) / 2) : 1;
 
 // ── The few Web Audio shapes the sink uses (a real AudioContext satisfies them) ───────────
 
@@ -112,6 +147,9 @@ interface Track {
   fade: GainLike;
   stopped: boolean;
   rate: number;
+  /** When it starts and how long its fade-in lasts (a stop must not let the fade-in resume). */
+  startAt: number;
+  fadeInSec: number;
 }
 
 interface DuckSpan {
@@ -262,23 +300,35 @@ export class MusicSink {
     fade.connect(out as never);
     if (fadeIn > 0) {
       fade.gain.setValueAtTime(0, at);
-      fade.gain.linearRampToValueAtTime(1, at + fadeIn);
+      equalPowerFade(fade.gain, 'in', at, fadeIn);
     } else {
       fade.gain.setValueAtTime(1, at);
     }
-    const t: Track = { id, source: null, shelf, level, fade, stopped: false, rate: 1 };
+    const t: Track = {
+      id,
+      source: null,
+      shelf,
+      level,
+      fade,
+      stopped: false,
+      rate: 1,
+      startAt: at,
+      fadeInSec: Math.max(0, fadeIn),
+    };
     this.tracks.set(id, t);
 
-    const info = this.table.track(id);
-    const loopLen = info?.loopSeconds ?? 0;
     const begin = (when: number, off: number) => {
       const buf = this.deps.buffer(id);
       if (!buf || t.stopped) return;
+      // The director's loop length (manifest `loopSeconds`, else bars), never past the buffer:
+      // the same point the director's bar maths wraps at.
+      const info = this.table.track(id);
+      const loopLen = info ? loopSec(info) : Infinity;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
       src.loopStart = 0;
-      src.loopEnd = loopLen > 0 ? Math.min(loopLen, buf.duration) : buf.duration;
+      src.loopEnd = loopLen > 0 && loopLen < buf.duration ? loopLen : buf.duration;
       src.playbackRate.value = t.rate;
       src.connect(shelf as never);
       src.start(when, mod(off, src.loopEnd));
@@ -302,9 +352,23 @@ export class MusicSink {
   private stopTrack(t: Track, at: number, fadeSec: number): void {
     if (this.tracks.get(t.id) === t) this.tracks.delete(t.id);
     t.stopped = true;
-    const fade = Math.max(0.01, fadeSec);
-    t.fade.gain.setTargetAtTime(0, at, fade / 4);
-    const end = at + fade + 0.05;
+    const g = t.fade.gain;
+    // Drop the rest of a fade-in still scheduled after `at`: left in place, its ramp end would
+    // pull the gain back up after the fade-out began (a death during a crossfade).
+    g.cancelScheduledValues(at);
+    let end: number;
+    if (at <= t.startAt + 1e-6) {
+      // Stopped before it started (a quantised start that never came): it never sounds.
+      g.setValueAtTime(0, at);
+      end = at;
+    } else {
+      // Equal-power out from the level the (equal-power) fade-in had reached.
+      const fade = Math.max(0.01, fadeSec);
+      const level = fadeInLevel(at - t.startAt, t.fadeInSec);
+      g.linearRampToValueAtTime(level, at);
+      equalPowerFade(g, 'out', at, fade, level);
+      end = at + fade + 0.05;
+    }
     t.source?.stop(end);
     this.at(end + 0.1, () => {
       t.source?.disconnect();
@@ -324,11 +388,11 @@ export class MusicSink {
     const length =
       this.deps.buffer(id)?.duration ?? STINGER_LENGTH_SEC[id] ?? STINGER_LENGTH_DEFAULT_SEC;
     this.ducks.set(`stinger:${id}`, {
-      db: entry.duckMusicDb ?? MIX.ducks.stingerMusicDb,
+      db: STINGER_DUCK.db,
       start: at,
       end: at + length,
-      attackSec: MIX.duck.attackSec,
-      releaseSec: MIX.duck.releaseSec,
+      attackSec: STINGER_DUCK.attackSec,
+      releaseSec: STINGER_DUCK.releaseSec,
     });
     this.applyDucks();
   }

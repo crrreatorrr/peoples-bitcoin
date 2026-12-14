@@ -54,11 +54,13 @@ export class BossBeatDetector {
    * times); `boss` is the engaged boss, whose id the beats carry and whose resist bark counts.
    */
   detect(events: readonly SimEvent[], tick: number, boss: EngagedBoss | null = null): BossBeat[] {
-    const out: BossBeat[] = [];
+    // Most ticks have no beat: allocate nothing for them.
+    if (events.length === 0) return NO_BEATS;
+    let out: BossBeat[] | null = null;
     const enemyId = boss?.enemyId;
     const P = BEAT_PATTERNS;
     let resisted = false;
-    const push = (b: BossBeat) => out.push(enemyId ? { ...b, enemyId } : b);
+    const push = (b: BossBeat) => (out ??= []).push(enemyId ? { ...b, enemyId } : b);
     for (const e of events) {
       if (e.type === 'telegraph' && e.kind === 'sludge') {
         let sx = 0;
@@ -89,7 +91,7 @@ export class BossBeatDetector {
         push({ kind: 'resist' });
       }
     }
-    return out;
+    return out ?? NO_BEATS;
   }
 
   private isResist(e: MessageEvent, boss: EngagedBoss | null): boolean {
@@ -100,6 +102,8 @@ export class BossBeatDetector {
 }
 
 const P_RESIST = BEAT_PATTERNS.resist;
+/** The shared result of a tick with no beats (never mutated). */
+const NO_BEATS: BossBeat[] = [];
 
 /** Mechanic boss def ids, for the per-boss adds sound. */
 const ADDS_TRIGGER: Readonly<Record<string, string>> = {

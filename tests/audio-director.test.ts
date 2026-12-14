@@ -18,7 +18,7 @@ import {
   type DirectorCommand,
   type TrackTable,
 } from '../src/audio/director';
-import { MusicSink, type MusicSinkDeps } from '../src/audio/musicSink';
+import { MusicSink, STINGER_DUCK, type MusicSinkDeps } from '../src/audio/musicSink';
 import manifestJson from '../src/audio/sound_manifest.json';
 import type { DirectorInput, EngagedBoss, ManifestEntry, SoundManifest } from '../src/audio/types';
 import { FakeAudioBuffer, FakeAudioContext, FakeGain } from './audioFakes';
@@ -199,7 +199,7 @@ describe('music director: the AUDIO_SPEC §8 scenario', () => {
     expect(onGrid(table, cmds, 'mus_boss_sludge_mother_p1', bar)).toBe(true);
     expect(riser.at).toBeGreaterThanOrEqual(40);
     expect(of('sfx', n)).toContainEqual(
-      expect.objectContaining({ trigger: 'boss.impact_deep', at: bar }),
+      expect.objectContaining({ trigger: 'boss.phase_hit', at: bar }),
     );
     expect(of('shelf', n)[0]).toMatchObject({
       trackId: 'mus_boss_sludge_mother_p1',
@@ -565,31 +565,43 @@ describe('music director: defeat, zones, low health', () => {
     ]);
   });
 
-  it('a zone change crossfades to the new loop from bar 1 at the next whole second', () => {
-    const { d, cmds, run, of } = rig();
+  it('a zone change crossfades to the new loop from bar 1 on the next bar of the old one', () => {
+    const { d, cmds, run, of, table } = rig();
     run({}, 3.4);
     const n = cmds.length;
     run({ zoneId: 'zone_treasury', firstVisit: true }, 3.45);
-    run({ zoneId: 'zone_treasury' }, 5);
-    expect(of('stop', n)).toEqual([
-      expect.objectContaining({
-        trackId: 'mus_zone_trenches',
-        at: 3.4,
-        fadeOutSec: MUSIC.zoneFadeSec,
-      }),
+    run({ zoneId: 'zone_treasury' }, 8);
+    // Trenches started at 0 with 2.667 s bars: 3.4 + the minimum lead → the bar at 5.333.
+    const bar = 2 * barSec(table.track('mus_zone_trenches')!);
+    const stop = of('stop', n);
+    expect(stop).toEqual([
+      expect.objectContaining({ trackId: 'mus_zone_trenches', fadeOutSec: MUSIC.zoneFadeSec }),
     ]);
-    expect(of('play', n)).toEqual([
+    expect(stop[0].at).toBeCloseTo(bar, 6);
+    expect(onGrid(table, cmds, 'mus_zone_trenches', stop[0].at)).toBe(true);
+    const play = of('play', n);
+    expect(play).toEqual([
       expect.objectContaining({
         trackId: 'mus_zone_treasury',
-        at: 4,
         offsetSec: 0,
         fadeInSec: MUSIC.zoneFadeSec,
       }),
     ]);
+    expect(play[0].at).toBeCloseTo(bar, 6);
     expect(of('stinger', n)).toEqual([
-      expect.objectContaining({ id: 'stg_zone_discovered', at: 4 }),
+      expect.objectContaining({ id: 'stg_zone_discovered', at: play[0].at }),
     ]);
     expect(d.state).toBe('explore');
+  });
+
+  it('a zone change with nothing playing starts the loop at the next whole second', () => {
+    const { cmds, run, of } = rig();
+    run({ zoneId: 'zone_nowhere' }, 3.4);
+    const n = cmds.length;
+    run({ zoneId: 'zone_treasury' }, 5);
+    expect(of('play', n)).toEqual([
+      expect.objectContaining({ trackId: 'mus_zone_treasury', at: 4, offsetSec: 0 }),
+    ]);
   });
 
   it('first arrival outside plays the way-out sting and fades in from silence over 6 s', () => {
@@ -604,13 +616,13 @@ describe('music director: defeat, zones, low health', () => {
     });
   });
 
-  it('low health: on at 25% (low-pass 1200, heartbeat), off at 35%', () => {
+  it('low health: on below 25% (low-pass 1200, heartbeat), off above 30% (§9)', () => {
     const { d, cmds, run, of } = rig();
     run({}, 2);
-    run({ hpShare: 0.26 }, 3);
+    run({ hpShare: MUSIC.lowHealthEnter }, 3);
     expect(d.lowHealth).toBe(false);
     let n = cmds.length;
-    run({ hpShare: 0.25 }, 4);
+    run({ hpShare: MUSIC.lowHealthEnter - 0.01 }, 4);
     expect(d.lowHealth).toBe(true);
     expect(of('lowpass', n)).toEqual([
       expect.objectContaining({ hz: MIX.lowpass.lowHealthHz, rampSec: MIX.lowpass.lowHealthOnSec }),
@@ -630,10 +642,10 @@ describe('music director: defeat, zones, low health', () => {
       }),
     );
     n = cmds.length;
-    run({ hpShare: 0.34 }, 5);
+    run({ hpShare: MUSIC.lowHealthExit }, 5);
     expect(d.lowHealth).toBe(true);
     expect(cmds.length).toBe(n);
-    run({ hpShare: 0.35 }, 6);
+    run({ hpShare: MUSIC.lowHealthExit + 0.01 }, 6);
     expect(d.lowHealth).toBe(false);
     expect(of('lowpass', n)).toEqual([
       expect.objectContaining({ hz: MIX.lowpass.idleHz, rampSec: MIX.lowpass.lowHealthOffSec }),
@@ -784,11 +796,15 @@ describe('music sink', () => {
     expect(played).toEqual([{ trigger: 'stg.level_up', delayMs: 500, self: true }]);
     const tracks = ctx.made.gains[1] as FakeGain; // [0] is the test's bus
     const targets = tracks.gain.events.filter((e) => e.method === 'setTargetAtTime');
+    // AUDIO_SPEC §9: −8 dB, 50 ms attack, held for the stinger, 500 ms release.
+    expect(STINGER_DUCK).toEqual({ db: -8, attackSec: 0.05, releaseSec: 0.5 });
     expect(targets.map((e) => [e.time, +(e.value ?? 0).toFixed(3)])).toEqual([
       [0, 1],
-      [0.5, +Math.pow(10, -10 / 20).toFixed(3)],
+      [0.5, +Math.pow(10, STINGER_DUCK.db / 20).toFixed(3)],
       [0.5 + STINGER_LENGTH_SEC.stg_level_up, 1],
     ]);
+    expect(targets[1].timeConstant).toBeCloseTo(STINGER_DUCK.attackSec / 3, 9);
+    expect(targets[2].timeConstant).toBeCloseTo(STINGER_DUCK.releaseSec / 3, 9);
   });
 
   it('music ducks combine by minimum; other buses go to the engine at their time', () => {

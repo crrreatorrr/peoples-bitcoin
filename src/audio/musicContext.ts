@@ -53,11 +53,17 @@ export interface MusicMemory {
   lastZone: string | null;
   /** The boss engaged on the previous call (its death tick shows it dead and untargeted). */
   lastBoss: EngagedBoss | null;
+  /** The input object `musicInput` fills in place every frame (no per-frame allocation). */
+  out?: DirectorInput;
 }
 
 export function newMusicMemory(): MusicMemory {
   return { lastSelfCombatTick: -Infinity, visited: new Set(), lastZone: null, lastBoss: null };
 }
+
+/** The enemy targets the player or their Sproto. */
+const targetsMine = (target: string | null, state: GameState): boolean =>
+  target !== null && (target === state.selfId || target === state.sprotoId);
 
 /** Per-frame inputs that do not come from the game state. */
 export interface MusicFrame {
@@ -79,10 +85,9 @@ export interface MusicFrame {
  * several, the highest def level wins (ties: the lower instance id).
  */
 export function engagedBoss(state: GameState, content: Content): EngagedBoss | null {
-  const mine = new Set([state.selfId, state.sprotoId]);
   let best: EngagedBoss | null = null;
   for (const e of state.zone.enemies) {
-    if (e.respawnAt !== null || e.hp <= 0 || e.target === null || !mine.has(e.target)) continue;
+    if (e.respawnAt !== null || e.hp <= 0 || !targetsMine(e.target, state)) continue;
     const def = content.enemies.get(e.defId);
     if (!def?.boss) continue;
     const musicId = BOSS_MUSIC[def.id];
@@ -115,9 +120,8 @@ function selfCombatEvent(events: readonly SimEvent[], self: string, sproto: stri
 
 /** The non-boss fight signal (§3.3), before the director's exit hysteresis. */
 function combatSignal(state: GameState, content: Content, memory: MusicMemory): boolean {
-  const mine = new Set([state.selfId, state.sprotoId]);
   for (const e of state.zone.enemies) {
-    if (e.respawnAt !== null || e.hp <= 0 || e.target === null || !mine.has(e.target)) continue;
+    if (e.respawnAt !== null || e.hp <= 0 || !targetsMine(e.target, state)) continue;
     if (!content.enemies.get(e.defId)?.boss) return true;
   }
   if (state.player.action?.action === 'Attack') return true;
@@ -147,7 +151,10 @@ function bossDefeat(
   return null;
 }
 
-/** Builds the director's input for this frame and updates `memory`. */
+/**
+ * Builds the director's input for this frame and updates `memory`. The returned object is
+ * `memory.out`, refilled by the next call: read it before calling again.
+ */
 export function musicInput(
   state: GameState,
   content: Content,
@@ -168,17 +175,29 @@ export function musicInput(
 
   const p = state.player;
   const max = Math.max(1, maxHp(p));
-  return {
-    screen: frame.screen,
-    unlocked: frame.unlocked,
-    zoneId,
-    indoor: frame.indoor,
-    firstVisit,
-    combat: combatSignal(state, content, memory),
-    boss,
-    bossReady: boss ? frame.scopeReady(bossScope(boss.musicId)) : false,
-    bossDefeated,
-    hpShare: Math.max(0, Math.min(1, p.hp / max)),
-    dead: p.dyingUntil !== null || p.hp <= 0,
-  };
+  const out = (memory.out ??= {
+    screen: 'game',
+    unlocked: false,
+    zoneId: null,
+    indoor: false,
+    firstVisit: false,
+    combat: false,
+    boss: null,
+    bossReady: false,
+    bossDefeated: null,
+    hpShare: 1,
+    dead: false,
+  });
+  out.screen = frame.screen;
+  out.unlocked = frame.unlocked;
+  out.zoneId = zoneId;
+  out.indoor = frame.indoor;
+  out.firstVisit = firstVisit;
+  out.combat = combatSignal(state, content, memory);
+  out.boss = boss;
+  out.bossReady = boss ? frame.scopeReady(bossScope(boss.musicId)) : false;
+  out.bossDefeated = bossDefeated;
+  out.hpShare = Math.max(0, Math.min(1, p.hp / max));
+  out.dead = p.dyingUntil !== null || p.hp <= 0;
+  return out;
 }
