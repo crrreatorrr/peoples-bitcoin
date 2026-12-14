@@ -179,8 +179,8 @@ bring, and the death message says the pile is lost on reload.
         footsteps (path, floor) and the Captain's step, the 27 newly prompted ids (29 files) and 5
         quality redos. Then `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`;
         the director switches to a p2 theme by itself once it has files
-  - [ ] Stinger loudness: `stg_level_up` and `stg_quest_start` measure about −22 LUFS (AUDIO_SPEC
-        §9: within ±3 LU of −16); set `gainDb` or regenerate, by ear
+  - [x] Stinger loudness (AUDIO_SPEC §9, ±3 LU of −16): manifest `gainDb` = −16 − measured LUFS for
+        `stg_level_up` +5.7, `stg_quest_start` +5.9, `stg_the_way_out` +2.5, `stg_boss_victory` −2.8
   - [ ] Music ducks stack across two stages (engine music bus and music sink); make the deepest
         win (SOUND_ARCHITECTURE §8)
   - [ ] Not built: `stg_death` and `stg_rare_drop` have files but no trigger (rare drop needs a

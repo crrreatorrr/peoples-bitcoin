@@ -1600,5 +1600,7 @@ and the §9 deviations (§8).
   (or missing, failed, or skipped by the data saver) and plays on through the "Play offline" load.
 - Found while documenting, not fixed: music ducks live in two stages in series (the engine's music
   bus duck and the music sink's track gain), so a duck from each multiplies (pause during a
-  stinger is −16 dB). AUDIO_SPEC §9 says the deepest wins. Two stingers (`stg_level_up`,
-  `stg_quest_start`) measure about −22 LUFS, outside §9's ±3 LU of −16.
+  stinger is −16 dB). AUDIO_SPEC §9 says the deepest wins.
+- Music stingers are brought to −16 LUFS with a manifest `gainDb` (−16 minus the measured LUFS from
+  the cross-game loudness scan), not re-encoded: `stg_level_up` +5.7, `stg_quest_start` +5.9,
+  `stg_the_way_out` +2.5, `stg_boss_victory` −2.8 dB. The limiter catches the boosted peaks.

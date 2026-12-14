@@ -59,7 +59,9 @@ Added:
   `errors` empty, the only console lines are DEV "no file yet" notes for planned sounds.
 
 Still open (TODO.md): 79 `planned` sounds (113 files with the new prompts and redos), including
-the eight boss p2 themes; two quiet stingers; music ducks that stack across two stages.
+the eight boss p2 themes; music ducks that stack across two stages.
+
+- Four music stingers brought to −16 LUFS with manifest `gainDb` (AUDIO_SPEC §9 loudness).
 
 ## Unreleased — Audio overhaul (2026-12-14)
 
