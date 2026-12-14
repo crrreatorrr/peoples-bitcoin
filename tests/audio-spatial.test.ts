@@ -159,6 +159,31 @@ describe('panners', () => {
     expect(calls).toEqual([[7, SPATIAL.listenerY, 8]]);
   });
 
+  it('are reused after release: disconnected, ramps cancelled, settings and HRTF slot reset', () => {
+    const ctx = new FakeAudioContext();
+    const sp = new Spatializer(ctx as unknown as EngineContext, 1);
+    const hrtf = { model: 'HRTF' as const, refDistance: 2, maxDistance: 12, rolloffFactor: 0.8 };
+    const a = sp.createPanner({ x: 1, z: 2, distance: 1, priority: 1, override: hrtf });
+    const node = a.node as unknown as FakePanner;
+    expect(sp.hrtfCount).toBe(1);
+    a.release();
+    a.release(); // idempotent: pooled once
+    expect(node.disconnected).toBe(true);
+    expect(sp.pooled).toBe(1);
+    expect(sp.hrtfCount).toBe(0);
+    const b = sp.createPanner({ x: 5, z: 6, distance: 3, priority: 10 });
+    expect(b.node).toBe(a.node);
+    expect(sp.pooled).toBe(0);
+    expect(node.positionX.last('cancelScheduledValues')).toBeTruthy();
+    expect(node.positionX.last('setValueAtTime')).toMatchObject({ value: 5 });
+    // The override from its last use does not leak into the next one.
+    expect(b.node.refDistance).toBe(SPATIAL.refDistance);
+    expect(b.node.rolloffFactor).toBe(SPATIAL.rolloffFactor);
+    // A different panner each while both are live.
+    const c = sp.createPanner({ x: 0, z: 0, distance: 3, priority: 10 });
+    expect(c.node).not.toBe(b.node);
+  });
+
   it('use the SPATIAL distance model, and a manifest HRTF override still respects the cap', () => {
     const ctx = new FakeAudioContext();
     const sp = new Spatializer(ctx as unknown as EngineContext, 1);

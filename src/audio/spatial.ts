@@ -165,9 +165,16 @@ export interface SpatialVoice {
  */
 const LISTENER_EPSILON = SPATIAL.listenerEpsilon;
 
-/** Builds panners and keeps the HRTF count under SPATIAL.hrtfMax. */
+/**
+ * Released panners kept for reuse. A panner is recycled only after its voice released it, and is
+ * disconnected and has its scheduled position ramps cancelled first. TODO(config)
+ */
+const PANNER_POOL_MAX = 32;
+
+/** Builds panners, keeps the HRTF count under SPATIAL.hrtfMax and reuses released panners. */
 export class Spatializer {
   private hrtfActive = 0;
+  private readonly free: PannerNode[] = [];
   private lastX = NaN;
   private lastZ = NaN;
   private lastYaw = NaN;
@@ -182,8 +189,35 @@ export class Spatializer {
     return this.hrtfActive;
   }
 
+  /** Released panners waiting for reuse (tests, debug). */
+  get pooled(): number {
+    return this.free.length;
+  }
+
+  private acquire(): PannerNode {
+    const node = this.free.pop();
+    if (!node) return this.ctx.createPanner();
+    try {
+      node.positionX?.cancelScheduledValues(0);
+      node.positionY?.cancelScheduledValues(0);
+      node.positionZ?.cancelScheduledValues(0);
+    } catch {
+      return this.ctx.createPanner();
+    }
+    return node;
+  }
+
+  private recycle(node: PannerNode): void {
+    try {
+      node.disconnect();
+    } catch {
+      return;
+    }
+    if (this.free.length < PANNER_POOL_MAX) this.free.push(node);
+  }
+
   createPanner(req: PannerRequest): SpatialVoice {
-    const node = this.ctx.createPanner();
+    const node = this.acquire();
     const o = req.override;
     let hrtf = o ? o.model === 'HRTF' : wantsHrtf(req);
     if (hrtf && this.hrtfActive >= this.hrtfMax) hrtf = false;
@@ -202,6 +236,7 @@ export class Spatializer {
         if (released) return;
         released = true;
         if (hrtf) this.hrtfActive = Math.max(0, this.hrtfActive - 1);
+        this.recycle(node);
       },
     };
   }
