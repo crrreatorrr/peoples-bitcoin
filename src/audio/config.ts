@@ -259,8 +259,9 @@ export const LOADER = {
     bossSignatureBytes: 1_800_000,
     bossFamilyBytes: 1_500_000,
     fileBytes: 1_000_000,
-    totalOggBytes: 24_000_000,
-    totalM4aBytes: 30_000_000,
+    /** Repo totals (raised 24 → 26 MB and 30 → 34 MB when the boss p2 themes landed). */
+    totalOggBytes: 26_000_000,
+    totalM4aBytes: 34_000_000,
   },
 } as const;
 

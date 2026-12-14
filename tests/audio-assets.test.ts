@@ -44,8 +44,8 @@ const BUDGET = {
   fileOgg: 1.0 * MB,
   /** Safari's `.m4a` is about 1.3× the `.ogg`. */
   fileM4a: 1.3 * MB,
-  totalOgg: 24 * MB,
-  totalM4a: 30 * MB,
+  totalOgg: 26 * MB,
+  totalM4a: 34 * MB,
 } as const;
 
 const AUDIO_EXT = /\.(ogg|m4a|mp3|wav|opus|webm|flac|aac|oga|weba)$/i;

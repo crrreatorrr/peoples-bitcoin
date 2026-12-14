@@ -2522,9 +2522,15 @@
         "audio/sfx/sfx_step_grass_01.ogg",
         "audio/sfx/sfx_step_grass_01.m4a",
         "audio/sfx/sfx_step_grass_02.ogg",
-        "audio/sfx/sfx_step_grass_02.m4a"
+        "audio/sfx/sfx_step_grass_02.m4a",
+        "audio/sfx/sfx_step_grass_03.ogg",
+        "audio/sfx/sfx_step_grass_03.m4a",
+        "audio/sfx/sfx_step_grass_04.ogg",
+        "audio/sfx/sfx_step_grass_04.m4a",
+        "audio/sfx/sfx_step_grass_05.ogg",
+        "audio/sfx/sfx_step_grass_05.m4a"
       ],
-      "variants": 2,
+      "variants": 5,
       "loop": false,
       "priority": 70,
       "maxInstances": 6,
@@ -2540,7 +2546,7 @@
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
         "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 2,
+        "credits": 5,
         "takes": [
           {
             "file": "sfx_step_grass_01",
@@ -2561,6 +2567,36 @@
               "prompt_influence": 0.6,
               "loop": false
             }
+          },
+          {
+            "file": "sfx_step_grass_03",
+            "generation_id": "OwP8ALibPn1fhA8Fum8q",
+            "prompt": "Single footfall in grass, gentle rustle, soft heel, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_grass_04",
+            "generation_id": "GrkCsJf5tJWwpwxKl7Wi",
+            "prompt": "One step on dry grass, faint crackle and padded tap, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_grass_05",
+            "generation_id": "cdaTbXF1qEcYFRJs69M7",
+            "prompt": "Single footfall on soft lawn, muffled thud and leafy swish, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
           }
         ]
       }
@@ -2569,8 +2605,19 @@
       "id": "sfx_step_path",
       "bus": "sfx",
       "group": "player",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_step_path_01.ogg",
+        "audio/sfx/sfx_step_path_01.m4a",
+        "audio/sfx/sfx_step_path_02.ogg",
+        "audio/sfx/sfx_step_path_02.m4a",
+        "audio/sfx/sfx_step_path_03.ogg",
+        "audio/sfx/sfx_step_path_03.m4a",
+        "audio/sfx/sfx_step_path_04.ogg",
+        "audio/sfx/sfx_step_path_04.m4a",
+        "audio/sfx/sfx_step_path_05.ogg",
+        "audio/sfx/sfx_step_path_05.m4a"
+      ],
+      "variants": 5,
       "loop": false,
       "priority": 70,
       "maxInstances": 6,
@@ -2581,14 +2628,83 @@
       "triggers": [
         "step.dirt"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 5,
+        "takes": [
+          {
+            "file": "sfx_step_path_01",
+            "generation_id": "CNXlI3zhzqqjXXQYUOjP",
+            "prompt": "Single footstep on dirt path, gritty crunch of small gravel, close-mic, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_path_02",
+            "generation_id": "rcwe8vJizIhcPDPRf8dz",
+            "prompt": "One shoe step on packed earth, dry scuff and soft thud, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_path_03",
+            "generation_id": "6n9gIFaeW5Z4dCBYvFU4",
+            "prompt": "Single footfall on gravel trail, light crunchy grind, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_path_04",
+            "generation_id": "wy8slsSTMOCGHU7uSm3C",
+            "prompt": "One step on dusty path, sandy scrape and tap, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_path_05",
+            "generation_id": "QNyjUONrzb19xjX06J00",
+            "prompt": "Single footstep on gravel path, crunchy grit and dull tap, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_step_floor",
       "bus": "sfx",
       "group": "player",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_step_floor_01.ogg",
+        "audio/sfx/sfx_step_floor_01.m4a",
+        "audio/sfx/sfx_step_floor_02.ogg",
+        "audio/sfx/sfx_step_floor_02.m4a",
+        "audio/sfx/sfx_step_floor_03.ogg",
+        "audio/sfx/sfx_step_floor_03.m4a",
+        "audio/sfx/sfx_step_floor_04.ogg",
+        "audio/sfx/sfx_step_floor_04.m4a",
+        "audio/sfx/sfx_step_floor_05.ogg",
+        "audio/sfx/sfx_step_floor_05.m4a"
+      ],
+      "variants": 5,
       "loop": false,
       "priority": 70,
       "maxInstances": 6,
@@ -2600,13 +2716,75 @@
         "step",
         "step.stone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 5,
+        "takes": [
+          {
+            "file": "sfx_step_floor_01",
+            "generation_id": "YX5zjt9MF3fKpdU9I1qO",
+            "prompt": "Single shoe step on wooden floor, hollow knock, close-mic, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_floor_02",
+            "generation_id": "0hwaqi7CycKzy3jILEns",
+            "prompt": "One footstep on polished wood boards, clicky heel tap and soft creak, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_floor_03",
+            "generation_id": "5tMIf3WNscTjff3kKba0",
+            "prompt": "Single footfall on hardwood, warm thock, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_floor_04",
+            "generation_id": "6Idoa7cGHNh5DSE7dEkG",
+            "prompt": "One step on wooden floor, dry tap with a faint board squeak, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_floor_05",
+            "generation_id": "0IZOJwWNhUXuuKJfI9vD",
+            "prompt": "Single footstep on wooden boards, hollow thump with light creak, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_step_carpet",
       "bus": "sfx",
       "group": "player",
       "files": [
+        "audio/sfx/sfx_step_carpet_01.ogg",
+        "audio/sfx/sfx_step_carpet_01.m4a",
+        "audio/sfx/sfx_step_carpet_02.ogg",
+        "audio/sfx/sfx_step_carpet_02.m4a",
         "audio/sfx/sfx_step_carpet_03.ogg",
         "audio/sfx/sfx_step_carpet_03.m4a",
         "audio/sfx/sfx_step_carpet_04.ogg",
@@ -2614,7 +2792,7 @@
         "audio/sfx/sfx_step_carpet_05.ogg",
         "audio/sfx/sfx_step_carpet_05.m4a"
       ],
-      "variants": 3,
+      "variants": 5,
       "loop": false,
       "priority": 70,
       "maxInstances": 6,
@@ -2630,8 +2808,28 @@
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
         "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 3,
+        "credits": 5,
         "takes": [
+          {
+            "file": "sfx_step_carpet_01",
+            "generation_id": "RrAJ1qamamSEkDaM5Ll8",
+            "prompt": "Single footstep on thick carpet, muffled soft thump, close-mic, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_step_carpet_02",
+            "generation_id": "WnlVJD3s7PFO9e8jh1ra",
+            "prompt": "One shoe step on plush rug, very soft padded press, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
           {
             "file": "sfx_step_carpet_03",
             "generation_id": "6i5kxU0MRjSME3fRVq4H",
@@ -4533,10 +4731,14 @@
       "bus": "sfx",
       "group": "player",
       "files": [
+        "audio/sfx/sfx_sproto_hurt_01.ogg",
+        "audio/sfx/sfx_sproto_hurt_01.m4a",
         "audio/sfx/sfx_sproto_hurt_02.ogg",
-        "audio/sfx/sfx_sproto_hurt_02.m4a"
+        "audio/sfx/sfx_sproto_hurt_02.m4a",
+        "audio/sfx/sfx_sproto_hurt_03.ogg",
+        "audio/sfx/sfx_sproto_hurt_03.m4a"
       ],
-      "variants": 1,
+      "variants": 3,
       "loop": false,
       "priority": 70,
       "maxInstances": 2,
@@ -4552,12 +4754,32 @@
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
         "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 1,
+        "credits": 3,
         "takes": [
+          {
+            "file": "sfx_sproto_hurt_01",
+            "generation_id": "YYya1mWYDIkE1UIDSG3k",
+            "prompt": "Small cartoon creature hurt squeak, short high eep, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
           {
             "file": "sfx_sproto_hurt_02",
             "generation_id": "BBYcFX0bmY4uVUgPqWv0",
             "prompt": "Tiny critter yelp, squeaky ow-like chirp without words, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_sproto_hurt_03",
+            "generation_id": "Oa7OOTW6vvhvKtMGEXcO",
+            "prompt": "Tiny creature hurt, squeaky chirp and soft bump, stylized cartoon game sound, clean, punchy",
             "settings": {
               "duration_seconds": 0.5,
               "prompt_influence": 0.45,
@@ -4571,7 +4793,10 @@
       "id": "sfx_sproto_death",
       "bus": "sfx",
       "group": "player",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_sproto_death.ogg",
+        "audio/sfx/sfx_sproto_death.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 70,
@@ -4583,7 +4808,25 @@
       "triggers": [
         "sproto.ko"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_sproto_death",
+            "generation_id": "4XQ0Ybkb4JwTUv8vmEv2",
+            "prompt": "Small creature knocked out, dizzy falling slide whistle and a soft puff, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_step_hop",
@@ -6367,9 +6610,13 @@
       "group": "enemy",
       "files": [
         "audio/sfx/sfx_cr_thug_hurt_01.ogg",
-        "audio/sfx/sfx_cr_thug_hurt_01.m4a"
+        "audio/sfx/sfx_cr_thug_hurt_01.m4a",
+        "audio/sfx/sfx_cr_thug_hurt_02.ogg",
+        "audio/sfx/sfx_cr_thug_hurt_02.m4a",
+        "audio/sfx/sfx_cr_thug_hurt_03.ogg",
+        "audio/sfx/sfx_cr_thug_hurt_03.m4a"
       ],
-      "variants": 1,
+      "variants": 3,
       "loop": false,
       "priority": 50,
       "maxInstances": 3,
@@ -6385,12 +6632,32 @@
         "generator": "elevenlabs",
         "model": "eleven_text_to_sound_v3",
         "flow_id": "7wiL1z6qg52tXV486tdA",
-        "credits": 1,
+        "credits": 3,
         "takes": [
           {
             "file": "sfx_cr_thug_hurt_01",
             "generation_id": "hImFecnb8JhNgaRnZh4W",
             "prompt": "Gruff wordless grunt of pain, short, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_thug_hurt_02",
+            "generation_id": "NyxeDiNfVvlJmLo8TVs4",
+            "prompt": "Tough cartoon oof-like huff, punchy, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_thug_hurt_03",
+            "generation_id": "dDRpa9U6mKPOeQDPg2cx",
+            "prompt": "Tough guy wordless pain grunt, gruff and short, stylized cartoon game sound, clean, punchy",
             "settings": {
               "duration_seconds": 0.5,
               "prompt_influence": 0.45,
@@ -6404,7 +6671,10 @@
       "id": "sfx_cr_thug_death",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_thug_death.ogg",
+        "audio/sfx/sfx_cr_thug_death.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6416,13 +6686,34 @@
       "triggers": [
         "creature.death.thug"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_thug_death",
+            "generation_id": "T9B8s86TTEvD9uJpAcuh",
+            "prompt": "Cartoon thug knocked out, dazed wordless groan sliding down, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.9,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_golem_idle",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_golem_idle.ogg",
+        "audio/sfx/sfx_cr_golem_idle.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6434,13 +6725,34 @@
       "triggers": [
         "creature.idle.golem"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_golem_idle",
+            "generation_id": "cMtgCXaMsRMXRlY84rzv",
+            "prompt": "Stone creature idle, low rocky grinding rumble, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_golem_aggro",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_golem_aggro.ogg",
+        "audio/sfx/sfx_cr_golem_aggro.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6452,13 +6764,34 @@
       "triggers": [
         "creature.aggro.golem"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_golem_aggro",
+            "generation_id": "SyOCZ9A17ypifkIs4g3c",
+            "prompt": "Rock golem roar, deep stony rumble with crumbling gravel, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_golem_attack",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_golem_attack.ogg",
+        "audio/sfx/sfx_cr_golem_attack.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6470,14 +6803,39 @@
       "triggers": [
         "creature.attack.golem"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_golem_attack",
+            "generation_id": "644UsSquDyNR2Zkp7Jkj",
+            "prompt": "Heavy stone fist slam, crunchy boulder thud, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.7,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_golem_hurt",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_cr_golem_hurt_01.ogg",
+        "audio/sfx/sfx_cr_golem_hurt_01.m4a",
+        "audio/sfx/sfx_cr_golem_hurt_02.ogg",
+        "audio/sfx/sfx_cr_golem_hurt_02.m4a",
+        "audio/sfx/sfx_cr_golem_hurt_03.ogg",
+        "audio/sfx/sfx_cr_golem_hurt_03.m4a"
+      ],
+      "variants": 3,
       "loop": false,
       "priority": 50,
       "maxInstances": 3,
@@ -6488,13 +6846,54 @@
       "triggers": [
         "creature.hurt.golem"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 3,
+        "takes": [
+          {
+            "file": "sfx_cr_golem_hurt_01",
+            "generation_id": "1evmsblhr8wlTyrOljeq",
+            "prompt": "Rock chipped, stony crack and gravel trickle, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_golem_hurt_02",
+            "generation_id": "xjaC2tv8W6hmDvKYgxbM",
+            "prompt": "Stone creature hurt, grinding crunch and low grunt-like rumble, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_golem_hurt_03",
+            "generation_id": "TQ4AF0Q50tyl2RZx9swM",
+            "prompt": "Stone creature hit, gravelly crack and rumble, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_golem_death",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_golem_death.ogg",
+        "audio/sfx/sfx_cr_golem_death.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6506,13 +6905,34 @@
       "triggers": [
         "creature.death.golem"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_golem_death",
+            "generation_id": "TyISnI7QqiW0X8OS3A4q",
+            "prompt": "Stone golem crumbling apart, cascading rocks collapsing into rubble, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.3,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_phone_idle",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_phone_idle.ogg",
+        "audio/sfx/sfx_cr_phone_idle.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6524,13 +6944,34 @@
       "triggers": [
         "creature.idle.phone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_phone_idle",
+            "generation_id": "mzrerwiO1ppN6rHW5sGR",
+            "prompt": "Old telephone ringing, short brrring brrring bell, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.2,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_phone_aggro",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_phone_aggro.ogg",
+        "audio/sfx/sfx_cr_phone_aggro.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6542,13 +6983,34 @@
       "triggers": [
         "creature.aggro.phone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_phone_aggro",
+            "generation_id": "63ngOINtVw6aBXKvcecP",
+            "prompt": "Aggressive rapid phone ring, frantic bell trill, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_phone_attack",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_phone_attack.ogg",
+        "audio/sfx/sfx_cr_phone_attack.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6560,14 +7022,39 @@
       "triggers": [
         "creature.attack.phone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_phone_attack",
+            "generation_id": "cdM6R9dHIWzFoUci0bqx",
+            "prompt": "Phone receiver slammed down, plastic clack and bell ding, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_phone_hurt",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_cr_phone_hurt_01.ogg",
+        "audio/sfx/sfx_cr_phone_hurt_01.m4a",
+        "audio/sfx/sfx_cr_phone_hurt_02.ogg",
+        "audio/sfx/sfx_cr_phone_hurt_02.m4a",
+        "audio/sfx/sfx_cr_phone_hurt_03.ogg",
+        "audio/sfx/sfx_cr_phone_hurt_03.m4a"
+      ],
+      "variants": 3,
       "loop": false,
       "priority": 50,
       "maxInstances": 3,
@@ -6578,13 +7065,54 @@
       "triggers": [
         "creature.hurt.phone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 3,
+        "takes": [
+          {
+            "file": "sfx_cr_phone_hurt_01",
+            "generation_id": "HALvEwP8xq6XFVQeteiJ",
+            "prompt": "Phone bell jangled, dissonant clunk ring, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_phone_hurt_02",
+            "generation_id": "y34T8vGFzlXppBVgyYpl",
+            "prompt": "Short busy signal beeps, two harsh tones, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_cr_phone_hurt_03",
+            "generation_id": "9j3Gn9CJFwapiQdvaU8k",
+            "prompt": "Phone bell clunk, dissonant short ring, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_phone_death",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_phone_death.ogg",
+        "audio/sfx/sfx_cr_phone_death.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6596,13 +7124,34 @@
       "triggers": [
         "creature.death.phone"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_phone_death",
+            "generation_id": "jUPy8YkVnnZn0XKgR1wH",
+            "prompt": "Phone line dying, long flat dial tone then a click, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.2,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_wizard_idle",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_wizard_idle.ogg",
+        "audio/sfx/sfx_cr_wizard_idle.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6614,13 +7163,34 @@
       "triggers": [
         "creature.idle.wizard"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_cr_wizard_idle",
+            "generation_id": "J7qE50Lpom7Kf9SjoXpr",
+            "prompt": "Wizard humming wordless gibberish incantation, soft robe swish, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.2,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_wizard_aggro",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_wizard_aggro.ogg",
+        "audio/sfx/sfx_cr_wizard_aggro.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6632,13 +7202,34 @@
       "triggers": [
         "creature.aggro.wizard"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_wizard_aggro",
+            "generation_id": "dgFORRqnjGf2GhmzQM9j",
+            "prompt": "Wizard wordless shout, sharp hah syllable with a magical zing, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_wizard_attack",
       "bus": "sfx",
       "group": "enemy",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_cr_wizard_attack.ogg",
+        "audio/sfx/sfx_cr_wizard_attack.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 50,
@@ -6650,7 +7241,25 @@
       "triggers": [
         "creature.attack.wizard"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_cr_wizard_attack",
+            "generation_id": "CrBvUdNEiZ1VzihrI9tP",
+            "prompt": "Wizard casting, quick gibberish syllable and electric zap, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_cr_wizard_hurt",
@@ -6818,7 +7427,10 @@
       "id": "sfx_boss_sludge_telegraph",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_sludge_telegraph.ogg",
+        "audio/sfx/sfx_boss_sludge_telegraph.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -6830,14 +7442,37 @@
       "triggers": [
         "boss.sludge.pour"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 3,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_telegraph",
+            "generation_id": "pjkaREmxg8VvzO3WxWk5",
+            "prompt": "Deep gurgling inhale then a pouring glug rising in pitch, bubbling warning, builds over two seconds, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_sludge_land",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_boss_sludge_land_01.ogg",
+        "audio/sfx/sfx_boss_sludge_land_01.m4a",
+        "audio/sfx/sfx_boss_sludge_land_02.ogg",
+        "audio/sfx/sfx_boss_sludge_land_02.m4a"
+      ],
+      "variants": 2,
       "loop": false,
       "priority": 90,
       "maxInstances": 3,
@@ -6848,13 +7483,44 @@
       "triggers": [
         "boss.sludge.splat"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 4,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_land_01",
+            "generation_id": "80Ir0EozEw4C2fEbBgNA",
+            "prompt": "Huge wet sludge splat hitting the ground, heavy gloopy slap and splash, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_boss_sludge_land_02",
+            "generation_id": "1awacU693oNFtog49rq0",
+            "prompt": "Big glob of slime landing, deep squelchy thud and spatter, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_sludge_add",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_sludge_add.ogg",
+        "audio/sfx/sfx_boss_sludge_add.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -6866,13 +7532,34 @@
       "triggers": [
         "boss.sludge.adds"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_add",
+            "generation_id": "spxAxq8LkIJGIxYnKdYR",
+            "prompt": "Small slime blob popping out of a larger one, wet blorp pop, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.7,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_sludge_phase",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_sludge_phase.ogg",
+        "audio/sfx/sfx_boss_sludge_phase.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -6884,13 +7571,34 @@
       "triggers": [
         "boss.phase.enemy_sludge_mother"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 3,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_phase",
+            "generation_id": "bUimUq4OFgEzFaw1dgO7",
+            "prompt": "Giant slime monster roar, deep bubbling growl swelling with a choir of bubbles, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.8,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_sludge_death",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_sludge_death.ogg",
+        "audio/sfx/sfx_boss_sludge_death.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -6902,14 +7610,37 @@
       "triggers": [
         "boss.death.enemy_sludge_mother"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 4,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_death",
+            "generation_id": "FRoK4aLDbeG0tZG9c6m5",
+            "prompt": "Giant slime creature deflating, long descending gloop and drain gurgle ending in a splat, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 2.2,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_chief_shout",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
-      "variants": 1,
+      "files": [
+        "audio/sfx/sfx_boss_chief_shout_01.ogg",
+        "audio/sfx/sfx_boss_chief_shout_01.m4a",
+        "audio/sfx/sfx_boss_chief_shout_02.ogg",
+        "audio/sfx/sfx_boss_chief_shout_02.m4a"
+      ],
+      "variants": 2,
       "loop": false,
       "priority": 90,
       "maxInstances": 2,
@@ -6920,7 +7651,35 @@
       "triggers": [
         "boss.heckle.shout"
       ],
-      "status": "planned"
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 4,
+        "takes": [
+          {
+            "file": "sfx_boss_chief_shout_01",
+            "generation_id": "NGRgFPTEhNhgjbUZq440",
+            "prompt": "Distorted megaphone blat, wordless gibberish shouting in quick blips, feedback squeal, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.4,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          },
+          {
+            "file": "sfx_boss_chief_shout_02",
+            "generation_id": "trsJVcQCSUTnneUT2Gaa",
+            "prompt": "Loud megaphone gibberish chant, crunchy wordless syllables with a short crowd jeer, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.4,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_chief_answer_ok",
@@ -9985,7 +10744,10 @@
       "id": "mus_boss_sludge_mother_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_sludge_mother_p2.ogg",
+        "audio/music/mus_boss_sludge_mother_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10005,11 +10767,28 @@
         "key": "G minor",
         "trimTo": 48
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take.",
       "bosses": [
         "enemy_sludge_mother"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 375,
+        "takes": [
+          {
+            "file": "mus_boss_sludge_mother_p2",
+            "generation_id": "PkB7nYTlyAayPbJY898n",
+            "prompt": "Intense creepy boss waltz for a giant mother sludge monster: a church organ and tuba lullaby now pounding, hammering timpani, swelling detuned brass, frantic bubbling synth arpeggios and crashing cymbals, overwhelming and urgent. 90 BPM, 3/4 waltz time, G minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 50,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_wrongnamer_chief_p1",
@@ -10065,7 +10844,10 @@
       "id": "mus_boss_wrongnamer_chief_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_wrongnamer_chief_p2.ogg",
+        "audio/music/mus_boss_wrongnamer_chief_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10085,11 +10867,28 @@
         "key": "E minor",
         "trimTo": 45
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take.",
       "bosses": [
         "enemy_wrongnamer_chief"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 352,
+        "takes": [
+          {
+            "file": "mus_boss_wrongnamer_chief_p2",
+            "generation_id": "3mNNU4fLBULprCkjBiUh",
+            "prompt": "Intense satirical protest-rally boss march: the same nasal kazoo-like brass riff and honking tuba now blaring, pounding stomp-and-clap percussion, rapid snare rolls, shrieking megaphone-like synth squeals and crashing cymbals, chaotic and furious. 128 BPM, 4/4, E minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, no vocals, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 47,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_captain_motion_p1",
@@ -10145,7 +10944,10 @@
       "id": "mus_boss_captain_motion_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_captain_motion_p2.ogg",
+        "audio/music/mus_boss_captain_motion_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10165,11 +10967,28 @@
         "key": "B-flat major",
         "trimTo": 48
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP. Same BPM/key/palette as _p1; if the music node accepts an audio reference, feed the picked _p1 take. Also used for the rage-quit flee chase (<=10% HP).",
       "bosses": [
         "enemy_captain_motion"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 375,
+        "takes": [
+          {
+            "file": "mus_boss_captain_motion_p2",
+            "generation_id": "677jxwvAeOeRMhqQLvnu",
+            "prompt": "Intense comedic galop chase boss theme with an original melody: a breathless galop on blaring brass and shrill piccolo, doubled snare and woodblock, pounding oom-pah tuba, slide-whistle swoops and cymbal crashes, out-of-control cartoon chase. 160 BPM, 4/4, B-flat major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 50,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_bureau_p1",
@@ -10230,7 +11049,10 @@
       "id": "mus_boss_bureau_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_bureau_p2.ogg",
+        "audio/music/mus_boss_bureau_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10253,14 +11075,31 @@
         "key": "C minor",
         "trimTo": 40
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
       "bosses": [
         "enemy_building_inspector",
         "enemy_corporate_raider",
         "enemy_lockdown_warden",
         "enemy_extractor"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 322,
+        "takes": [
+          {
+            "file": "mus_boss_bureau_p2",
+            "generation_id": "Sn1KHEHRyRxC0mmMB6IB",
+            "prompt": "Intense ominous bureaucratic boss theme: a thundering pipe-organ ostinato, rapid typewriter and rubber-stamp-like percussion with pounding timpani, sawing low strings, a wailing theremin melody and alarm-like brass stabs, relentless and oppressive. 96 BPM, 4/4, C minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 43,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_showbiz_p1",
@@ -10317,7 +11156,10 @@
       "id": "mus_boss_showbiz_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_showbiz_p2.ogg",
+        "audio/music/mus_boss_showbiz_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10338,12 +11180,29 @@
         "key": "A minor",
         "trimTo": 36
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
       "bosses": [
         "enemy_pundit",
         "enemy_gatecrasher"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 285,
+        "takes": [
+          {
+            "file": "mus_boss_showbiz_p2",
+            "generation_id": "aXep9KIw6w1kreHyqlgo",
+            "prompt": "Intense flashy showbiz boss theme: pounding club kick and claps, distorted slap synth bass, blaring news-broadcast-style synth brass stabs, frantic orchestra hits, siren-like synth sweeps and party-horn blips, overloaded and chaotic. 120 BPM, 4/4, A minor, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 38,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_rogue_process_p1",
@@ -10398,7 +11257,10 @@
       "id": "mus_boss_rogue_process_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_rogue_process_p2.ogg",
+        "audio/music/mus_boss_rogue_process_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10418,11 +11280,28 @@
         "key": "F-sharp minor",
         "trimTo": 36.364
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
       "bosses": [
         "enemy_rogue_process"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 292,
+        "takes": [
+          {
+            "file": "mus_boss_rogue_process_p2",
+            "generation_id": "gl1wvZt98HCATOtSdxBc",
+            "prompt": "Intense glitchy server-meltdown boss theme: frantic stuttering chiptune arpeggios, distorted bitcrushed bass, pounding drum machine with glitch fills, screeching modem-like squeals and a blaring alarm-like synth motif, total system failure. 132 BPM, 4/4, F-sharp minor, retro computer sound, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 39,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_rugmancer_p1",
@@ -10477,7 +11356,10 @@
       "id": "mus_boss_rugmancer_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_rugmancer_p2.ogg",
+        "audio/music/mus_boss_rugmancer_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10497,11 +11379,28 @@
         "key": "D minor",
         "trimTo": 35.556
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
       "bosses": [
         "enemy_rugmancer"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 285,
+        "takes": [
+          {
+            "file": "mus_boss_rugmancer_p2",
+            "generation_id": "5fEJbFoRMUaGJnb3Xliu",
+            "prompt": "Intense dark wizard duel boss theme: a racing harpsichord ostinato, frantic celesta runs and crackling magical shimmers, sawing cellos, pounding frame drums and timpani, wailing brass swells, unravelling chaos. 108 BPM, 4/4, D minor, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 38,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "mus_boss_grizz_p1",
@@ -10556,7 +11455,10 @@
       "id": "mus_boss_grizz_p2",
       "bus": "music",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/music/mus_boss_grizz_p2.ogg",
+        "audio/music/mus_boss_grizz_p2.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 100,
@@ -10576,11 +11478,28 @@
         "key": "A major",
         "trimTo": 32
       },
-      "status": "planned",
+      "status": "new",
       "notes": "Intense theme from 50% HP (hurt bark). Same BPM/key/palette as _p1.",
       "bosses": [
         "enemy_grizz"
-      ]
+      ],
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_music_v2_5",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 255,
+        "takes": [
+          {
+            "file": "mus_boss_grizz_p2",
+            "generation_id": "V3loPj4dX9CSOHs1IQx1",
+            "prompt": "Intense rowdy country hoedown boss theme: a screaming fast fiddle, frantic banjo rolls, slapped upright bass, pounding stomps and claps, roaring low brass and harmonica wails, a full stampede. 150 BPM, 4/4, A major, nostalgic early-2000s fantasy MMO soundtrack feel with soft General-MIDI-style instruments, maximum intensity throughout, instrumental, seamless loop, no intro fade, no ending.",
+            "settings": {
+              "duration_seconds": 34,
+              "instrumental": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "stg_boss_intro",

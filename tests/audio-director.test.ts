@@ -70,6 +70,16 @@ const captain = (hpShare = 0.4): EngagedBoss => ({
 
 type Rec = DirectorCommand & { t: number };
 
+/**
+ * The real manifest with every boss p2 theme unavailable: the lift path (p1 gets a shelf and gain
+ * on the p2 bar) that a missing or undecoded p2 takes.
+ */
+const NO_P2 = (): TrackTable =>
+  trackTableFromManifest(REAL, {
+    available: (e) =>
+      (e.status === 'new' || e.status === 'existing') && e.files.length > 0 && !/_p2$/.test(e.id),
+  });
+
 function rig(manifest: SoundManifest | TrackTable = REAL) {
   const table = 'sounds' in manifest ? trackTableFromManifest(manifest) : manifest;
   const clock = { t: 0, now: () => clock.t };
@@ -119,7 +129,7 @@ function onGrid(
 
 describe('music director: the AUDIO_SPEC §8 scenario', () => {
   it('menu → explore → combat → explore → boss_intro → boss_p1 → boss_p2 → victory → explore', () => {
-    const { d, clock, cmds, run, of, table } = rig();
+    const { d, clock, cmds, run, of, table } = rig(NO_P2());
 
     run({ screen: 'menu' }, 1);
     expect(d.state).toBe('menu');
@@ -189,7 +199,7 @@ describe('music director: the AUDIO_SPEC §8 scenario', () => {
     run({ boss: sludge() }, 25 + STINGER_LENGTH_SEC.stg_boss_intro + 0.1);
     expect(d.state).toBe('boss_p1');
 
-    // Half HP: the riser ends on a p1 bar; p2 is still `planned`, so p1 is lifted on that bar.
+    // Half HP: the riser ends on a p1 bar; p2 is unavailable here, so p1 is lifted on that bar.
     run({ boss: sludge() }, 40);
     n = cmds.length;
     run({ boss: sludge(0.5) }, 40.05);
@@ -448,7 +458,7 @@ describe('music director: bosses', () => {
   });
 
   it('never ready: after the timeout, past half HP goes straight to the phase', () => {
-    const { d, run, of } = rig();
+    const { d, run, of } = rig(NO_P2());
     run({}, 2);
     run({ boss: sludge(0.4), bossReady: false }, 9.9);
     expect(d.state).toBe('combat');
@@ -459,7 +469,7 @@ describe('music director: bosses', () => {
   });
 
   it('Captain Motion: flee speeds the track up over a bar, recover brings it back', () => {
-    const { d, run, of, clock, table } = rig();
+    const { d, run, of, clock, table } = rig(NO_P2());
     run({}, 2);
     run({ boss: captain(0.4) }, 6);
     expect(d.state).toBe('boss_p2');

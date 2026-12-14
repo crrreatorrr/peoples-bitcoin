@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Audio: boss p2 themes and creature SFX (2026-12-14)
+
+- The eight boss phase-2 themes, reference-conditioned on their p1 takes: whole-bar loops on the p1
+  tempo and grid at −16 LUFS. The director now crossfades to them at half HP instead of lifting p1.
+- 45 SFX: thug, golem and phone vocals; wizard idle, aggro and attack; Sproto hurt and death; Sludge
+  Mother telegraph, landings, add, phase and death; the chief's shouts; path, floor, carpet and grass
+  footsteps. Missing files: 113 → 59.
+- Repo audio totals raised: `.ogg` 24 → 26 MB (now 22.92), `.m4a` 30 → 34 MB (now 30.14). Players
+  still load per scope; a boss's p2 loads with its fight.
+- Director tests for the "p2 missing" lift path now mark p2 unavailable explicitly.
+
 ## Unreleased — Audio architecture-and-code pass (2026-12-14)
 
 Client only; the sim hash stays `45f424b68f4e75ba`. The audio code now follows AUDIO_SPEC §9;
