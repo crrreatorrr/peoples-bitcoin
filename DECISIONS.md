@@ -1462,3 +1462,29 @@ The approved dialogue document is in the game. Defaults taken where it left a ch
   this change stay idempotent; the others use `uuidv5('pb.quest_complete:<uid>:<questId>')` and
   the new `ledger.questReports` (tick sent, acked), which loads as `{}` from older saves, so no
   save version bump.
+
+## Audio contracts, P0 (2026-12-14)
+
+Choices made while applying docs/audio/SOUND_ARCHITECTURE.md §0.1 to the generated sound map.
+WP6 folds these into the full audio section.
+
+- **Trigger names come from content, keyed most-general first**, so a missing specific sound falls
+  back up the chain: `music.combat.<zoneId>` → `music.combat`, `music.boss_p1.<enemyDefId>`,
+  `amb.emit.<objectDefId>[.depleted|.powered]`, `step.<surface>[.<enemyDefId>]`. Boss triggers
+  use the enemy def id (not the music id), because one music family serves several bosses.
+- **Enemies have no weapon id**, so their launch sound is `combat.fire.(gun|magic|explosive)`
+  plus the family vocal `creature.attack.<family>`. Creature claw hits are
+  `combat.impact.claw`, boss hits `combat.impact.boss`, unarmed hits `combat.impact.unarmed`;
+  `combat.impact.sludge` and `combat.impact.crit` are layers on top of an impact.
+- **Footstep surfaces are the architecture's** (grass, dirt, stone, carpet, mud, wood,
+  concrete): the generated path, floor and duckboard steps answer `step.dirt`, `step.stone` and
+  `step.wood`. `step.blob` and `step.heavy` are pseudo-surfaces picked by gait and family.
+- **Gesture skills tick, they do not loop**: the sound map generated per-gesture ticks, so the
+  triggers are `skill.<skill>.work` and `AnimEvent.workStrike` gains `anim: 'gesture'`.
+- **Generated sounds cover more names than they were made for** where they fit (for example
+  `ui.dlg_next` → ui_click, `ui.hp_low` → ui_warning, `voice.blip.<timbre>` → the four NPC blip
+  sets). Only triggers with nothing suitable got `planned` entries
+  (docs/audio/manifest/planned.json, 27 entries, no files).
+- **Scopes keep the sound map's `boot`** (ui + core in one) and boss scopes use the music id
+  (`boss:sludge_mother`); seven gameplay entries that had no scope got `boot`.
+- The terminal emitter's `obj_hatchery_terminal` (no such object) became `build_home_terminal`.

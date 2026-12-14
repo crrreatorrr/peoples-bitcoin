@@ -24,9 +24,11 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_campaign_pistol",
-        "sim.attack.launch.gun:enemy",
-        "sim.attack.launch.gun:sproto_recruit"
+        "combat.fire",
+        "combat.fire.gun",
+        "combat.fire.gun_campaign_pistol",
+        "sproto.attack.sp_recruit",
+        "sproto.attack.sp_heavy"
       ],
       "status": "new"
     },
@@ -53,8 +55,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_treasury_rifle",
-        "sim.attack.launch.gun:sproto_sniper"
+        "combat.fire.gun_treasury_rifle",
+        "sproto.attack.sp_sniper"
       ],
       "status": "new"
     },
@@ -81,7 +83,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_confetti_shotgun"
+        "combat.fire.gun_confetti_shotgun"
       ],
       "status": "new"
     },
@@ -108,7 +110,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_press_pass_smg"
+        "combat.fire.gun_press_pass_smg"
       ],
       "status": "new"
     },
@@ -135,7 +137,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_diamond_minigun"
+        "combat.fire.gun_diamond_minigun"
       ],
       "status": "new"
     },
@@ -162,8 +164,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_gremlin_blaster",
-        "sim.attack.launch.gun:gun_ballot_blaster"
+        "combat.fire.gun_gremlin_blaster",
+        "combat.fire.gun_ballot_blaster"
       ],
       "status": "new"
     },
@@ -188,7 +190,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.gun:gun_flippening_railgun"
+        "combat.fire.gun_flippening_railgun"
       ],
       "status": "new"
     },
@@ -213,8 +215,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.explosive:gun_hash_cannon",
-        "sim.attack.launch.explosive:gun_golden_veto"
+        "combat.fire.explosive",
+        "combat.fire.gun_hash_cannon",
+        "combat.fire.gun_golden_veto"
       ],
       "status": "new"
     },
@@ -241,9 +244,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "tracer.arrive.explosive",
-        "sim.hitsplat.splash"
+        "combat.explode"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -269,8 +272,11 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.melee.windup:k0.35",
-        "sim.attack.launch.melee"
+        "combat.swing",
+        "combat.swing.item_gavel",
+        "combat.swing.item_oak_gavel",
+        "combat.swing.item_iron_gavel",
+        "combat.swing.item_gavel_of_order"
       ],
       "status": "new"
     },
@@ -297,9 +303,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.melee.windup:item_veto_hammer",
-        "anim.attack.melee.windup:item_filibuster_mace",
-        "anim.attack.melee.windup:boss"
+        "combat.swing.item_veto_hammer",
+        "combat.swing.item_filibuster_mace",
+        "combat.swing.item_briefcase_bludgeon"
       ],
       "status": "new"
     },
@@ -326,9 +332,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.melee.impact:k0.55",
-        "sim.hitsplat.melee.hit"
+        "combat.impact.melee"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -351,10 +357,10 @@
       "maxInstances": 4,
       "gainDb": 0,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "anim.attack.melee.impact:claw",
-        "sim.hitsplat.melee.hit:creature"
+        "combat.impact.claw"
       ],
       "status": "new"
     },
@@ -381,8 +387,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.unarmed.impact:k0.3"
+        "combat.impact.unarmed"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -408,8 +415,11 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch.magic:staff_*",
-        "sim.attack.launch.magic:enemy"
+        "combat.fire.magic",
+        "combat.fire.staff_apprentice",
+        "combat.fire.staff_hopium",
+        "combat.fire.staff_moonward",
+        "combat.fire.staff_archmage"
       ],
       "status": "new"
     },
@@ -436,8 +446,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "tracer.arrive.magic"
+        "combat.impact.magic"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -463,9 +474,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "tracer.arrive.gun.hit",
-        "sim.hitsplat.ranged.hit"
+        "combat.impact.shot"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -488,10 +499,11 @@
       "maxInstances": 4,
       "gainDb": 0,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "sim.hitsplat.hit:sludge_family",
-        "tracer.arrive.hit:sludge_family"
+        "combat.impact.sludge",
+        "combat.splat_settle"
       ],
       "status": "new"
     },
@@ -512,7 +524,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.rock.release:208ms"
+        "combat.throw",
+        "sproto.attack.sp_champion"
       ],
       "status": "new"
     },
@@ -539,8 +552,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "tracer.arrive.rock"
+        "combat.impact.rock"
       ],
+      "fallback": "hit",
       "status": "new"
     },
     {
@@ -562,8 +576,10 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.miss.melee"
+        "combat.miss",
+        "combat.miss.melee"
       ],
+      "fallback": "miss",
       "status": "new"
     },
     {
@@ -585,9 +601,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.miss.ranged",
-        "tracer.arrive.miss"
+        "combat.miss.shot"
       ],
+      "fallback": "miss",
       "status": "new"
     },
     {
@@ -606,9 +622,10 @@
       "maxInstances": 3,
       "gainDb": 0,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "sim.hitsplat.miss:enemy_type_shield"
+        "combat.block"
       ],
       "status": "new"
     },
@@ -635,8 +652,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.player.zero",
-        "sim.hitsplat.hit:armored"
+        "combat.block.armour"
       ],
       "status": "new"
     },
@@ -659,8 +675,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.big:damage>=0.8*maxHit",
-        "sim.hitsplat.max"
+        "combat.impact.crit",
+        "sproto.special.headshot"
       ],
       "status": "new"
     },
@@ -681,7 +697,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.warning:out_of_ammo"
+        "combat.dryfire"
       ],
       "status": "new"
     },
@@ -702,8 +718,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.ammo:restocked",
-        "client.equip.gun"
+        "item.reload"
       ],
       "status": "new"
     },
@@ -724,7 +739,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.message.warning:resisted"
+        "combat.resist",
+        "boss.resist"
       ],
       "status": "new"
     },
@@ -748,10 +764,10 @@
       "maxInstances": 3,
       "gainDb": 0,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "sim.death.enemy",
-        "render.burst.sludge"
+        "combat.poof"
       ],
       "status": "new"
     },
@@ -771,9 +787,10 @@
       "maxInstances": 3,
       "gainDb": 0,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "anim.death.fall:450ms"
+        "combat.bodyfall"
       ],
       "status": "new"
     },
@@ -800,9 +817,10 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.player.hit",
-        "sim.hitsplat.other_player.hit"
+        "combat.hurt.player",
+        "combat.hurt.other"
       ],
+      "fallback": "hurt",
       "status": "new"
     },
     {
@@ -824,8 +842,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.player.hit:damage>=0.2*maxHp"
+        "combat.hurt.player.heavy"
       ],
+      "fallback": "hurt",
       "status": "new"
     },
     {
@@ -845,9 +864,9 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.death.fall:player:450ms",
-        "sim.death.player"
+        "combat.death.player"
       ],
+      "fallback": "death",
       "status": "new"
     },
     {
@@ -867,7 +886,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.player.dyingUntil:cleared"
+        "world.respawn"
       ],
       "status": "new"
     },
@@ -888,7 +907,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.teleport"
+        "world.teleport.cast"
       ],
       "status": "new"
     },
@@ -909,8 +928,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.zoneChanged:after_teleport",
-        "render.actor.snap>=2.5tiles"
+        "world.teleport.arrive",
+        "world.portal.chamber"
       ],
       "status": "new"
     },
@@ -935,8 +954,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:You recite",
-        "state.inventory.food:consumed"
+        "item.eat"
       ],
       "status": "new"
     },
@@ -957,8 +975,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:+HP",
-        "sproto.medic.heal"
+        "item.heal",
+        "sproto.heal_you",
+        "sproto.special.heal"
       ],
       "status": "new"
     },
@@ -981,8 +1000,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:You drink",
-        "state.inventory.drink:consumed"
+        "item.drink"
       ],
       "status": "new"
     },
@@ -1003,7 +1021,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:soda"
+        "item.drink.soda"
       ],
       "status": "new"
     },
@@ -1024,7 +1042,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:You pop"
+        "item.eat.mint"
       ],
       "status": "new"
     },
@@ -1053,7 +1071,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.grass"
+        "step.grass"
       ],
       "status": "new"
     },
@@ -1082,7 +1100,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.path"
+        "step.dirt"
       ],
       "status": "new"
     },
@@ -1111,7 +1129,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.floor"
+        "step",
+        "step.stone"
       ],
       "status": "new"
     },
@@ -1140,7 +1159,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.carpet"
+        "step.carpet"
       ],
       "status": "new"
     },
@@ -1169,7 +1188,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.mud"
+        "step.mud"
       ],
       "status": "new"
     },
@@ -1198,7 +1217,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.duckboard"
+        "step.wood"
       ],
       "status": "new"
     },
@@ -1227,7 +1246,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.step.concrete"
+        "step.concrete"
       ],
       "status": "new"
     },
@@ -1252,8 +1271,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.ground.item:taken",
-        "state.inventory.add:pickup"
+        "item.pickup"
       ],
       "status": "new"
     },
@@ -1278,9 +1296,8 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.intent.drop",
-        "render.groundItem.spawn",
-        "sim.lootDrop"
+        "item.drop",
+        "world.loot.drop"
       ],
       "status": "new"
     },
@@ -1301,7 +1318,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.weapon:gun"
+        "item.equip.weapon.gun"
       ],
       "status": "new"
     },
@@ -1322,7 +1339,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.weapon:melee"
+        "item.equip.weapon",
+        "item.equip.weapon.melee"
       ],
       "status": "new"
     },
@@ -1343,7 +1361,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.weapon:staff"
+        "item.equip.weapon.staff"
       ],
       "status": "new"
     },
@@ -1364,7 +1382,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.armor:cloth"
+        "item.equip",
+        "item.equip.armour",
+        "item.equip.armour.cloth"
       ],
       "status": "new"
     },
@@ -1385,7 +1405,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment.armor:metal"
+        "item.equip.armour.metal"
       ],
       "status": "new"
     },
@@ -1406,7 +1426,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.equipment:removed"
+        "item.unequip"
       ],
       "status": "new"
     },
@@ -1429,9 +1449,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:You loot N Tickets",
-        "state.wallet:gain_small",
-        "sim.questEarn"
+        "world.loot.coins",
+        "ui.wallet_gain"
       ],
       "status": "new"
     },
@@ -1452,7 +1471,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.wallet:gain_large"
+        "ui.wallet_gain.big"
       ],
       "status": "new"
     },
@@ -1481,7 +1500,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "anim.work.swing.strike:u0.78"
+        "skill.mining.strike"
       ],
       "status": "new"
     },
@@ -1508,8 +1527,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.xp.mining"
+        "skill.mining.success"
       ],
+      "fallback": "mine",
       "status": "new"
     },
     {
@@ -1529,8 +1549,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.levelup:Hash Crystal",
-        "sim.message.levelup:whale"
+        "skill.rare"
       ],
       "status": "new"
     },
@@ -1559,7 +1578,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "anim.work.gesture.tick:fundraising"
+        "skill.fundraising.work"
       ],
       "status": "new"
     },
@@ -1584,7 +1603,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.xp.fundraising"
+        "skill.fundraising.success"
       ],
       "status": "new"
     },
@@ -1613,7 +1632,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "anim.work.gesture.tick:lobbying"
+        "skill.lobbying.work"
       ],
       "status": "new"
     },
@@ -1638,7 +1657,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.xp.lobbying"
+        "skill.lobbying.success"
       ],
       "status": "new"
     },
@@ -1659,7 +1678,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.warning:unpaid"
+        "skill.lobbying.blackmail"
       ],
       "status": "new"
     },
@@ -1688,7 +1707,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "anim.work.gesture.tick:spin"
+        "skill.spin.work"
       ],
       "status": "new"
     },
@@ -1713,7 +1732,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.xp.spin"
+        "skill.spin.success"
       ],
       "status": "new"
     },
@@ -1736,7 +1755,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.game:blows up in your face"
+        "skill.spin.fail"
       ],
       "status": "new"
     },
@@ -1765,7 +1784,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "anim.work.hammer.strike:frac0.75"
+        "skill.construction.strike"
       ],
       "status": "new"
     },
@@ -1792,8 +1811,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "client.build.start",
-        "anim.work.hammer:alt"
+        "skill.construction.start"
       ],
       "status": "new"
     },
@@ -1816,8 +1834,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.xp.construction",
-        "sim.message.game:You build"
+        "skill.construction.done"
       ],
       "status": "new"
     },
@@ -1838,8 +1855,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "client.intent.summon",
-        "sim.message.game:reports for duty"
+        "sproto.summon"
       ],
       "status": "new"
     },
@@ -1862,7 +1878,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.sproto:spawned"
+        "sproto.appear"
       ],
       "status": "new"
     },
@@ -1883,8 +1899,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.sproto:removed",
-        "sim.message.game:tour ends"
+        "sproto.dismiss"
       ],
       "status": "new"
     },
@@ -1909,7 +1924,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:sproto"
+        "sproto.attack"
       ],
       "status": "new"
     },
@@ -1934,7 +1949,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.sproto.hit"
+        "sproto.hurt"
       ],
       "status": "new"
     },
@@ -1955,7 +1970,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.sproto"
+        "sproto.ko"
       ],
       "status": "new"
     },
@@ -1977,9 +1992,10 @@
       "maxInstances": 4,
       "gainDb": -8,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "anim.hop.land"
+        "step.blob"
       ],
       "status": "new"
     },
@@ -2001,10 +2017,10 @@
       "maxInstances": 3,
       "gainDb": -6,
       "pitchJitter": 0.06,
+      "scope": "boot",
       "spatial": true,
       "triggers": [
-        "anim.step.heavy:golem",
-        "anim.step.heavy:bear"
+        "step.heavy"
       ],
       "status": "new"
     },
@@ -2025,7 +2041,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.creature.idle:sludge"
+        "creature.idle.sludge"
       ],
       "status": "new"
     },
@@ -2046,8 +2062,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:sludge",
-        "sim.message.npc:aggro:sludge"
+        "creature.aggro.sludge"
       ],
       "status": "new"
     },
@@ -2068,7 +2083,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:sludge"
+        "creature.attack.sludge"
       ],
       "status": "new"
     },
@@ -2093,7 +2108,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.hit:sludge"
+        "creature.hurt.sludge"
       ],
       "status": "new"
     },
@@ -2114,7 +2129,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:sludge"
+        "creature.death.sludge"
       ],
       "status": "new"
     },
@@ -2135,7 +2150,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "client.creature.idle:robot"
+        "creature.idle.robot"
       ],
       "status": "new"
     },
@@ -2156,8 +2171,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "state.enemy.target:set:robot",
-        "sim.message.npc:aggro:robot"
+        "creature.aggro.robot"
       ],
       "status": "new"
     },
@@ -2178,7 +2192,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "sim.attack.launch:robot"
+        "creature.attack.robot"
       ],
       "status": "new"
     },
@@ -2203,7 +2217,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "sim.hitsplat.enemy.hit:robot"
+        "creature.hurt.robot"
       ],
       "status": "new"
     },
@@ -2224,7 +2238,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "sim.death.enemy:robot"
+        "creature.death.robot"
       ],
       "status": "new"
     },
@@ -2245,7 +2259,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.creature.idle:goblin"
+        "creature.idle.goblin"
       ],
       "status": "new"
     },
@@ -2266,8 +2280,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:goblin",
-        "sim.message.npc:aggro:goblin"
+        "creature.aggro.goblin"
       ],
       "status": "new"
     },
@@ -2288,7 +2301,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:goblin"
+        "creature.attack.goblin"
       ],
       "status": "new"
     },
@@ -2313,7 +2326,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.hit:goblin"
+        "creature.hurt.goblin"
       ],
       "status": "new"
     },
@@ -2334,7 +2347,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:goblin"
+        "creature.death.goblin"
       ],
       "status": "new"
     },
@@ -2355,7 +2368,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "client.creature.idle:shouter"
+        "creature.idle.shouter"
       ],
       "status": "new"
     },
@@ -2376,8 +2389,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "state.enemy.target:set:shouter",
-        "sim.message.npc:aggro:shouter"
+        "creature.aggro.shouter"
       ],
       "status": "new"
     },
@@ -2398,7 +2410,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.attack.launch:shouter"
+        "creature.attack.shouter"
       ],
       "status": "new"
     },
@@ -2423,7 +2435,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.hitsplat.enemy.hit:shouter"
+        "creature.hurt.shouter"
       ],
       "status": "new"
     },
@@ -2444,7 +2456,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.death.enemy:shouter"
+        "creature.death.shouter"
       ],
       "status": "new"
     },
@@ -2465,7 +2477,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "client.creature.idle:puppet"
+        "creature.idle.puppet"
       ],
       "status": "new"
     },
@@ -2486,8 +2498,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "state.enemy.target:set:puppet",
-        "sim.message.npc:aggro:puppet"
+        "creature.aggro.puppet"
       ],
       "status": "new"
     },
@@ -2508,7 +2519,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.attack.launch:puppet"
+        "creature.attack.puppet"
       ],
       "status": "new"
     },
@@ -2533,7 +2544,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.hitsplat.enemy.hit:puppet"
+        "creature.hurt.puppet"
       ],
       "status": "new"
     },
@@ -2554,7 +2565,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.death.enemy:puppet"
+        "creature.death.puppet"
       ],
       "status": "new"
     },
@@ -2575,7 +2586,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "client.creature.idle:wraith"
+        "creature.idle.wraith"
       ],
       "status": "new"
     },
@@ -2596,8 +2607,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "state.enemy.target:set:wraith",
-        "sim.message.npc:aggro:wraith"
+        "creature.aggro.wraith"
       ],
       "status": "new"
     },
@@ -2618,7 +2628,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.attack.launch:wraith"
+        "creature.attack.wraith"
       ],
       "status": "new"
     },
@@ -2643,7 +2653,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.hitsplat.enemy.hit:wraith"
+        "creature.hurt.wraith"
       ],
       "status": "new"
     },
@@ -2664,7 +2674,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.death.enemy:wraith"
+        "creature.death.wraith"
       ],
       "status": "new"
     },
@@ -2685,7 +2695,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.creature.idle:bear"
+        "creature.idle.bear"
       ],
       "status": "new"
     },
@@ -2706,8 +2716,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:bear",
-        "sim.message.npc:aggro:bear"
+        "creature.aggro.bear"
       ],
       "status": "new"
     },
@@ -2728,7 +2737,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:bear"
+        "creature.attack.bear"
       ],
       "status": "new"
     },
@@ -2753,7 +2762,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.hit:bear"
+        "creature.hurt.bear"
       ],
       "status": "new"
     },
@@ -2774,7 +2783,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:bear"
+        "creature.death.bear"
       ],
       "status": "new"
     },
@@ -2795,7 +2804,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.creature.idle:thug"
+        "creature.idle.thug"
       ],
       "status": "new"
     },
@@ -2816,8 +2825,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:thug",
-        "sim.message.npc:aggro:thug"
+        "creature.aggro.thug"
       ],
       "status": "new"
     },
@@ -2838,7 +2846,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:thug"
+        "creature.attack.thug"
       ],
       "status": "new"
     },
@@ -2863,7 +2871,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.hit:thug"
+        "creature.hurt.thug"
       ],
       "status": "new"
     },
@@ -2884,7 +2892,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:thug"
+        "creature.death.thug"
       ],
       "status": "new"
     },
@@ -2905,7 +2913,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "client.creature.idle:golem"
+        "creature.idle.golem"
       ],
       "status": "new"
     },
@@ -2926,8 +2934,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "state.enemy.target:set:golem",
-        "sim.message.npc:aggro:golem"
+        "creature.aggro.golem"
       ],
       "status": "new"
     },
@@ -2948,7 +2955,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.attack.launch:golem"
+        "creature.attack.golem"
       ],
       "status": "new"
     },
@@ -2973,7 +2980,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.hitsplat.enemy.hit:golem"
+        "creature.hurt.golem"
       ],
       "status": "new"
     },
@@ -2994,7 +3001,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.death.enemy:golem"
+        "creature.death.golem"
       ],
       "status": "new"
     },
@@ -3015,7 +3022,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "client.creature.idle:phone"
+        "creature.idle.phone"
       ],
       "status": "new"
     },
@@ -3036,8 +3043,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "state.enemy.target:set:phone",
-        "sim.message.npc:aggro:phone"
+        "creature.aggro.phone"
       ],
       "status": "new"
     },
@@ -3058,7 +3064,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.attack.launch:phone"
+        "creature.attack.phone"
       ],
       "status": "new"
     },
@@ -3083,7 +3089,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.hitsplat.enemy.hit:phone"
+        "creature.hurt.phone"
       ],
       "status": "new"
     },
@@ -3104,7 +3110,7 @@
       "spatial": true,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "sim.death.enemy:phone"
+        "creature.death.phone"
       ],
       "status": "new"
     },
@@ -3125,7 +3131,7 @@
       "spatial": true,
       "scope": "zone:zone_academy",
       "triggers": [
-        "client.creature.idle:wizard"
+        "creature.idle.wizard"
       ],
       "status": "new"
     },
@@ -3146,8 +3152,7 @@
       "spatial": true,
       "scope": "zone:zone_academy",
       "triggers": [
-        "state.enemy.target:set:wizard",
-        "sim.message.npc:aggro:wizard"
+        "creature.aggro.wizard"
       ],
       "status": "new"
     },
@@ -3168,7 +3173,7 @@
       "spatial": true,
       "scope": "zone:zone_academy",
       "triggers": [
-        "sim.attack.launch:wizard"
+        "creature.attack.wizard"
       ],
       "status": "new"
     },
@@ -3193,7 +3198,7 @@
       "spatial": true,
       "scope": "zone:zone_academy",
       "triggers": [
-        "sim.hitsplat.enemy.hit:wizard"
+        "creature.hurt.wizard"
       ],
       "status": "new"
     },
@@ -3214,7 +3219,7 @@
       "spatial": true,
       "scope": "zone:zone_academy",
       "triggers": [
-        "sim.death.enemy:wizard"
+        "creature.death.wizard"
       ],
       "status": "new"
     },
@@ -3235,7 +3240,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "client.creature.idle:bureau"
+        "creature.idle.bureau"
       ],
       "status": "new"
     },
@@ -3256,8 +3261,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:bureau",
-        "sim.message.npc:aggro:bureau"
+        "creature.aggro.bureau"
       ],
       "status": "new"
     },
@@ -3278,7 +3282,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.attack.launch:bureau"
+        "creature.attack.bureau"
       ],
       "status": "new"
     },
@@ -3303,7 +3307,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.hit:bureau"
+        "creature.hurt.bureau"
       ],
       "status": "new"
     },
@@ -3324,7 +3328,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:bureau"
+        "creature.death.bureau"
       ],
       "status": "new"
     },
@@ -3349,7 +3353,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "sim.hitsplat.enemy.hit:dummy"
+        "creature.hurt.dummy"
       ],
       "status": "new"
     },
@@ -3370,7 +3374,7 @@
       "spatial": true,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "sim.death.enemy:dummy"
+        "creature.death.dummy"
       ],
       "status": "new"
     },
@@ -3389,9 +3393,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_sludge_mother",
+      "scope": "boss:sludge_mother",
       "triggers": [
-        "sim.telegraph.sludge"
+        "boss.sludge.pour"
       ],
       "status": "new"
     },
@@ -3412,9 +3416,9 @@
       "gainDb": 0,
       "pitchJitter": 0.06,
       "spatial": true,
-      "scope": "boss:enemy_sludge_mother",
+      "scope": "boss:sludge_mother",
       "triggers": [
-        "client.telegraph.land:landsAtTick"
+        "boss.sludge.splat"
       ],
       "status": "new"
     },
@@ -3433,9 +3437,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_sludge_mother",
+      "scope": "boss:sludge_mother",
       "triggers": [
-        "sim.message.warning:Sludge Mother calls for backup"
+        "boss.sludge.adds"
       ],
       "status": "new"
     },
@@ -3454,9 +3458,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_sludge_mother",
+      "scope": "boss:sludge_mother",
       "triggers": [
-        "sim.message.npc:hurt:Sludge Mother"
+        "boss.phase.enemy_sludge_mother"
       ],
       "status": "new"
     },
@@ -3475,9 +3479,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_sludge_mother",
+      "scope": "boss:sludge_mother",
       "triggers": [
-        "sim.death.enemy:enemy_sludge_mother"
+        "boss.death.enemy_sludge_mother"
       ],
       "status": "new"
     },
@@ -3498,9 +3502,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "sim.message.npc:SAY IT WITH ME"
+        "boss.heckle.shout"
       ],
       "status": "new"
     },
@@ -3519,9 +3523,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": false,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "sim.message.game:You call it by its name"
+        "boss.heckle.answered"
       ],
       "status": "new"
     },
@@ -3540,9 +3544,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": false,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "sim.message.warning:You let the wrong name stand"
+        "boss.heckle.heckled"
       ],
       "status": "new"
     },
@@ -3561,9 +3565,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": false,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "state.player.heckledUntil:set"
+        "boss.heckle.debuff"
       ],
       "status": "new"
     },
@@ -3582,9 +3586,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "sim.message.warning:Chief calls for backup"
+        "boss.heckle.adds"
       ],
       "status": "new"
     },
@@ -3603,9 +3607,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_wrongnamer_chief",
+      "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "sim.death.enemy:enemy_wrongnamer_chief"
+        "boss.death.enemy_wrongnamer_chief"
       ],
       "status": "new"
     },
@@ -3626,9 +3630,9 @@
       "gainDb": 0,
       "pitchJitter": 0.06,
       "spatial": true,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.attack.launch:enemy_captain_motion"
+        "boss.captain.dash"
       ],
       "status": "new"
     },
@@ -3647,10 +3651,10 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": false,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.message.warning:no motion",
-        "state.player.run:disabled"
+        "boss.captain.root",
+        "boss.captain.whistle"
       ],
       "status": "new"
     },
@@ -3669,9 +3673,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.message.npc:I quit"
+        "boss.captain.flip"
       ],
       "status": "new"
     },
@@ -3690,9 +3694,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.message.warning:rage-quits and runs"
+        "boss.captain.flee"
       ],
       "status": "new"
     },
@@ -3711,9 +3715,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.message.npc:Second wind"
+        "boss.captain.recover"
       ],
       "status": "new"
     },
@@ -3732,9 +3736,9 @@
       "gainDb": 0,
       "pitchJitter": 0.03,
       "spatial": true,
-      "scope": "boss:enemy_captain_motion",
+      "scope": "boss:captain_motion",
       "triggers": [
-        "sim.death.enemy:enemy_captain_motion"
+        "boss.death.enemy_captain_motion"
       ],
       "status": "new"
     },
@@ -3755,8 +3759,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "state.enemy.target:set:boss",
-        "sim.message.npc:aggro:boss"
+        "boss.engage",
+        "boss.impact_deep"
       ],
       "status": "new"
     },
@@ -3777,8 +3781,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "sim.message.npc:hurt:boss",
-        "director.boss_p2"
+        "boss.riser"
       ],
       "status": "new"
     },
@@ -3801,8 +3804,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "anim.attack.melee.impact:boss",
-        "sim.hitsplat.player.hit:boss"
+        "combat.impact.boss"
       ],
       "status": "new"
     },
@@ -3823,7 +3825,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.message.warning:calls for backup"
+        "boss.adds"
       ],
       "status": "new"
     },
@@ -3844,7 +3846,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.hitsplat.enemy.kill:boss"
+        "boss.final_blow"
       ],
       "status": "new"
     },
@@ -3865,7 +3867,7 @@
       "spatial": true,
       "scope": "boot",
       "triggers": [
-        "sim.death.enemy:boss"
+        "boss.death"
       ],
       "status": "new"
     },
@@ -3886,10 +3888,553 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "client.lowhp:start",
-        "director.low_health"
+        "low_health.heartbeat"
       ],
       "status": "new"
+    },
+    {
+      "id": "sfx_sproto_special_rally",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "sproto.special.rally"
+      ],
+      "status": "planned",
+      "notes": "Sproto rally special: short cartoon bugle toot and a cheer-free whoosh."
+    },
+    {
+      "id": "sfx_sproto_special_taunt",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "sproto.special.taunt"
+      ],
+      "status": "planned",
+      "notes": "Sproto taunt special: wordless raspberry blat and a cheeky slide whistle."
+    },
+    {
+      "id": "sfx_sproto_special_suppress",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "sproto.special.suppress"
+      ],
+      "status": "planned",
+      "notes": "Sproto suppressing-fire special: quick burst of muffled pops."
+    },
+    {
+      "id": "sfx_spawn_squelch",
+      "bus": "sfx",
+      "group": "world",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 30,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "creature.respawn"
+      ],
+      "status": "planned",
+      "notes": "Enemy respawn: small wet squelch and pop (render enemyRespawn anim event)."
+    },
+    {
+      "id": "sfx_boss_captain_step",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [],
+      "variants": 3,
+      "loop": false,
+      "priority": 60,
+      "maxInstances": 3,
+      "gainDb": 0,
+      "pitchJitter": 0.06,
+      "spatial": true,
+      "scope": "boss:captain_motion",
+      "triggers": [
+        "step.grass.enemy_captain_motion",
+        "step.dirt.enemy_captain_motion",
+        "step.stone.enemy_captain_motion",
+        "step.carpet.enemy_captain_motion",
+        "step.mud.enemy_captain_motion",
+        "step.wood.enemy_captain_motion",
+        "step.concrete.enemy_captain_motion"
+      ],
+      "status": "planned",
+      "notes": "Captain Motion running footsteps: louder, faster sneaker slaps than a normal step."
+    },
+    {
+      "id": "sfx_portal_ladder",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.portal.ladder"
+      ],
+      "status": "planned",
+      "notes": "Zone change through a ladder (zoneChanged + the last interact target)."
+    },
+    {
+      "id": "sfx_portal_hatch",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.portal.hatch"
+      ],
+      "status": "planned",
+      "notes": "Zone change through a hatch (zoneChanged + the last interact target)."
+    },
+    {
+      "id": "sfx_portal_boat",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.portal.boat"
+      ],
+      "status": "planned",
+      "notes": "Zone change through a boat (zoneChanged + the last interact target)."
+    },
+    {
+      "id": "sfx_portal_trail",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.portal.trail"
+      ],
+      "status": "planned",
+      "notes": "Zone change through a trail (zoneChanged + the last interact target)."
+    },
+    {
+      "id": "sfx_gate_squeeze",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.gate.pass"
+      ],
+      "status": "planned",
+      "notes": "Squeezing past a barricade: wood creak and cloth scrape."
+    },
+    {
+      "id": "sfx_locked_rattle",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "world.locked"
+      ],
+      "status": "planned",
+      "notes": "Locked door or portal: short handle rattle and dull clunk."
+    },
+    {
+      "id": "sfx_node_deplete_rack",
+      "bus": "sfx",
+      "group": "world",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 30,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "skill.node.deplete.rack"
+      ],
+      "status": "planned",
+      "notes": "Gathering node (rack) runs dry."
+    },
+    {
+      "id": "sfx_node_deplete_table",
+      "bus": "sfx",
+      "group": "world",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 30,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "skill.node.deplete.table"
+      ],
+      "status": "planned",
+      "notes": "Gathering node (table) runs dry."
+    },
+    {
+      "id": "sfx_node_deplete_lobbyist",
+      "bus": "sfx",
+      "group": "world",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 30,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "skill.node.deplete.lobbyist"
+      ],
+      "status": "planned",
+      "notes": "Gathering node (lobbyist) runs dry."
+    },
+    {
+      "id": "sfx_node_ready",
+      "bus": "sfx",
+      "group": "world",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 30,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boot",
+      "triggers": [
+        "skill.node.respawn"
+      ],
+      "status": "planned",
+      "notes": "A depleted gathering node is ready again: small bright ping."
+    },
+    {
+      "id": "sfx_item_boost_end",
+      "bus": "sfx",
+      "group": "player",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 70,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "item.boost_end"
+      ],
+      "status": "planned",
+      "notes": "A food or drink boost wears off: soft descending fizzle."
+    },
+    {
+      "id": "sfx_emit_flag",
+      "bus": "ambience",
+      "group": "emitter",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 40,
+      "maxInstances": 2,
+      "gainDb": -4,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "zone:zone_treasury",
+      "triggers": [
+        "amb.emit.obj_flagpole"
+      ],
+      "status": "planned",
+      "panner": {
+        "model": "equalpower",
+        "refDistance": 1.5,
+        "maxDistance": 10,
+        "rolloffFactor": 1.2
+      },
+      "alsoScopes": [
+        "zone:zone_academy"
+      ],
+      "notes": "Flag flapping and rope clinking on a pole, seamless loop."
+    },
+    {
+      "id": "sfx_emit_podium",
+      "bus": "ambience",
+      "group": "emitter",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 40,
+      "maxInstances": 1,
+      "gainDb": -4,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "zone:zone_treasury",
+      "triggers": [
+        "amb.emit.obj_press_podium"
+      ],
+      "status": "planned",
+      "panner": {
+        "model": "equalpower",
+        "refDistance": 1.5,
+        "maxDistance": 10,
+        "rolloffFactor": 1.2
+      },
+      "notes": "Press podium: soft mic hum and distant camera clicks, seamless loop."
+    },
+    {
+      "id": "sfx_emit_water",
+      "bus": "ambience",
+      "group": "emitter",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 40,
+      "maxInstances": 4,
+      "gainDb": -4,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "zone:zone_treasury",
+      "triggers": [
+        "amb.emit.water"
+      ],
+      "status": "planned",
+      "panner": {
+        "model": "equalpower",
+        "refDistance": 1.5,
+        "maxDistance": 10,
+        "rolloffFactor": 1.2
+      },
+      "alsoScopes": [
+        "zone:zone_outside",
+        "zone:zone_academy"
+      ],
+      "notes": "Gentle lapping water at the centroid of a water-tile cluster (≤ 4 per zone), seamless loop."
+    },
+    {
+      "id": "sfx_boss_sludge_sizzle",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 90,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boss:sludge_mother",
+      "triggers": [
+        "boss.sludge.sizzle"
+      ],
+      "status": "planned",
+      "notes": "Acid sizzle on the marked tiles during the 1.8 s sludge telegraph."
+    },
+    {
+      "id": "sfx_boss_crowd_chant_loop",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 90,
+      "maxInstances": 1,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boss:wrongnamer_chief",
+      "triggers": [
+        "boss.heckle.chant"
+      ],
+      "status": "planned",
+      "notes": "Wordless crowd chant loop during the heckle answer window (never real words)."
+    },
+    {
+      "id": "sfx_boss_clock_tick_loop",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 90,
+      "maxInstances": 1,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boss:wrongnamer_chief",
+      "triggers": [
+        "boss.heckle.clock"
+      ],
+      "status": "planned",
+      "notes": "Game-show clock tick loop for the 4.8 s heckle answer window."
+    },
+    {
+      "id": "sfx_boss_captain_zoom_loop",
+      "bus": "sfx",
+      "group": "boss",
+      "files": [],
+      "variants": 1,
+      "loop": true,
+      "priority": 90,
+      "maxInstances": 1,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": true,
+      "scope": "boss:captain_motion",
+      "triggers": [
+        "boss.captain.zoom"
+      ],
+      "status": "planned",
+      "notes": "Cartoon zooming run loop that follows Captain Motion while he flees."
+    },
+    {
+      "id": "ui_pending",
+      "bus": "ui",
+      "group": "ui",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.pending"
+      ],
+      "status": "planned",
+      "notes": "Waiting on the server: soft ticking blip."
+    },
+    {
+      "id": "ui_item_place",
+      "bus": "ui",
+      "group": "ui",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.item_place"
+      ],
+      "status": "planned",
+      "notes": "Inventory item set down after a drag: soft cloth tap."
+    },
+    {
+      "id": "ui_friend_login",
+      "bus": "ui",
+      "group": "ui",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.friend_login"
+      ],
+      "status": "planned",
+      "notes": "A friend comes online: small rising two-note pluck."
+    },
+    {
+      "id": "ui_friend_logout",
+      "bus": "ui",
+      "group": "ui",
+      "files": [],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.friend_logout"
+      ],
+      "status": "planned",
+      "notes": "A friend goes offline: small falling two-note pluck."
     },
     {
       "id": "ui_click",
@@ -3908,7 +4453,10 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.click"
+        "ui.click",
+        "ui.button",
+        "ui.chat_send",
+        "ui.dlg_next"
       ],
       "status": "new",
       "source": {
@@ -3947,7 +4495,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.hover"
+        "ui.hover",
+        "ui.focus"
       ],
       "status": "new",
       "source": {
@@ -3986,7 +4535,10 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.confirm"
+        "ui.confirm",
+        "ui.save",
+        "ui.chat_pm_send",
+        "ui.trade_other_accepted"
       ],
       "status": "new",
       "source": {
@@ -4103,7 +4655,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.error_soft"
+        "ui.error_soft",
+        "ui.trade_declined"
       ],
       "status": "new",
       "source": {
@@ -4142,7 +4695,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.warning"
+        "ui.warning",
+        "ui.hp_low",
+        "ui.trade_modified"
       ],
       "status": "new",
       "source": {
@@ -4220,7 +4775,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.select"
+        "ui.select",
+        "ui.item_lift"
       ],
       "status": "new",
       "source": {
@@ -4454,7 +5010,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.menu_open_small"
+        "ui.menu_open_small",
+        "ui.dlg_open",
+        "ui.dlg_options"
       ],
       "status": "new",
       "source": {
@@ -4493,7 +5051,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.menu_close_small"
+        "ui.menu_close_small",
+        "ui.dlg_close"
       ],
       "status": "new",
       "source": {
@@ -4805,7 +5364,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.shop_open"
+        "shop.open"
       ],
       "status": "new",
       "source": {
@@ -4844,7 +5403,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.shop_close"
+        "shop.close"
       ],
       "status": "new",
       "source": {
@@ -4883,8 +5442,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.shop_buy"
+        "shop.buy"
       ],
+      "fallback": "purchase",
       "status": "new",
       "source": {
         "generator": "elevenlabs",
@@ -4922,8 +5482,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.shop_sell"
+        "shop.sell"
       ],
+      "fallback": "purchase",
       "status": "new",
       "source": {
         "generator": "elevenlabs",
@@ -4961,7 +5522,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.shop_denied"
+        "shop.denied"
       ],
       "status": "new",
       "source": {
@@ -5039,7 +5600,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.trade_complete"
+        "ui.trade_complete",
+        "shop.exchange_complete"
       ],
       "status": "new",
       "source": {
@@ -5156,7 +5718,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.pm_receive"
+        "ui.chat_pm_in",
+        "ui.trade_request"
       ],
       "status": "new",
       "source": {
@@ -5273,7 +5836,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "ui.notice"
+        "ui.notice",
+        "ui.hint_ping",
+        "ui.quest_step"
       ],
       "status": "new",
       "source": {
@@ -5390,7 +5955,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "director.menu"
+        "music.menu"
       ],
       "music": {
         "bpm": 90,
@@ -5419,7 +5984,7 @@
       "spatial": false,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "director.explore.zone_treasury"
+        "music.explore.zone_treasury"
       ],
       "music": {
         "bpm": 105,
@@ -5449,7 +6014,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "director.explore.zone_trenches"
+        "music.explore.zone_trenches"
       ],
       "music": {
         "bpm": 90,
@@ -5479,7 +6044,7 @@
       "spatial": false,
       "scope": "zone:zone_bunker",
       "triggers": [
-        "director.explore.zone_bunker"
+        "music.explore.zone_bunker"
       ],
       "music": {
         "bpm": 75,
@@ -5509,7 +6074,7 @@
       "spatial": false,
       "scope": "zone:zone_outside",
       "triggers": [
-        "director.explore.zone_outside"
+        "music.explore.zone_outside"
       ],
       "music": {
         "bpm": 75,
@@ -5539,7 +6104,7 @@
       "spatial": false,
       "scope": "zone:zone_academy",
       "triggers": [
-        "director.explore.zone_academy"
+        "music.explore.zone_academy"
       ],
       "music": {
         "bpm": 96,
@@ -5569,7 +6134,7 @@
       "spatial": false,
       "scope": "zone:zone_ranch",
       "triggers": [
-        "director.explore.zone_ranch"
+        "music.explore.zone_ranch"
       ],
       "music": {
         "bpm": 90,
@@ -5599,7 +6164,7 @@
       "spatial": false,
       "scope": "zone:zone_hatchery",
       "triggers": [
-        "director.explore.zone_hatchery"
+        "music.explore.zone_hatchery"
       ],
       "music": {
         "bpm": 108,
@@ -5629,7 +6194,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "director.combat"
+        "music.combat"
       ],
       "music": {
         "bpm": 120,
@@ -5659,7 +6224,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "director.combat.zone_trenches"
+        "music.combat.zone_trenches"
       ],
       "music": {
         "bpm": 90,
@@ -5689,7 +6254,7 @@
       "spatial": false,
       "scope": "boss:sludge_mother",
       "triggers": [
-        "director.boss_p1.sludge_mother"
+        "music.boss_p1.enemy_sludge_mother"
       ],
       "music": {
         "bpm": 90,
@@ -5722,7 +6287,7 @@
       "spatial": false,
       "scope": "boss:sludge_mother",
       "triggers": [
-        "director.boss_p2.sludge_mother"
+        "music.boss_p2.enemy_sludge_mother"
       ],
       "music": {
         "bpm": 90,
@@ -5755,7 +6320,7 @@
       "spatial": false,
       "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "director.boss_p1.wrongnamer_chief"
+        "music.boss_p1.enemy_wrongnamer_chief"
       ],
       "music": {
         "bpm": 128,
@@ -5788,7 +6353,7 @@
       "spatial": false,
       "scope": "boss:wrongnamer_chief",
       "triggers": [
-        "director.boss_p2.wrongnamer_chief"
+        "music.boss_p2.enemy_wrongnamer_chief"
       ],
       "music": {
         "bpm": 128,
@@ -5821,7 +6386,7 @@
       "spatial": false,
       "scope": "boss:captain_motion",
       "triggers": [
-        "director.boss_p1.captain_motion"
+        "music.boss_p1.enemy_captain_motion"
       ],
       "music": {
         "bpm": 160,
@@ -5854,7 +6419,7 @@
       "spatial": false,
       "scope": "boss:captain_motion",
       "triggers": [
-        "director.boss_p2.captain_motion"
+        "music.boss_p2.enemy_captain_motion"
       ],
       "music": {
         "bpm": 160,
@@ -5887,10 +6452,10 @@
       "spatial": false,
       "scope": "boss:bureau",
       "triggers": [
-        "director.boss_p1.building_inspector",
-        "director.boss_p1.corporate_raider",
-        "director.boss_p1.lockdown_warden",
-        "director.boss_p1.extractor"
+        "music.boss_p1.enemy_building_inspector",
+        "music.boss_p1.enemy_corporate_raider",
+        "music.boss_p1.enemy_lockdown_warden",
+        "music.boss_p1.enemy_extractor"
       ],
       "music": {
         "bpm": 96,
@@ -5926,10 +6491,10 @@
       "spatial": false,
       "scope": "boss:bureau",
       "triggers": [
-        "director.boss_p2.building_inspector",
-        "director.boss_p2.corporate_raider",
-        "director.boss_p2.lockdown_warden",
-        "director.boss_p2.extractor"
+        "music.boss_p2.enemy_building_inspector",
+        "music.boss_p2.enemy_corporate_raider",
+        "music.boss_p2.enemy_lockdown_warden",
+        "music.boss_p2.enemy_extractor"
       ],
       "music": {
         "bpm": 96,
@@ -5965,8 +6530,8 @@
       "spatial": false,
       "scope": "boss:showbiz",
       "triggers": [
-        "director.boss_p1.pundit",
-        "director.boss_p1.gatecrasher"
+        "music.boss_p1.enemy_pundit",
+        "music.boss_p1.enemy_gatecrasher"
       ],
       "music": {
         "bpm": 120,
@@ -6000,8 +6565,8 @@
       "spatial": false,
       "scope": "boss:showbiz",
       "triggers": [
-        "director.boss_p2.pundit",
-        "director.boss_p2.gatecrasher"
+        "music.boss_p2.enemy_pundit",
+        "music.boss_p2.enemy_gatecrasher"
       ],
       "music": {
         "bpm": 120,
@@ -6035,7 +6600,7 @@
       "spatial": false,
       "scope": "boss:rogue_process",
       "triggers": [
-        "director.boss_p1.rogue_process"
+        "music.boss_p1.enemy_rogue_process"
       ],
       "music": {
         "bpm": 132,
@@ -6068,7 +6633,7 @@
       "spatial": false,
       "scope": "boss:rogue_process",
       "triggers": [
-        "director.boss_p2.rogue_process"
+        "music.boss_p2.enemy_rogue_process"
       ],
       "music": {
         "bpm": 132,
@@ -6101,7 +6666,7 @@
       "spatial": false,
       "scope": "boss:rugmancer",
       "triggers": [
-        "director.boss_p1.rugmancer"
+        "music.boss_p1.enemy_rugmancer"
       ],
       "music": {
         "bpm": 108,
@@ -6134,7 +6699,7 @@
       "spatial": false,
       "scope": "boss:rugmancer",
       "triggers": [
-        "director.boss_p2.rugmancer"
+        "music.boss_p2.enemy_rugmancer"
       ],
       "music": {
         "bpm": 108,
@@ -6167,7 +6732,7 @@
       "spatial": false,
       "scope": "boss:grizz",
       "triggers": [
-        "director.boss_p1.grizz"
+        "music.boss_p1.enemy_grizz"
       ],
       "music": {
         "bpm": 150,
@@ -6200,7 +6765,7 @@
       "spatial": false,
       "scope": "boss:grizz",
       "triggers": [
-        "director.boss_p2.grizz"
+        "music.boss_p2.enemy_grizz"
       ],
       "music": {
         "bpm": 150,
@@ -6233,7 +6798,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "director.boss_intro"
+        "stg.boss_intro"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6262,8 +6827,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "director.victory",
-        "event.death.boss"
+        "stg.boss_victory"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6292,9 +6856,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "director.defeat",
-        "director.boss_dropped",
-        "boss.captain_motion.recover"
+        "stg.defeat"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6323,7 +6885,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "event.death.player"
+        "stg.death"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6352,8 +6914,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "event.levelUp"
+        "stg.level_up"
       ],
+      "fallback": "levelUp",
       "duckMusicDb": -10,
       "music": {
         "bpm": 120,
@@ -6380,7 +6943,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "message.quest.started"
+        "stg.quest_start"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6409,8 +6972,9 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "event.questComplete"
+        "stg.quest_complete"
       ],
+      "fallback": "questComplete",
       "duckMusicDb": -10,
       "music": {
         "bpm": 112,
@@ -6437,7 +7001,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "zone.first_visit"
+        "stg.zone_discovered"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6466,7 +7030,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "loot.rare"
+        "stg.rare_drop"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6495,8 +7059,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "zone.first_visit.zone_outside",
-        "quest.quest_way_out.outside"
+        "stg.the_way_out"
       ],
       "duckMusicDb": -10,
       "music": {
@@ -6525,7 +7088,7 @@
       "spatial": false,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "region.treasury_lawn"
+        "amb.bed.treasury_lawn"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6548,7 +7111,7 @@
       "spatial": false,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "region.treasury_hall"
+        "amb.bed.treasury_hall"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6571,7 +7134,7 @@
       "spatial": false,
       "scope": "zone:zone_treasury",
       "triggers": [
-        "region.treasury_servers"
+        "amb.bed.treasury_servers"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6594,7 +7157,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "region.trenches_mud"
+        "amb.bed.trenches_mud"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6617,7 +7180,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "region.trenches_nomansland"
+        "amb.bed.trenches_nomansland"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6640,7 +7203,7 @@
       "spatial": false,
       "scope": "zone:zone_trenches",
       "triggers": [
-        "region.trenches_chamber_yard"
+        "amb.bed.trenches_chamber_yard"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6663,7 +7226,7 @@
       "spatial": false,
       "scope": "zone:zone_bunker",
       "triggers": [
-        "region.bunker"
+        "amb.bed.bunker"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6689,7 +7252,7 @@
         "zone:zone_hatchery"
       ],
       "triggers": [
-        "region.outside_meadow"
+        "amb.bed.outside_meadow"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6715,7 +7278,7 @@
         "zone:zone_academy"
       ],
       "triggers": [
-        "region.lakeshore"
+        "amb.bed.lakeshore"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6738,7 +7301,7 @@
       "spatial": false,
       "scope": "zone:zone_academy",
       "triggers": [
-        "region.academy_grounds"
+        "amb.bed.academy_grounds"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6761,7 +7324,7 @@
       "spatial": false,
       "scope": "zone:zone_academy",
       "triggers": [
-        "region.academy_hall"
+        "amb.bed.academy_hall"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6784,7 +7347,7 @@
       "spatial": false,
       "scope": "zone:zone_academy",
       "triggers": [
-        "region.academy_library"
+        "amb.bed.academy_library"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6807,7 +7370,7 @@
       "spatial": false,
       "scope": "zone:zone_ranch",
       "triggers": [
-        "region.ranch"
+        "amb.bed.ranch"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6830,7 +7393,7 @@
       "spatial": false,
       "scope": "zone:zone_hatchery",
       "triggers": [
-        "region.hatchery_lab"
+        "amb.bed.hatchery_lab"
       ],
       "crossfadeSeconds": 1.5,
       "status": "new",
@@ -6859,7 +7422,7 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_rack_dusty"
+        "amb.emit.obj_rack_dusty"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -6887,7 +7450,7 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_rack_humming"
+        "amb.emit.obj_rack_humming"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -6915,7 +7478,7 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_rack_liquid"
+        "amb.emit.obj_rack_liquid"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -6943,9 +7506,9 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_rack_dusty:depleted",
-        "emitter.obj_rack_humming:depleted",
-        "emitter.obj_rack_liquid:depleted"
+        "amb.emit.obj_rack_dusty.depleted",
+        "amb.emit.obj_rack_humming.depleted",
+        "amb.emit.obj_rack_liquid.depleted"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -6973,7 +7536,7 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_statue_gremlin"
+        "amb.emit.obj_statue_gremlin"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7001,7 +7564,7 @@
       },
       "scope": "zone:zone_academy",
       "triggers": [
-        "emitter.obj_cauldron"
+        "amb.emit.obj_cauldron"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7029,7 +7592,7 @@
       },
       "scope": "zone:zone_academy",
       "triggers": [
-        "emitter.obj_crystal_ball"
+        "amb.emit.obj_crystal_ball"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7057,7 +7620,7 @@
       },
       "scope": "zone:zone_hatchery",
       "triggers": [
-        "emitter.obj_incubator"
+        "amb.emit.obj_incubator"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7085,9 +7648,7 @@
       },
       "scope": "zone:zone_trenches",
       "triggers": [
-        "emitter.obj_teleport_chamber:flicker",
-        "emitter.obj_teleport_chamber:blink",
-        "emitter.obj_teleport_chamber:hum"
+        "amb.emit.obj_teleport_chamber"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7115,9 +7676,8 @@
       },
       "scope": "zone:zone_trenches",
       "triggers": [
-        "emitter.obj_teleport_chamber:purr",
-        "emitter.obj_teleport_chamber:roar",
-        "emitter.obj_return_chamber"
+        "amb.emit.obj_teleport_chamber.powered",
+        "amb.emit.obj_return_chamber"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7145,9 +7705,9 @@
       },
       "scope": "zone:zone_bunker",
       "triggers": [
-        "emitter.build_farm_1",
-        "emitter.build_farm_2",
-        "emitter.build_farm_3"
+        "amb.emit.build_farm_1",
+        "amb.emit.build_farm_2",
+        "amb.emit.build_farm_3"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7175,7 +7735,7 @@
       },
       "scope": "zone:zone_bunker",
       "triggers": [
-        "emitter.build_circle"
+        "amb.emit.build_circle"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7203,7 +7763,7 @@
       },
       "scope": "zone:zone_bunker",
       "triggers": [
-        "emitter.build_medbay"
+        "amb.emit.build_medbay"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7231,9 +7791,8 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_terminal",
-        "emitter.build_terminal",
-        "emitter.obj_hatchery_terminal"
+        "amb.emit.obj_terminal",
+        "amb.emit.build_home_terminal"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7261,9 +7820,9 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_donor_chicken",
-        "emitter.obj_donor_gala",
-        "emitter.obj_donor_yacht"
+        "amb.emit.obj_donor_chicken",
+        "amb.emit.obj_donor_gala",
+        "amb.emit.obj_donor_yacht"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7291,9 +7850,9 @@
       },
       "scope": "zone:zone_treasury",
       "triggers": [
-        "emitter.obj_lobbyist_junior",
-        "emitter.obj_lobbyist_veteran",
-        "emitter.obj_lobbyist_broker"
+        "amb.emit.obj_lobbyist_junior",
+        "amb.emit.obj_lobbyist_veteran",
+        "amb.emit.obj_lobbyist_broker"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7321,7 +7880,7 @@
       },
       "scope": "zone:zone_ranch",
       "triggers": [
-        "emitter.obj_ranch_camera"
+        "amb.emit.obj_ranch_camera"
       ],
       "status": "new",
       "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound."
@@ -7353,7 +7912,7 @@
       },
       "scope": "zone:zone_trenches",
       "triggers": [
-        "emitter.crater.random"
+        "amb.oneshot.shell_distant"
       ],
       "status": "new",
       "notes": "Random one-shot every 12-30 s from a random crater tile 15+ tiles away. Silent during boss fights."
@@ -7379,7 +7938,10 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "dialogue.line.timbre_a"
+        "voice.blip",
+        "voice.blip.authority_m",
+        "voice.blip.soldier",
+        "voice.blip.president"
       ],
       "status": "new",
       "npcs": [
@@ -7416,7 +7978,8 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "dialogue.line.timbre_b"
+        "voice.blip.authority_f",
+        "voice.blip.nervous"
       ],
       "status": "new",
       "npcs": [
@@ -7449,7 +8012,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "dialogue.line.timbre_c"
+        "voice.blip.wizard"
       ],
       "status": "new",
       "npcs": [
@@ -7479,7 +8042,7 @@
       "spatial": false,
       "scope": "boot",
       "triggers": [
-        "dialogue.line.timbre_d"
+        "voice.blip.grey"
       ],
       "status": "new",
       "npcs": [

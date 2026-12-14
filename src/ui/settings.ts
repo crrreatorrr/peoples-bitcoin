@@ -10,9 +10,18 @@ export interface SoundControls {
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
   onChange(listener: () => void): void;
-  /** Plays a sample so a change can be heard. */
-  preview(): void;
+  /**
+   * Plays a sample so a change can be heard. With a channel (audio overhaul): `ui.volume_tick`
+   * on that bus.
+   */
+  preview(channel?: SoundChannel): void;
+  /** Per-channel level, 0..1 (`master` is `volume`). Optional until the audio overhaul lands. */
+  level?(channel: SoundChannel): number;
+  setLevel?(channel: SoundChannel, level: number): void;
 }
+
+/** The user-adjustable sound channels (docs/audio/SOUND_ARCHITECTURE.md §2.13). */
+export type SoundChannel = 'master' | 'music' | 'ambience' | 'sfx';
 
 /** A row of buttons (no slider, so a controller can use it): Sound on/off, quieter, louder. */
 function buildSoundRow(sound: SoundControls): HTMLElement {

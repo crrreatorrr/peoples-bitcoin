@@ -1,51 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AUDIO, CUES, type CueId } from '../src/audio/config';
 import { cuesFor } from '../src/audio/cues';
-import { loadAudioSettings, Sfx, type AudioLike } from '../src/audio/sfx';
+import { loadAudioSettings, Sfx } from '../src/audio/sfx';
 import type { SimEvent } from '../src/sim/state';
-
-function memoryStore() {
-  const map = new Map<string, string>();
-  return {
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => void map.set(k, v),
-  };
-}
-
-/** A stand-in AudioContext that counts what was scheduled. */
-function fakeContext(state = 'running') {
-  const param = () => ({
-    value: 0,
-    setValueAtTime() {},
-    exponentialRampToValueAtTime() {},
-  });
-  const made = { oscillators: 0, started: 0, gains: [] as { gain: { value: number } }[] };
-  const ctx = {
-    currentTime: 0,
-    state,
-    destination: {},
-    resume: () => {
-      ctx.state = 'running';
-      return Promise.resolve();
-    },
-    createOscillator: () => {
-      made.oscillators++;
-      return {
-        type: 'sine',
-        frequency: param(),
-        connect() {},
-        start: () => void made.started++,
-        stop() {},
-      };
-    },
-    createGain: () => {
-      const node = { gain: param(), connect() {} };
-      made.gains.push(node);
-      return node;
-    },
-  };
-  return { ctx: ctx as unknown as AudioLike & { state: string }, made };
-}
+import { fakeContext, memoryStore } from './audioFakes';
 
 describe('sound cues from sim events', () => {
   const attack: SimEvent = { type: 'attack', attackerId: 'player', targetId: 'e1', style: 'gun' };

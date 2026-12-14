@@ -66,3 +66,262 @@ export const CUES = {
 } as const satisfies Record<string, readonly Note[]>;
 
 export type CueId = keyof typeof CUES;
+
+// ---------------------------------------------------------------------------------------------
+// Audio overhaul tunables (docs/audio/SOUND_ARCHITECTURE.md §2–§5). Nothing reads these yet:
+// the engine, loader, director and trigger packages (WP1–WP6) do. Decibels are negative for
+// "quieter"; times are in the unit their name says.
+// ---------------------------------------------------------------------------------------------
+
+/** The five buses under master (§2.4). */
+export const BUSES = ['music', 'ambience', 'sfx', 'ui', 'voice'] as const;
+/** Sub-groups of the sfx bus (§2.4), plus the music/ambience/ui/voice groups the sound map uses. */
+export const SFX_GROUPS = ['player', 'enemy', 'boss', 'world'] as const;
+
+/** Bus graph, limiter, levels and ducking (§2.4, §4.1). */
+export const MIX = {
+  limiter: { thresholdDb: -6, kneeDb: 3, ratio: 8, attackSec: 0.003, releaseSec: 0.25 },
+  /** Level changes ramp with setTargetAtTime at this time constant, never a `.value` step. */
+  volumeRampSec: 0.05,
+  /** gain = level ** levelCurve (perceptual); the UI shows level × 100%. */
+  levelCurve: 2,
+  /** Per-bus user levels on first run (`volume` stays the master level, AUDIO.defaultVolume). */
+  defaults: { music: 0.6, ambience: 0.7, sfx: 0.9 },
+  /** Tab hidden: ramp master to 0 over this, then suspend. Visible: resume, ramp back over the other. */
+  hiddenRampSec: 0.1,
+  visibleRampSec: 0.3,
+  /** Duck envelope defaults. Active ducks on one bus combine by minimum gain, not by stacking. */
+  duck: { attackSec: 0.03, releaseSec: 0.3 },
+  /** §4.1 duck amounts (dB) and holds (seconds). */
+  ducks: {
+    dialogueMusicDb: -3,
+    heavyImpactMusicDb: -4,
+    heavyImpactHoldSec: 0.25,
+    stingerMusicDb: -10,
+    bossIntroMusicDb: -18,
+    bossIntroRampSec: 0.3,
+    heckleMusicDb: -6,
+    heckleHoldSec: 4.8,
+    finalBlowMusicDb: -30,
+    finalBlowAmbienceDb: -20,
+    finalBlowSfxDb: -12,
+    combatAmbienceDb: -3,
+    bossAmbienceDb: -6,
+    lowHealthAmbienceDb: -6,
+    pauseMusicDb: -10,
+    pauseAmbienceDb: -10,
+  },
+  /** Music low-pass (Biquad) cutoffs in Hz. Indoor per SOUND_ARCHITECTURE §0.1 item 5. */
+  lowpass: {
+    idleHz: 22000,
+    lowHealthHz: 1200,
+    lowHealthOnSec: 0.4,
+    lowHealthOffSec: 0.8,
+    pauseHz: 800,
+    indoorHz: 1800,
+    indoorMusicDb: -3,
+  },
+} as const;
+
+/** Voice manager: caps, priorities and stealing (§2.5, §4.2, §4.3). */
+export const VOICES = {
+  globalCap: 48,
+  busCaps: { music: 4, ambience: 12, sfx: 32, ui: 8, voice: 4 },
+  groupCaps: { player: 10, enemy: 12, boss: 6, world: 8 },
+  /** Creature vocals share the enemy group's cap but never take more than this many voices. */
+  creatureVocalCap: 6,
+  /** Per-sound default when the manifest has no `maxInstances`. */
+  defaultMaxInstances: 4,
+  footstepMaxInstances: 6,
+  minigunMaxInstances: 3,
+  uiClickMaxInstances: 2,
+  /** The same id from the same source never starts twice within this many ms. */
+  sameIdGapMs: 40,
+  /** A stolen voice fades out over this. */
+  stealFadeSec: 0.015,
+  /** A positional voice farther than `farTiles` loses `farPenalty` priority. */
+  farTiles: 12,
+  farPenalty: 10,
+  /** The same UI id again within this many ms plays at `priority.uiRepeat`. */
+  uiRepeatMs: 150,
+  /** §4.3, higher wins; a full pool steals its oldest voice at ≤ the new priority. */
+  priority: {
+    stinger: 100,
+    boss: 90,
+    self: 80,
+    uiFirst: 70,
+    sprotoSpecial: 70,
+    engaged: 60,
+    ownSproto: 50,
+    skilling: 50,
+    items: 50,
+    others: 40,
+    unengaged: 40,
+    othersFootsteps: 30,
+    idleVocal: 30,
+    worldOneShot: 30,
+    uiRepeat: 20,
+  },
+} as const;
+
+/** Per-play randomness (§0 item 8, §2.5). Music, stingers and ambience beds get none. */
+export const VARIATION = {
+  /** playbackRate = 1 ± pitchJitter (manifest `pitchJitter` overrides). */
+  pitchJitter: 0.03,
+  /** Footsteps, impacts and skilling. */
+  pitchJitterHeavy: 0.06,
+  /** gain = gainDb ± this, uniform. */
+  gainJitterDb: 1.5,
+  /** Repeated skilling sits this far below combat (6–9 dB). */
+  skillingDb: -7.5,
+} as const;
+
+/** 3D sound (§2.6). One unit is one tile; a tile's centre is tile + 0.5. */
+export const SPATIAL = {
+  /** Positional sounds farther than this are never started. */
+  cullTiles: 20,
+  distanceModel: 'inverse',
+  refDistance: 3,
+  maxDistance: 24,
+  rolloffFactor: 1.2,
+  /** HRTF for boss sounds and for voices within `hrtfTiles` at priority ≥ `hrtfMinPriority`. */
+  hrtfTiles: 6,
+  hrtfMinPriority: 60,
+  hrtfMax: 8,
+  /** Listener: at the player's interpolated position, this high, oriented by camera yaw. */
+  listenerY: 1.6,
+  listenerTauSec: 0.02,
+  tileCentre: 0.5,
+} as const;
+
+/** Fetch, decode and scopes (§2.8, §5.2). */
+export const LOADER = {
+  maxParallel: 4,
+  /** Decoded-memory cap in stereo-equivalent seconds (≈110 MB at 48 kHz float). */
+  decodedMaxSec: 300,
+  /** A released `zone:` scope keeps its buffers this long. */
+  zoneGraceMs: 60000,
+  /** A live boss this close (tiles) to the player preloads its `boss:` scope. */
+  bossPreloadTiles: 14,
+  /** The director waits this long for a boss scope before skipping the intro logic. */
+  bossReadyTimeoutMs: 8000,
+  /** Fetch order, first wins. */
+  scopeOrder: ['ui', 'boot', 'core', 'menu', 'zone', 'boss', 'combat'],
+  /** Byte budgets for tests/audio-assets.test.ts (§5.2), `.ogg` sizes. */
+  budgets: {
+    uiBytes: 200_000,
+    menuBytes: 850_000,
+    coreBytes: 800_000,
+    zoneBytes: 2_500_000,
+    combatBytes: 650_000,
+    bossSignatureBytes: 1_800_000,
+    bossFamilyBytes: 1_500_000,
+    fileBytes: 1_000_000,
+    totalOggBytes: 24_000_000,
+    totalM4aBytes: 30_000_000,
+  },
+} as const;
+
+/**
+ * Music director (§3, §0.1). There is no house tempo: every track carries its own
+ * `music.bpm/beatsPerBar/bars/loopSeconds` in the manifest, and the director reads them there.
+ */
+export const MUSIC = {
+  menuFadeInSec: 2,
+  menuFadeOutSec: 1.5,
+  zoneFadeSec: 2.5,
+  /** Combat layer (same bpm and meter as the explore track): fade in over 1 bar, out over 2. */
+  combatLayerFadeInBars: 1,
+  combatLayerFadeOutBars: 2,
+  combatExploreDuckDb: -3,
+  /** Crossfade when a layer is not tempo-compatible (`layerSafe:false`) or a phase is skipped. */
+  crossfadeSec: 1.5,
+  /** Combat ends after this long without a fight signal. */
+  combatExitMs: 6000,
+  /** A recent attack/hitsplat involving self within this many ticks counts as combat. */
+  combatRecentTicks: 4,
+  /** Re-engaging a boss within this skips the intro. */
+  bossReintroMs: 30000,
+  /** Boss hp / max hp at or below this is phase 2. */
+  phaseShare: 0.5,
+  phaseP1FadeSec: 0.5,
+  phaseHeavyDuckDb: -4,
+  phaseHeavyDuckSec: 0.25,
+  /** Near-silence hold on the boss's killing blow (Captain Motion's is longer). */
+  finalBlowMs: 250,
+  captainFinalBlowMs: 400,
+  bossMusicFadeOutSec: 0.8,
+  /** Boss target null this long (or a zone change) drops back to explore. */
+  bossGraceMs: 4000,
+  bossDropCrossfadeSec: 2,
+  /** After the victory stinger ends, wait this, then fade explore back in. */
+  victoryHoldSec: 1,
+  victoryFadeInSec: 3,
+  defeatFadeOutSec: 1.5,
+  respawnFadeInSec: 4,
+  /** First arrival in zone_outside: the explore track fades in from silence over this. */
+  escapeFadeInSec: 6,
+  /** A quantised start less than this far ahead moves to the following bar. */
+  quantizeMinLeadSec: 0.15,
+  /** Low-health modifier with hysteresis: on at ≤ enter, off at ≥ exit (shares of max HP). */
+  lowHealthEnter: 0.25,
+  lowHealthExit: 0.35,
+  heartbeatDb: -8,
+  heartbeatFadeOutSec: 0.5,
+  /** Captain Motion's flee: the p2 track's playbackRate ramps to this over 1 bar. */
+  captainFleeRate: 1.12,
+  captainFleeRampBars: 1,
+  /** Online, the flee state ends after this many ticks without a recover or death beat. */
+  captainFleeTimeoutTicks: 40,
+  /** The director's state log keeps this many lines. */
+  logLines: 50,
+} as const;
+
+/** Zone and region beds, emitters and idle vocals (§2.12). */
+export const AMBIENCE = {
+  zoneCrossfadeSec: 2.5,
+  regionCrossfadeSec: 1.5,
+  regionHysteresisTiles: 1,
+  /** Emitters start within radius + startPad tiles and stop beyond radius + stopPad. */
+  emitterRadius: 8,
+  emitterStartPad: 2,
+  emitterStopPad: 4,
+  maxEmitters: 8,
+  maxWaterEmitters: 4,
+  /** Idle creature vocals: live enemies with no target within this many tiles. */
+  idleVocalTiles: 10,
+  idleVocalMinMs: 8000,
+  idleVocalMaxMs: 20000,
+  maxIdleVocals: 2,
+  /** Trenches decoration (`amb.oneshot.shell_distant`): one every 15–40 s. */
+  shellMinMs: 15000,
+  shellMaxMs: 40000,
+  /** The ranch house plays the yard bed this much quieter. */
+  ranchHouseDb: -8,
+} as const;
+
+/** Animation-synced timing (§0 item 9, §2.10). Mirrors src/render/animate.ts. */
+export const TIMING = {
+  attackMs: 520,
+  /** Fractions of attackMs. */
+  meleeSwingK: 0.35,
+  meleeImpactK: 0.55,
+  unarmedImpactK: 0.3,
+  lungeImpactK: 0.5,
+  throwReleaseMs: 208,
+  fallMs: 450,
+  /** Work gestures: a strike sounds when frac(t × hz) crosses strikeU. */
+  swingHz: 1.1,
+  swingStrikeU: 0.78,
+  hammerHz: 1.8,
+  hammerStrikeU: 0.75,
+  /** One sim tick, for telegraph land times ((landsAtTick − tick) × tickMs). */
+  tickMs: 600,
+  /** Hurt at ≥ this share of max HP is heavy (+heavyHurtDb, or the heavy variant). */
+  heavyHurtShare: 0.2,
+  heavyHurtDb: 3,
+  /** Footsteps: the local player's are non-positional; others' are positional and capped. */
+  selfStepDb: -6,
+  otherStepDb: -10,
+  otherStepTiles: 10,
+} as const;

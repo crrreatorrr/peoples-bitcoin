@@ -16,7 +16,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "director.menu"
+   "music.menu"
   ],
   "music": {
    "bpm": 90,
@@ -55,7 +55,7 @@
   "spatial": false,
   "scope": "zone:zone_treasury",
   "triggers": [
-   "director.explore.zone_treasury"
+   "music.explore.zone_treasury"
   ],
   "music": {
    "bpm": 105,
@@ -95,7 +95,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "director.explore.zone_trenches"
+   "music.explore.zone_trenches"
   ],
   "music": {
    "bpm": 90,
@@ -135,7 +135,7 @@
   "spatial": false,
   "scope": "zone:zone_bunker",
   "triggers": [
-   "director.explore.zone_bunker"
+   "music.explore.zone_bunker"
   ],
   "music": {
    "bpm": 75,
@@ -175,7 +175,7 @@
   "spatial": false,
   "scope": "zone:zone_outside",
   "triggers": [
-   "director.explore.zone_outside"
+   "music.explore.zone_outside"
   ],
   "music": {
    "bpm": 75,
@@ -215,7 +215,7 @@
   "spatial": false,
   "scope": "zone:zone_academy",
   "triggers": [
-   "director.explore.zone_academy"
+   "music.explore.zone_academy"
   ],
   "music": {
    "bpm": 96,
@@ -255,7 +255,7 @@
   "spatial": false,
   "scope": "zone:zone_ranch",
   "triggers": [
-   "director.explore.zone_ranch"
+   "music.explore.zone_ranch"
   ],
   "music": {
    "bpm": 90,
@@ -295,7 +295,7 @@
   "spatial": false,
   "scope": "zone:zone_hatchery",
   "triggers": [
-   "director.explore.zone_hatchery"
+   "music.explore.zone_hatchery"
   ],
   "music": {
    "bpm": 108,
@@ -335,7 +335,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "director.combat"
+   "music.combat"
   ],
   "music": {
    "bpm": 120,
@@ -375,7 +375,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "director.combat.zone_trenches"
+   "music.combat.zone_trenches"
   ],
   "music": {
    "bpm": 90,
@@ -415,7 +415,7 @@
   "spatial": false,
   "scope": "boss:sludge_mother",
   "triggers": [
-   "director.boss_p1.sludge_mother"
+   "music.boss_p1.enemy_sludge_mother"
   ],
   "music": {
    "bpm": 90,
@@ -458,7 +458,7 @@
   "spatial": false,
   "scope": "boss:sludge_mother",
   "triggers": [
-   "director.boss_p2.sludge_mother"
+   "music.boss_p2.enemy_sludge_mother"
   ],
   "music": {
    "bpm": 90,
@@ -501,7 +501,7 @@
   "spatial": false,
   "scope": "boss:wrongnamer_chief",
   "triggers": [
-   "director.boss_p1.wrongnamer_chief"
+   "music.boss_p1.enemy_wrongnamer_chief"
   ],
   "music": {
    "bpm": 128,
@@ -544,7 +544,7 @@
   "spatial": false,
   "scope": "boss:wrongnamer_chief",
   "triggers": [
-   "director.boss_p2.wrongnamer_chief"
+   "music.boss_p2.enemy_wrongnamer_chief"
   ],
   "music": {
    "bpm": 128,
@@ -587,7 +587,7 @@
   "spatial": false,
   "scope": "boss:captain_motion",
   "triggers": [
-   "director.boss_p1.captain_motion"
+   "music.boss_p1.enemy_captain_motion"
   ],
   "music": {
    "bpm": 160,
@@ -630,7 +630,7 @@
   "spatial": false,
   "scope": "boss:captain_motion",
   "triggers": [
-   "director.boss_p2.captain_motion"
+   "music.boss_p2.enemy_captain_motion"
   ],
   "music": {
    "bpm": 160,
@@ -673,10 +673,10 @@
   "spatial": false,
   "scope": "boss:bureau",
   "triggers": [
-   "director.boss_p1.building_inspector",
-   "director.boss_p1.corporate_raider",
-   "director.boss_p1.lockdown_warden",
-   "director.boss_p1.extractor"
+   "music.boss_p1.enemy_building_inspector",
+   "music.boss_p1.enemy_corporate_raider",
+   "music.boss_p1.enemy_lockdown_warden",
+   "music.boss_p1.enemy_extractor"
   ],
   "music": {
    "bpm": 96,
@@ -722,10 +722,10 @@
   "spatial": false,
   "scope": "boss:bureau",
   "triggers": [
-   "director.boss_p2.building_inspector",
-   "director.boss_p2.corporate_raider",
-   "director.boss_p2.lockdown_warden",
-   "director.boss_p2.extractor"
+   "music.boss_p2.enemy_building_inspector",
+   "music.boss_p2.enemy_corporate_raider",
+   "music.boss_p2.enemy_lockdown_warden",
+   "music.boss_p2.enemy_extractor"
   ],
   "music": {
    "bpm": 96,
@@ -771,8 +771,8 @@
   "spatial": false,
   "scope": "boss:showbiz",
   "triggers": [
-   "director.boss_p1.pundit",
-   "director.boss_p1.gatecrasher"
+   "music.boss_p1.enemy_pundit",
+   "music.boss_p1.enemy_gatecrasher"
   ],
   "music": {
    "bpm": 120,
@@ -816,8 +816,8 @@
   "spatial": false,
   "scope": "boss:showbiz",
   "triggers": [
-   "director.boss_p2.pundit",
-   "director.boss_p2.gatecrasher"
+   "music.boss_p2.enemy_pundit",
+   "music.boss_p2.enemy_gatecrasher"
   ],
   "music": {
    "bpm": 120,
@@ -861,7 +861,7 @@
   "spatial": false,
   "scope": "boss:rogue_process",
   "triggers": [
-   "director.boss_p1.rogue_process"
+   "music.boss_p1.enemy_rogue_process"
   ],
   "music": {
    "bpm": 132,
@@ -904,7 +904,7 @@
   "spatial": false,
   "scope": "boss:rogue_process",
   "triggers": [
-   "director.boss_p2.rogue_process"
+   "music.boss_p2.enemy_rogue_process"
   ],
   "music": {
    "bpm": 132,
@@ -947,7 +947,7 @@
   "spatial": false,
   "scope": "boss:rugmancer",
   "triggers": [
-   "director.boss_p1.rugmancer"
+   "music.boss_p1.enemy_rugmancer"
   ],
   "music": {
    "bpm": 108,
@@ -990,7 +990,7 @@
   "spatial": false,
   "scope": "boss:rugmancer",
   "triggers": [
-   "director.boss_p2.rugmancer"
+   "music.boss_p2.enemy_rugmancer"
   ],
   "music": {
    "bpm": 108,
@@ -1033,7 +1033,7 @@
   "spatial": false,
   "scope": "boss:grizz",
   "triggers": [
-   "director.boss_p1.grizz"
+   "music.boss_p1.enemy_grizz"
   ],
   "music": {
    "bpm": 150,
@@ -1076,7 +1076,7 @@
   "spatial": false,
   "scope": "boss:grizz",
   "triggers": [
-   "director.boss_p2.grizz"
+   "music.boss_p2.enemy_grizz"
   ],
   "music": {
    "bpm": 150,
@@ -1119,7 +1119,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "director.boss_intro"
+   "stg.boss_intro"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1158,8 +1158,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "director.victory",
-   "event.death.boss"
+   "stg.boss_victory"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1198,9 +1197,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "director.defeat",
-   "director.boss_dropped",
-   "boss.captain_motion.recover"
+   "stg.defeat"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1239,7 +1236,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "event.death.player"
+   "stg.death"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1278,8 +1275,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "event.levelUp"
+   "stg.level_up"
   ],
+  "fallback": "levelUp",
   "duckMusicDb": -10,
   "music": {
    "bpm": 120,
@@ -1316,7 +1314,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "message.quest.started"
+   "stg.quest_start"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1355,8 +1353,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "event.questComplete"
+   "stg.quest_complete"
   ],
+  "fallback": "questComplete",
   "duckMusicDb": -10,
   "music": {
    "bpm": 112,
@@ -1393,7 +1392,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "zone.first_visit"
+   "stg.zone_discovered"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1432,7 +1431,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "loot.rare"
+   "stg.rare_drop"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1471,8 +1470,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "zone.first_visit.zone_outside",
-   "quest.quest_way_out.outside"
+   "stg.the_way_out"
   ],
   "duckMusicDb": -10,
   "music": {
@@ -1511,7 +1509,7 @@
   "spatial": false,
   "scope": "zone:zone_treasury",
   "triggers": [
-   "region.treasury_lawn"
+   "amb.bed.treasury_lawn"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1544,7 +1542,7 @@
   "spatial": false,
   "scope": "zone:zone_treasury",
   "triggers": [
-   "region.treasury_hall"
+   "amb.bed.treasury_hall"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1577,7 +1575,7 @@
   "spatial": false,
   "scope": "zone:zone_treasury",
   "triggers": [
-   "region.treasury_servers"
+   "amb.bed.treasury_servers"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1610,7 +1608,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "region.trenches_mud"
+   "amb.bed.trenches_mud"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1643,7 +1641,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "region.trenches_nomansland"
+   "amb.bed.trenches_nomansland"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1676,7 +1674,7 @@
   "spatial": false,
   "scope": "zone:zone_trenches",
   "triggers": [
-   "region.trenches_chamber_yard"
+   "amb.bed.trenches_chamber_yard"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1709,7 +1707,7 @@
   "spatial": false,
   "scope": "zone:zone_bunker",
   "triggers": [
-   "region.bunker"
+   "amb.bed.bunker"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1745,7 +1743,7 @@
    "zone:zone_hatchery"
   ],
   "triggers": [
-   "region.outside_meadow"
+   "amb.bed.outside_meadow"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1781,7 +1779,7 @@
    "zone:zone_academy"
   ],
   "triggers": [
-   "region.lakeshore"
+   "amb.bed.lakeshore"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1814,7 +1812,7 @@
   "spatial": false,
   "scope": "zone:zone_academy",
   "triggers": [
-   "region.academy_grounds"
+   "amb.bed.academy_grounds"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1847,7 +1845,7 @@
   "spatial": false,
   "scope": "zone:zone_academy",
   "triggers": [
-   "region.academy_hall"
+   "amb.bed.academy_hall"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1880,7 +1878,7 @@
   "spatial": false,
   "scope": "zone:zone_academy",
   "triggers": [
-   "region.academy_library"
+   "amb.bed.academy_library"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1913,7 +1911,7 @@
   "spatial": false,
   "scope": "zone:zone_ranch",
   "triggers": [
-   "region.ranch"
+   "amb.bed.ranch"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1946,7 +1944,7 @@
   "spatial": false,
   "scope": "zone:zone_hatchery",
   "triggers": [
-   "region.hatchery_lab"
+   "amb.bed.hatchery_lab"
   ],
   "crossfadeSeconds": 1.5,
   "status": "new",
@@ -1985,7 +1983,7 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_rack_dusty"
+   "amb.emit.obj_rack_dusty"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2023,7 +2021,7 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_rack_humming"
+   "amb.emit.obj_rack_humming"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2061,7 +2059,7 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_rack_liquid"
+   "amb.emit.obj_rack_liquid"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2099,9 +2097,9 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_rack_dusty:depleted",
-   "emitter.obj_rack_humming:depleted",
-   "emitter.obj_rack_liquid:depleted"
+   "amb.emit.obj_rack_dusty.depleted",
+   "amb.emit.obj_rack_humming.depleted",
+   "amb.emit.obj_rack_liquid.depleted"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2139,7 +2137,7 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_statue_gremlin"
+   "amb.emit.obj_statue_gremlin"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2177,7 +2175,7 @@
   },
   "scope": "zone:zone_academy",
   "triggers": [
-   "emitter.obj_cauldron"
+   "amb.emit.obj_cauldron"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2215,7 +2213,7 @@
   },
   "scope": "zone:zone_academy",
   "triggers": [
-   "emitter.obj_crystal_ball"
+   "amb.emit.obj_crystal_ball"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2253,7 +2251,7 @@
   },
   "scope": "zone:zone_hatchery",
   "triggers": [
-   "emitter.obj_incubator"
+   "amb.emit.obj_incubator"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2291,9 +2289,7 @@
   },
   "scope": "zone:zone_trenches",
   "triggers": [
-   "emitter.obj_teleport_chamber:flicker",
-   "emitter.obj_teleport_chamber:blink",
-   "emitter.obj_teleport_chamber:hum"
+   "amb.emit.obj_teleport_chamber"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2331,9 +2327,8 @@
   },
   "scope": "zone:zone_trenches",
   "triggers": [
-   "emitter.obj_teleport_chamber:purr",
-   "emitter.obj_teleport_chamber:roar",
-   "emitter.obj_return_chamber"
+   "amb.emit.obj_teleport_chamber.powered",
+   "amb.emit.obj_return_chamber"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2371,9 +2366,9 @@
   },
   "scope": "zone:zone_bunker",
   "triggers": [
-   "emitter.build_farm_1",
-   "emitter.build_farm_2",
-   "emitter.build_farm_3"
+   "amb.emit.build_farm_1",
+   "amb.emit.build_farm_2",
+   "amb.emit.build_farm_3"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2411,7 +2406,7 @@
   },
   "scope": "zone:zone_bunker",
   "triggers": [
-   "emitter.build_circle"
+   "amb.emit.build_circle"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2449,7 +2444,7 @@
   },
   "scope": "zone:zone_bunker",
   "triggers": [
-   "emitter.build_medbay"
+   "amb.emit.build_medbay"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2487,9 +2482,8 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_terminal",
-   "emitter.build_terminal",
-   "emitter.obj_hatchery_terminal"
+   "amb.emit.obj_terminal",
+   "amb.emit.build_home_terminal"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2527,9 +2521,9 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_donor_chicken",
-   "emitter.obj_donor_gala",
-   "emitter.obj_donor_yacht"
+   "amb.emit.obj_donor_chicken",
+   "amb.emit.obj_donor_gala",
+   "amb.emit.obj_donor_yacht"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2567,9 +2561,9 @@
   },
   "scope": "zone:zone_treasury",
   "triggers": [
-   "emitter.obj_lobbyist_junior",
-   "emitter.obj_lobbyist_veteran",
-   "emitter.obj_lobbyist_broker"
+   "amb.emit.obj_lobbyist_junior",
+   "amb.emit.obj_lobbyist_veteran",
+   "amb.emit.obj_lobbyist_broker"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2607,7 +2601,7 @@
   },
   "scope": "zone:zone_ranch",
   "triggers": [
-   "emitter.obj_ranch_camera"
+   "amb.emit.obj_ranch_camera"
   ],
   "status": "new",
   "notes": "Start a random loop offset per instance; only the nearest maxInstances placements sound.",
@@ -2649,7 +2643,7 @@
   },
   "scope": "zone:zone_trenches",
   "triggers": [
-   "emitter.crater.random"
+   "amb.oneshot.shell_distant"
   ],
   "status": "new",
   "notes": "Random one-shot every 12-30 s from a random crater tile 15+ tiles away. Silent during boss fights.",
@@ -2685,7 +2679,10 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "dialogue.line.timbre_a"
+   "voice.blip",
+   "voice.blip.authority_m",
+   "voice.blip.soldier",
+   "voice.blip.president"
   ],
   "status": "new",
   "npcs": [
@@ -2732,7 +2729,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "dialogue.line.timbre_b"
+   "voice.blip.authority_f",
+   "voice.blip.nervous"
   ],
   "status": "new",
   "npcs": [
@@ -2775,7 +2773,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "dialogue.line.timbre_c"
+   "voice.blip.wizard"
   ],
   "status": "new",
   "npcs": [
@@ -2815,7 +2813,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "dialogue.line.timbre_d"
+   "voice.blip.grey"
   ],
   "status": "new",
   "npcs": [

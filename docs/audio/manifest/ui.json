@@ -16,7 +16,10 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.click"
+   "ui.click",
+   "ui.button",
+   "ui.chat_send",
+   "ui.dlg_next"
   ],
   "status": "new"
  },
@@ -37,7 +40,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.hover"
+   "ui.hover",
+   "ui.focus"
   ],
   "status": "new"
  },
@@ -58,7 +62,10 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.confirm"
+   "ui.confirm",
+   "ui.save",
+   "ui.chat_pm_send",
+   "ui.trade_other_accepted"
   ],
   "status": "new"
  },
@@ -121,7 +128,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.error_soft"
+   "ui.error_soft",
+   "ui.trade_declined"
   ],
   "status": "new"
  },
@@ -142,7 +150,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.warning"
+   "ui.warning",
+   "ui.hp_low",
+   "ui.trade_modified"
   ],
   "status": "new"
  },
@@ -184,7 +194,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.select"
+   "ui.select",
+   "ui.item_lift"
   ],
   "status": "new"
  },
@@ -310,7 +321,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.menu_open_small"
+   "ui.menu_open_small",
+   "ui.dlg_open",
+   "ui.dlg_options"
   ],
   "status": "new"
  },
@@ -331,7 +344,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.menu_close_small"
+   "ui.menu_close_small",
+   "ui.dlg_close"
   ],
   "status": "new"
  },
@@ -499,7 +513,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.shop_open"
+   "shop.open"
   ],
   "status": "new"
  },
@@ -520,7 +534,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.shop_close"
+   "shop.close"
   ],
   "status": "new"
  },
@@ -541,8 +555,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.shop_buy"
+   "shop.buy"
   ],
+  "fallback": "purchase",
   "status": "new"
  },
  {
@@ -562,8 +577,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.shop_sell"
+   "shop.sell"
   ],
+  "fallback": "purchase",
   "status": "new"
  },
  {
@@ -583,7 +599,7 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.shop_denied"
+   "shop.denied"
   ],
   "status": "new"
  },
@@ -625,7 +641,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.trade_complete"
+   "ui.trade_complete",
+   "shop.exchange_complete"
   ],
   "status": "new"
  },
@@ -688,7 +705,8 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.pm_receive"
+   "ui.chat_pm_in",
+   "ui.trade_request"
   ],
   "status": "new"
  },
@@ -751,7 +769,9 @@
   "spatial": false,
   "scope": "boot",
   "triggers": [
-   "ui.notice"
+   "ui.notice",
+   "ui.hint_ping",
+   "ui.quest_step"
   ],
   "status": "new"
  },
