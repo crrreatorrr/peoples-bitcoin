@@ -180,10 +180,13 @@ bring, and the death message says the pile is lost on reload.
   - [x] The 8 boss p2 themes (2026-12-14, bar-exact loops at −16 LUFS), plus thug, golem and phone
         vocals, wizard idle/aggro/attack, Sproto hurt and death, Sludge Mother mechanics, the chief's
         shouts and the path, floor, carpet and grass footsteps
-  - [ ] Generation backlog (59 files, `node scripts/build-sound-manifest.mjs --check` lists them):
-        wizard hurt/death, bureau and dummy vocals, the chief's answer/debuff/add/death, Captain
-        Motion's SFX and steps, Sproto specials, portals, node depletion, emitters, boss loops, four
-        UI sounds, the two failed emitter takes and quality redos. Then
+  - [x] Backlog batch (2026-12-14, 40 files): wizard hurt/death, bureau and dummy vocals, the
+        chief's answer/debuff/add/death, Captain Motion's SFX and steps, the boss slam, Sproto
+        specials, the spawn squelch, ladder/hatch/boat portals and the two reworded emitter takes
+  - [ ] Generation backlog (19 files, `node scripts/build-sound-manifest.mjs --check` lists them;
+        flow nodes are ready, stopped by the daily generation limit): trail portal, gate squeeze,
+        locked rattle, node depletion and ready, boost end, flag/podium/water emitters, sludge
+        sizzle, the three boss loops and four UI sounds. Then
         `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`
   - [x] Stinger loudness (AUDIO_SPEC §9, ±3 LU of −16): manifest `gainDb` = −16 − measured LUFS for
         `stg_level_up` +5.7, `stg_quest_start` +5.9, `stg_the_way_out` +2.5, `stg_boss_victory` −2.8

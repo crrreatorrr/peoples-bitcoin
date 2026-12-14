@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Audio: generation backlog, batch 1 (2026-12-14)
+
+- 40 SFX: wizard hurt and death; bureau idle, aggro, attack, hurt and death; dummy hurt and death;
+  the chief's answer, wrong answer, debuff, add and death; Captain Motion's dashes, root, table
+  flip, flee, recover, death and steps; the boss slam; Sproto rally, taunt and suppress; the spawn
+  squelch; ladder, hatch and boat portals; the liquid-cooled server rack loop and the third crater
+  thump (both reworded after the earlier takes failed). Missing files: 59 → 19.
+- `ui_pending` and `ui_item_place` prompts now ask for 0.5 s, the model minimum.
+
 ## Unreleased — Audio: boss p2 themes and creature SFX (2026-12-14)
 
 - The eight boss phase-2 themes, reference-conditioned on their p1 takes: whole-bar loops on the p1

@@ -6,7 +6,7 @@ Every sound id, its bus, group, variants, loop, priority, scope and the triggers
 
 Status: `new` = generated with ElevenLabs; `planned` = no files yet (plays its synth `fallback` for the local player, else nothing); `synth` = code fallback only. A fallback names a cue in `src/audio/config.ts` `CUES`.
 
-Totals: 304 sound ids (252 new, 48 planned, 4 existing), 436 files (×2 formats), 385 triggers.
+Totals: 304 sound ids (281 new, 4 existing, 19 planned), 476 files (×2 formats), 385 triggers.
 
 ## UI and economy
 
@@ -188,36 +188,36 @@ Totals: 304 sound ids (252 new, 48 planned, 4 existing), 436 files (×2 formats)
 | `sfx_cr_wizard_idle` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.idle.wizard | new |
 | `sfx_cr_wizard_aggro` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.aggro.wizard | new |
 | `sfx_cr_wizard_attack` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.attack.wizard | new |
-| `sfx_cr_wizard_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.hurt.wizard | planned |
-| `sfx_cr_wizard_death` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.death.wizard | planned |
-| `sfx_cr_bureau_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.bureau | planned |
-| `sfx_cr_bureau_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.bureau | planned |
-| `sfx_cr_bureau_attack` | sfx/enemy | 1 |  | 50 | boot | yes | creature.attack.bureau | planned |
-| `sfx_cr_bureau_hurt` | sfx/enemy | 1 |  | 50 | boot | yes | creature.hurt.bureau | planned |
-| `sfx_cr_bureau_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.bureau | planned |
-| `sfx_cr_dummy_hurt` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.hurt.dummy | planned |
-| `sfx_cr_dummy_death` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.death.dummy | planned |
+| `sfx_cr_wizard_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_academy | yes | creature.hurt.wizard | new |
+| `sfx_cr_wizard_death` | sfx/enemy | 1 |  | 50 | zone:zone_academy | yes | creature.death.wizard | new |
+| `sfx_cr_bureau_idle` | sfx/enemy | 1 |  | 50 | boot | yes | creature.idle.bureau | new |
+| `sfx_cr_bureau_aggro` | sfx/enemy | 1 |  | 50 | boot | yes | creature.aggro.bureau | new |
+| `sfx_cr_bureau_attack` | sfx/enemy | 1 |  | 50 | boot | yes | creature.attack.bureau | new |
+| `sfx_cr_bureau_hurt` | sfx/enemy | 3 |  | 50 | boot | yes | creature.hurt.bureau | new |
+| `sfx_cr_bureau_death` | sfx/enemy | 1 |  | 50 | boot | yes | creature.death.bureau | new |
+| `sfx_cr_dummy_hurt` | sfx/enemy | 3 |  | 50 | zone:zone_treasury | yes | creature.hurt.dummy | new |
+| `sfx_cr_dummy_death` | sfx/enemy | 1 |  | 50 | zone:zone_treasury | yes | creature.death.dummy | new |
 | `sfx_boss_sludge_telegraph` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.pour | new |
 | `sfx_boss_sludge_land` | sfx/boss | 2 |  | 90 | boss:sludge_mother | yes | boss.sludge.splat | new |
 | `sfx_boss_sludge_add` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.adds | new |
 | `sfx_boss_sludge_phase` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.phase.enemy_sludge_mother | new |
 | `sfx_boss_sludge_death` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.death.enemy_sludge_mother | new |
 | `sfx_boss_chief_shout` | sfx/boss | 2 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.shout | new |
-| `sfx_boss_chief_answer_ok` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.answered | planned |
-| `sfx_boss_chief_answer_wrong` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.heckled | planned |
-| `sfx_boss_chief_debuff` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.debuff | planned |
-| `sfx_boss_chief_add` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.adds | planned |
-| `sfx_boss_chief_death` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.death.enemy_wrongnamer_chief | planned |
-| `sfx_boss_captain_dash` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.dash | planned |
-| `sfx_boss_captain_root` | sfx/boss | 1 |  | 90 | boss:captain_motion |  | boss.captain.root, boss.captain.whistle | planned |
-| `sfx_boss_captain_flip` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flip | planned |
-| `sfx_boss_captain_flee` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flee | planned |
-| `sfx_boss_captain_recover` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.recover | planned |
-| `sfx_boss_captain_death` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.death.enemy_captain_motion | planned |
+| `sfx_boss_chief_answer_ok` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.answered | new |
+| `sfx_boss_chief_answer_wrong` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.heckled | new |
+| `sfx_boss_chief_debuff` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief |  | boss.heckle.debuff | new |
+| `sfx_boss_chief_add` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.heckle.adds | new |
+| `sfx_boss_chief_death` | sfx/boss | 1 |  | 90 | boss:wrongnamer_chief | yes | boss.death.enemy_wrongnamer_chief | new |
+| `sfx_boss_captain_dash` | sfx/boss | 2 |  | 90 | boss:captain_motion | yes | boss.captain.dash | new |
+| `sfx_boss_captain_root` | sfx/boss | 1 |  | 90 | boss:captain_motion |  | boss.captain.root, boss.captain.whistle | new |
+| `sfx_boss_captain_flip` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flip | new |
+| `sfx_boss_captain_flee` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.flee | new |
+| `sfx_boss_captain_recover` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.captain.recover | new |
+| `sfx_boss_captain_death` | sfx/boss | 1 |  | 90 | boss:captain_motion | yes | boss.death.enemy_captain_motion | new |
 | `sfx_boss_intro` | sfx/boss | 1 |  | 90 | boot |  | boss.engage, boss.impact_deep | existing |
 | `sfx_boss_riser` | sfx/boss | 1 |  | 90 | boot |  | boss.riser | existing |
 | `sfx_boss_phase_hit` | sfx/boss | 1 |  | 90 | boot |  | boss.phase_hit | existing |
-| `sfx_boss_slam` | sfx/boss | 1 |  | 90 | boot | yes | combat.impact.boss | new |
+| `sfx_boss_slam` | sfx/boss | 2 |  | 90 | boot | yes | combat.impact.boss | new |
 | `sfx_boss_adds` | sfx/boss | 1 |  | 90 | boot | yes | boss.adds | new |
 | `sfx_boss_final_blow` | sfx/boss | 1 |  | 90 | boot | yes | boss.final_blow | new |
 | `sfx_boss_death` | sfx/boss | 1 |  | 90 | boot | yes | boss.death | new |
@@ -279,7 +279,7 @@ Totals: 304 sound ids (252 new, 48 planned, 4 existing), 436 files (×2 formats)
 | `amb_hatchery_lab` | ambience/bed | 1 | yes | 30 | zone:zone_hatchery |  | amb.bed.hatchery_lab | new |
 | `sfx_emit_server_rack` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_dusty | new |
 | `sfx_emit_server_rack_humming` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_humming | new |
-| `sfx_emit_server_rack_liquid` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_liquid | planned |
+| `sfx_emit_server_rack_liquid` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_liquid | new |
 | `sfx_emit_server_rack_overheated` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_rack_dusty.depleted, amb.emit.obj_rack_humming.depleted, amb.emit.obj_rack_liquid.depleted | new |
 | `sfx_emit_fountain` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_statue_gremlin | new |
 | `sfx_emit_cauldron` | ambience/emitter | 1 | yes | 40 | zone:zone_academy | yes | amb.emit.obj_cauldron | new |
@@ -294,7 +294,7 @@ Totals: 304 sound ids (252 new, 48 planned, 4 existing), 436 files (×2 formats)
 | `sfx_emit_party_chatter` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_donor_chicken, amb.emit.obj_donor_gala, amb.emit.obj_donor_yacht | new |
 | `sfx_emit_lobby_murmur` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_lobbyist_junior, amb.emit.obj_lobbyist_veteran, amb.emit.obj_lobbyist_broker | new |
 | `sfx_emit_broadcast_camera` | ambience/emitter | 1 | yes | 40 | zone:zone_ranch | yes | amb.emit.obj_ranch_camera | new |
-| `sfx_emit_crater_thump` | ambience/emitter | 2 |  | 20 | zone:zone_trenches | yes | amb.oneshot.shell_distant | new |
+| `sfx_emit_crater_thump` | ambience/emitter | 3 |  | 20 | zone:zone_trenches | yes | amb.oneshot.shell_distant | new |
 | `sfx_npc_blip_a` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip, voice.blip.authority_m, voice.blip.soldier, voice.blip.president | new |
 | `sfx_npc_blip_b` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip.authority_f, voice.blip.nervous | new |
 | `sfx_npc_blip_c` | voice/npc_speech | 3 |  | 60 | boot |  | voice.blip.wizard | new |
@@ -304,14 +304,14 @@ Totals: 304 sound ids (252 new, 48 planned, 4 existing), 436 files (×2 formats)
 
 | id | bus/group | var | loop | prio | scope | 3D | triggers | status |
 |---|---|---|---|---|---|---|---|---|
-| `sfx_sproto_special_rally` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.rally | planned |
-| `sfx_sproto_special_taunt` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.taunt | planned |
-| `sfx_sproto_special_suppress` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.suppress | planned |
-| `sfx_spawn_squelch` | sfx/world | 1 |  | 30 | boot | yes | creature.respawn | planned |
-| `sfx_boss_captain_step` | sfx/boss | 1 |  | 60 | boss:captain_motion | yes | step.grass.enemy_captain_motion, step.dirt.enemy_captain_motion, step.stone.enemy_captain_motion, step.carpet.enemy_captain_motion, step.mud.enemy_captain_motion, step.wood.enemy_captain_motion, step.concrete.enemy_captain_motion | planned |
-| `sfx_portal_ladder` | sfx/player | 1 |  | 70 | boot |  | world.portal.ladder | planned |
-| `sfx_portal_hatch` | sfx/player | 1 |  | 70 | boot |  | world.portal.hatch | planned |
-| `sfx_portal_boat` | sfx/player | 1 |  | 70 | boot |  | world.portal.boat | planned |
+| `sfx_sproto_special_rally` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.rally | new |
+| `sfx_sproto_special_taunt` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.taunt | new |
+| `sfx_sproto_special_suppress` | sfx/player | 1 |  | 70 | boot | yes | sproto.special.suppress | new |
+| `sfx_spawn_squelch` | sfx/world | 1 |  | 30 | boot | yes | creature.respawn | new |
+| `sfx_boss_captain_step` | sfx/boss | 3 |  | 60 | boss:captain_motion | yes | step.grass.enemy_captain_motion, step.dirt.enemy_captain_motion, step.stone.enemy_captain_motion, step.carpet.enemy_captain_motion, step.mud.enemy_captain_motion, step.wood.enemy_captain_motion, step.concrete.enemy_captain_motion | new |
+| `sfx_portal_ladder` | sfx/player | 1 |  | 70 | boot |  | world.portal.ladder | new |
+| `sfx_portal_hatch` | sfx/player | 1 |  | 70 | boot |  | world.portal.hatch | new |
+| `sfx_portal_boat` | sfx/player | 1 |  | 70 | boot |  | world.portal.boat | new |
 | `sfx_portal_trail` | sfx/player | 1 |  | 70 | boot |  | world.portal.trail | planned |
 | `sfx_gate_squeeze` | sfx/player | 1 |  | 70 | boot |  | world.gate.pass | planned |
 | `sfx_locked_rattle` | sfx/player | 1 |  | 70 | boot |  | world.locked | planned |
