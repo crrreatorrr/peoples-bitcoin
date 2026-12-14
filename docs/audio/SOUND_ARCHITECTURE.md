@@ -1,816 +1,734 @@
 # The People's Bitcoin: sound architecture
 
-Status: plan for implementers, to be followed as written. Base commit: `d3f0cdc`. Inputs:
+Status: describes the code as built, at the end of the audio architecture-and-code pass
+(2026-12-14, last code commit `2806688`). Every number below is quoted from `src/audio/config.ts`,
+the manifest or a measurement named next to it. Inputs:
 
-- the audio lead's binding decisions (summarised in §0);
-- `~/games/audio-overhaul/AUDIO_SPEC.md` §3–§8;
-- the four audits, cited as **SQ1–SQ4**: SQ1 code and budgets, SQ2 gameplay events, SQ3 UI, SQ4 world;
+- `~/games/audio-overhaul/AUDIO_SPEC.md` (the bar; §9 holds the values shared by all ten games);
+- `~/games/audio-overhaul/ARCHITECTURE_REVIEW.md` (the cross-game review, peoples-bitcoin section);
+- the four sound audits, cited as **SQ1–SQ4** (SQ1 code and budgets, SQ2 gameplay events, SQ3 UI,
+  SQ4 world), and `docs/audio/SOUND_QA.md`;
 - `AGENTS.md`.
 
-Where this document and AUDIO_SPEC disagree, this document wins for this repo. Each such case is marked **(deviation)**.
+Where this document and AUDIO_SPEC differ, this document records what the code does and why: see
+§8 "Deviations from AUDIO_SPEC §9" and §7 "Spec coverage".
 
 ---
 
-## 0. Binding constraints (from the audio lead)
+## 0. Binding constraints
 
-1. **No hashed paths.** Never touch `src/sim`, `src/server`, `src/config`, `src/data` or `src/net/protocol.ts`. They feed the sim version hash, which is `45f424b68f4e75ba` at the base commit. Every sound is derived on the client from five sources:
-   - existing `SimEvent`s;
-   - chat `message` events;
-   - before/after state diffs;
-   - render and animation hooks;
-   - UI DOM handlers.
+1. **No hashed paths.** Never touch `src/sim`, `src/server`, `src/config`, `src/data` or
+   `src/net/protocol.ts`; they feed the sim version hash, `45f424b68f4e75ba`
+   (`node scripts/simHash.mjs`). Every sound is derived on the client from five sources:
+   `SimEvent`s, chat `message` events, before/after state diffs, render animation hooks and UI DOM
+   handlers. Sim additions are follow-ups only (Appendix B).
+2. **Files** live in `src/assets/audio/{music,ambience,sfx,ui}/<id>[_NN].{ogg,m4a}` (Opus + AAC).
+   URLs come from `import.meta.glob` with `?url&no-inline` (§2.8). Nothing is fetched or decoded
+   before the first user gesture.
+3. **Manifest** is `src/audio/sound_manifest.json`, generated from `docs/audio/manifest/*.json` by
+   `node scripts/build-sound-manifest.mjs`. It is not part of `assets.manifest.json` (hashed, and
+   its zod refine would reject a sound entry).
+4. **Tunables** go in `src/audio/config.ts`, never in `balance.ts`. Region and emitter tables also
+   live in `src/audio/` (client-only data).
+5. **Sound ids** follow `<category>_<event>[_<variant>]` with the prefixes `ui_`, `shop_`, `sfx_`,
+   `amb_`, `mus_`, `stg_`. Emitters (`sfx_emit_*`) and NPC blips (`sfx_npc_blip_*`) are `sfx_` ids
+   on the ambience and voice buses.
+6. **Tone:** chunky lo-fi, OSRS-like cartoon sounds. No gore (enemies "poof" into sludge), no real
+   voices, anthems or impressions; all creature or NPC "speech" is gibberish.
+7. **3D sound:** NPCs, monsters, other players' combat and world emitters are positional.
+8. **Skilling fatigue:** repeated skilling strikes use variants, ±6 % pitch, ±1.5 dB, and sit
+   `VARIATION.skillingDb` = −7.5 dB below combat. They follow the animation strike, not the sim's
+   success roll.
+9. **Timing:** ranged and magic impacts sound on projectile arrival; melee impact at
+   `TIMING.meleeImpactK` = 0.55 of the 520 ms attack; launch sounds at the start of the attack.
+10. **Music states:** `menu`, `explore`, `combat`, `boss_intro`, `boss_p1`, `boss_p2`, `victory`,
+    `defeat`, plus `silent` before the first gesture; `low_health` is a modifier.
 
-   Sim additions are follow-ups only (Appendix B).
-2. **Files.** Sound files live in `src/assets/audio/{music,ambience,sfx,ui}/<id>[_NN].ogg` and `.m4a` (Opus + AAC). URLs come from `import.meta.glob` with `?url&no-inline` (§2.8). Files are fetched and decoded lazily and are never on the boot critical path.
-3. **Manifest.** The manifest is `src/audio/sound_manifest.json`. It is not part of `assets.manifest.json`: that file's zod refine would reject a sound entry, and it is hashed.
-4. **Tunables.** Audio tunables go in `src/audio/config.ts`, never in `balance.ts`. The client-only region and emitter tables also live in `src/audio/`.
-5. **Sound ids.** Ids follow `<category>_<event>[_<variant>]`, using these prefixes: `ui_`, `shop_`, `sfx_`, `amb_`, `mus_`, `stg_`. Variants are `_01.._NN`.
-6. **Tone.** Use chunky lo-fi, OSRS-like, cartoon sounds. The rules:
-   - no gore: enemies "poof" into sludge;
-   - no real voices, no anthems, no impressions;
-   - all creature or NPC "speech" is gibberish.
-7. **3D sound.** NPCs, monsters, other players' combat and world emitters are positional.
-8. **Skilling fatigue.** Repeated skilling actions use 3–4 variants, ±6% pitch, ±1.5 dB, and sit 6–9 dB below combat. They are synced to the animation strike, not to the 1.8 s success roll.
-9. **Timing.**
-   - Ranged and magic impacts sound on projectile arrival.
-   - Melee impact is at k=0.55 of the 520 ms attack.
-   - Launch sounds (shot, swing, cast) play at the start of the attack.
-10. **Music states.** The music director has these states: `menu`, `explore`, `combat`, `boss_intro`, `boss_p1`, `boss_p2`, `low_health` (a modifier), `victory`, `defeat`.
+### 0.1 Reconciliation (folded into the body)
 
----
+Code comments cite "§0.1 item N" of the first version. Where each item lives now:
 
-## 0.1 Reconciliation with the generated sound map (audio lead, binding — overrides later sections)
-
-This plan was drafted in parallel with the sound map and generation. Where they differ, this
-section wins:
-
-1. **Sound ids are the generated ones.** The source of truth for ids, buses, groups, variants and
-   files is the sound map in `docs/audio/manifest/*.json` (`ui.json`, `gameplay.json`,
-   `world.json`), merged into `src/audio/sound_manifest.json` by
-   `node scripts/build-sound-manifest.mjs` (which also attaches each entry's generation `source`).
-   Ids in §3.1 and Appendix A such as `mus_menu`, `mus_explore_<zone>`, `mus_combat_light_a/b`,
-   `mus_boss_spectacle_*`, `mus_boss_outlands_*`, `stg_world_enter`, `stg_victory`,
-   `stg_escape`, `stg_barricade_open` are illustrative. Use instead: `mus_title`,
-   `mus_zone_{treasury,trenches,bunker,outside,academy,ranch,hatchery}`,
-   `mus_combat_general`, `mus_combat_trenches`, boss themes
-   `mus_boss_{sludge_mother,wrongnamer_chief,captain_motion,bureau,showbiz,rogue_process,rugmancer,grizz}_{p1,p2}`,
-   stingers `stg_{boss_intro,boss_victory,defeat,death,level_up,quest_start,quest_complete,zone_discovered,rare_drop,the_way_out}`,
-   ambience `amb_*` and emitters `sfx_emit_*` from `world.json`, and the gameplay ids in
-   `gameplay.json` (e.g. `sfx_gun_pistol`, `sfx_step_grass`, `sfx_cr_<family>_<state>`,
-   `sfx_boss_*`, `sfx_heartbeat_loop`). Boss family mapping: bureau = Greysuit/inspector,
-   Corporate Raider, Lockdown Warden, Extractor; showbiz = Pundit, Plus-One/gatecrasher;
-   Rogue Process, Rugmancer and Grizz have their own themes (see `world.json` triggers).
-2. **Trigger vocabulary is this document's** (hierarchical names, Appendix A). P0 rewrites the
-   `triggers` arrays in `docs/audio/manifest/*.json` to these names (keeping every sound id), adds
-   `fallback` cue ids, and adds `planned`/`synth` entries only for triggers that have no generated
-   sound. P0 does NOT seed a separate Appendix-A manifest.
-3. **No house tempo.** Every music entry carries its own `music.bpm/beatsPerBar/bars/loopSeconds`
-   (zones run 75–108 BPM, bosses 90–160 BPM; `mus_combat_general` is 120 BPM and
-   `mus_combat_trenches` 90 BPM = `mus_zone_trenches`). The combat layer **layers bar-synced only
-   when its bpm and beatsPerBar equal the explore track's**; otherwise the director crossfades
-   explore → combat over 1.5 s quantised to the explore track's next bar (the `layerSafe:false`
-   path) and back. `MUSIC` has no global bpm.
-4. **Boss p1/p2 share bpm and meter but not necessarily length.** On phase change p2 starts at
-   `(p1 offset mod p2 loop length)` snapped down to a bar boundary. Each p2 was generated with its
-   chosen p1 take as an audio style reference.
-5. **Region table** comes from `docs/audio/manifest/regions.json` (21 rects; `indoor` regions
-   play the zone loop through a ~1.8 kHz low-pass at −3 dB; no separate region music). WP2 turns it
-   into `src/audio/regions.ts` data (client-only).
-6. **Music metadata after processing:** the final loop length/bars measured by
-   `process-audio.mjs --loop --bpm` are written back into the sound map's `music` block; the
-   director must read them from the manifest, never assume.
-
-## 1. Current state and problems
-
-What ships today is about 270 lines of code: `src/audio/config.ts`, `cues.ts` and `sfx.ts` (SQ1 §1.1). There are 8 synthesised oscillator cues, played from `main.ts:1038` at tick time. No audio files exist anywhere (SQ1 §2).
-
-| # | Problem | Ref |
+| Item | Subject | Now |
 |---|---|---|
-| P1 | One master gain. No buses, no limiter, no ducking, no per-bus volume. A stack of cues in one tick can sum above 1.0 and clip. Volume is set with `.value` (zipper) on a linear scale. | SQ1 §1.2, §1.7 |
-| P2 | Only the local player is heard. Enemies, other players, Sprotos, footsteps, the player's own shots and swings, teleports, telegraphs, ambience and music are all silent. | SQ1 §1.3, SQ2 §0, SQ4 §0 |
-| P3 | AV sync is wrong. Ranged hit and hurt sounds play before the tracer lands (`main.ts:1064-1068`). The melee impact plays before the swing reaches it (k=0.55 ≈ 286 ms). The mining sound follows the sim's success roll, not the pick strike. | SQ2 §0 defects 1, 2, 6 |
-| P4 | Text coupling. `purchase` is a regex on "You buy/sell", sell plays the buy chime, and the settings preview plays the coin chime. | SQ3 §0 bugs 1–3 |
-| P5 | No UI sounds at all: tabs, menus, bank, terminal, dialogue, trade, PMs, errors. | SQ3 §0 |
-| P6 | Lifecycle gaps. The context is never suspended on a hidden tab, iOS `interrupted` is not handled, and a controller-only session probably never unlocks (synthetic events are not user activation). | SQ1 §1.5, §1.6 |
-| P7 | No music director, no zone or region identity, no boss tension. Indoor zones look the same as outdoor ones (one sky, no weather), so sound must carry "indoors". | SQ4 §0, §7.1 |
-| P8 | Constraints a new engine must respect. A 404 or decode error that reaches `console.error` or an unhandled rejection fails `e2e/smoke.spec.ts`. Files under 4 KB would be inlined into the 1,018 KB main chunk. Caddy caches only `.ogg/.m4a/.mp3` among audio extensions. | SQ1 §2, §3.2, §3.3 |
-| P9 | Boss beats are only text messages. Online, `flee`, `shout` and `sludge` are not on the wire. A sludge telegraph that misses emits nothing when it lands. | SQ4 §4a, §7.3–4 |
+| 1 | Sound ids are the generated ones (`docs/audio/manifest/*.json` → `sound_manifest.json`) | §0 item 3, §2.7, `docs/audio/SOUND_MAP.md` |
+| 2 | Trigger vocabulary: hierarchical dotted names; `planned` entries for triggers with no sound | §2.7, Appendix A |
+| 3 | No house tempo; layer only on equal bpm and meter, else crossfade | §3.1, §3.2 |
+| 4 | Boss p1/p2 share bpm and meter, not length; p2 at p1 offset mod p2 loop, snapped to a bar | §3.2, §3.5 |
+| 5 | Region table from `regions.json`; indoor = music low-pass and −3 dB, no region music | §2.12 |
+| 6 | Music metadata read from the manifest, never assumed | §3.1, §3.5 |
 
-The audits found two server and sim defects. Both are out of scope here; see Appendix B.
+### History
 
-- Bystanders never receive the killing-blow `hitsplat`/`death` (SQ2 defect 5).
-- The `teleport` event has no consumer (SQ2 defect 4). That one the client can fix without touching the sim.
+- The first version of this document (commit `53f65c2`) was a plan drafted next to the sound map.
+  Its §0.1 "Reconciliation" overrode the plan where the generated sounds differed. That section is
+  now folded into the body: there is **no house tempo** (each track carries its own
+  `music.{bpm,beatsPerBar,bars,loopSeconds}`, §3.1); the combat track **layers only on a matching
+  tempo and meter** and crossfades otherwise (§3.2); boss **p2 starts at the p1 offset mod the p2
+  loop length, snapped down to a bar** (§3.2); the **region table** comes from
+  `docs/audio/manifest/regions.json` (§2.12); and the director **reads music metadata from the
+  manifest**, cut by the decoded length once known (§3.5). The plan's illustrative ids
+  (`mus_menu`, `mus_explore_<zone>`, `mus_combat_light_a/b`, `mus_boss_spectacle_*`,
+  `stg_world_enter`, `stg_escape`, `stg_barricade_open`, `amb_emit_*`) never existed; the real ids
+  are in `docs/audio/SOUND_MAP.md`.
+- The architecture-and-code pass (2026-12-14) aligned the engine to AUDIO_SPEC §9, quantised zone
+  changes (the plan said they were scene cuts), set the indoor low-pass to 1.8 kHz (the plan said
+  3.5 kHz), gave Voices a level of its own, adopted the shared generic pack and added
+  `?audiolog=1`, the gamepad unlock poll and the sound hint. §6 lists the commits.
 
 ---
 
-## 2. Target architecture
+## 1. What ships
+
+| Item | Value (measured 2026-12-14 from the manifest and `src/assets/audio`) |
+|---|---|
+| Sound ids | 304: 221 `new`, 4 `existing` (the shared pack), 79 `planned` (no files) |
+| Files | 382 `.ogg` (18.83 MB) + 382 `.m4a` (24.49 MB); largest `.ogg` `mus_zone_outside` 0.918 MB |
+| Triggers claimed | 385 (dotted names, resolved hierarchically, §2.7) |
+| Music | title, 7 zone loops, 2 combat tracks, 8 boss p1 themes (8 p2 `planned`), 10 stingers |
+| Regions | 21 rects in 7 zones, 10 of them `indoor` |
+| Tests | 22 `tests/audio*.test.ts` files plus `tests/audioFakes.ts`; e2e checks in `e2e/smoke.spec.ts` |
+
+Before the overhaul the game had 8 synthesised oscillator cues, played from `main.ts` at tick
+time. The audits' problems and where they stand:
+
+| # | Problem (before) | Status |
+|---|---|---|
+| P1 | One master gain, no buses, limiter or ducking; volume set with `.value` on a linear scale | Fixed: `engine.ts` (§2.4) |
+| P2 | Only the local player was heard | Fixed: others, enemies, Sprotos, footsteps, ambience and music (§2.10, §2.12, §3) |
+| P3 | Hits sounded before the tracer landed or the swing reached | Fixed: scheduled on the AudioContext clock (§2.10) |
+| P4 | `purchase` was a regex; sell played the buy chime; the settings preview played the coin chime | Fixed: `shop.buy`/`shop.sell`, `ui.volume_tick` |
+| P5 | No UI sounds | Fixed: `uiSound()` hooks in `src/ui/*` (§2.13) |
+| P6 | No hidden-tab suspend, iOS `interrupted` unhandled, controller-only sessions silent | Fixed: §2.4 lifecycle, pad poll and hint |
+| P7 | No music director or zone identity | Fixed: §3, §2.12 |
+| P8 | A 404 reaching `console.error`, inlined files, uncached extensions | Fixed: §2.8, §2.14 |
+| P9 | Boss beats were only text; a missed sludge telegraph made no sound | Fixed client-side (§3.4); a structured sim event stays a follow-up (Appendix B) |
+
+---
+
+## 2. Architecture
 
 ### 2.1 Principles
 
-- **Client-only and never authoritative.** Nothing in the sim, the netcode or the tick waits on audio or branches on it.
-- **Two layers.**
-  - An **eager facade**, small and in the main chunk. It holds settings, the synth fallback, the AudioContext and buses, and the UI sound sink.
-  - A **lazy runtime**, loaded with a dynamic `import('./runtime')` on the first user gesture or the first game frame, whichever comes first. It holds the manifest, loader, voice manager, director, ambience and trigger tables.
-  - Until the runtime is ready, the facade plays the legacy `cuesFor` + synth path exactly as today. If the runtime chunk fails to load, the game simply keeps that path.
-- **Pure mapping.** Every function that turns events, messages or state diffs into trigger calls is pure and unit-tested, in the same way as `cuesFor`. Side effects live only in the engine, player, director sink and ambience manager.
-- **Never silent, never broken.** A trigger resolves to a manifest entry. If that entry's file is missing or fails to decode, the entry's synth `fallback` cue plays, but only for the local player's own sounds. Otherwise the call is a silent no-op.
-  - Missing or failed files never use `console.error`. At most one `console.warn` per id, and only in DEV.
-  - Every promise is caught.
-- **Zero audio bytes before the first gesture or the first game frame.** Nothing in boot awaits audio.
+- **Client-only and never authoritative.** The sim, netcode and tick never wait on audio or
+  branch on it. Gameplay never reads the AudioContext clock. `main.ts` uses one audio-side helper,
+  `hitDelays` (game-time milliseconds, not the audio clock), to time death falls on the killing
+  blow; it is wrapped so a throw falls back to the flight map.
+- **Two layers.** An eager facade (`system.ts`, in the main chunk) owns the engine, the synth
+  `Sfx` and the UI sound sink. A lazy runtime (`runtime.ts`, its own chunk) is loaded with a
+  dynamic `import()` when the first gesture creates the AudioContext. Until it is ready, or if it
+  or the manifest fails, the facade plays the legacy `cuesFor` synth cues.
+- **Pure mapping.** Events, messages, state diffs and animation events turn into `TriggerCall`s
+  in pure, unit-tested functions. Side effects live in the engine, player, music sink and ambience
+  manager.
+- **Never silent, never broken.** A trigger resolves to a manifest entry. An entry without a
+  decoded file plays its synth `fallback` cue when the call is the local player's own (`self`),
+  otherwise nothing. Nothing throws into the game and nothing calls `console.error`.
+- **No audio bytes before the first gesture.** The e2e smoke test fails if a `.ogg`, `.m4a` or the
+  runtime chunk is requested before the first click.
+- **No per-frame allocations** in `frame`/`update`/`tick` hot paths: listener, emitter scan, bed
+  and region updates, voice admission and the director reuse their objects.
 
-### 2.2 Module layout (`src/audio/`)
+### 2.2 Modules
 
-Legend: **E** = eager (main chunk), **L** = lazy runtime chunk. "Owner" is the work package in §6.
+**E** = in the main chunk (imported by `main.ts` or a UI file), **L** = lazy runtime chunk.
 
-| File | E/L | Owner | Purpose |
-|---|---|---|---|
-| `config.ts` | E | P0 | All tunables: `AUDIO` (existing), `MIX`, `VOICES`, `VARIATION`, `SPATIAL`, `LOADER`, `MUSIC`, `AMBIENCE`, `TIMING` (values in §3–§5). Also keeps the `CUES` synth table. |
-| `types.ts` | E | P0 | Shared types: `BusId`, `SfxGroup`, `ScopeId`, `Where`, `TriggerCall`, `DirectorInput`, `MusicCommand`, `MusicState`, `BossBeat`, `AudioWorld`, `ManifestEntry` (inferred from zod). Types only. |
-| `catalog.ts` | E | P0 | `TRIGGERS` = `[...GAMEPLAY_TRIGGERS, ...UI_TRIGGERS, ...MUSIC_TRIGGERS]`, plus `IGNORED_TRIGGERS`. Template families such as `` `combat.fire.${string}` `` are listed as prefixes. |
-| `catalog.gameplay.ts` | E | WP3 | Gameplay trigger names (Appendix A.1–A.4). |
-| `catalog.ui.ts` | E | WP4 | UI trigger names (Appendix A.6). |
-| `catalog.music.ts` | E | WP2 | Music, stinger and boss trigger names (Appendix A.5). |
-| `uiSound.ts` | E | P0 | `uiSound(trigger, opts?)` and `setUiSoundSink(fn)`. UI files call this; the facade installs the sink. Needs no wiring through `main.ts`. |
-| `settings.ts` | E | WP1 | `loadAudioSettings`/`saveAudioSettings` (moved out of `sfx.ts`), with per-bus levels and legacy-key compatibility (§2.13). |
-| `sfx.ts` | E | WP1 | The synth player for `CUES`. It now plays into a given `AudioNode` (a bus) and keeps the 70 ms per-cue gap. No context ownership and no settings. |
-| `engine.ts` | E | WP1 | `AudioEngine`: one AudioContext, the bus graph, limiter, duck manager, music low-pass, unlock/resume, `visibilitychange`, the iOS `interrupted` state. The bus graph is small and eager, so the synth fallback shares the same context and buses. |
-| `system.ts` | E | WP6 | `createAudioSystem()`, the facade `main.ts` talks to (§2.15). It routes to the legacy path or to the runtime and owns the previous-state snapshot. |
-| `runtime.ts` | L | WP6 | The lazy entry. It wires the manifest, loader, player, director, ambience and trigger functions into the facade. |
-| `cues.ts` | E | (frozen) | Legacy `cuesFor`. Unchanged; used before the runtime loads. |
-| `sound_manifest.json` | L | audio lead (seeded by P0) | AUDIO_SPEC §7 entries, with the additions in §2.7. |
-| `manifest.ts` | L | WP1 | Zod schema, `parseManifest()` (never throws: an invalid manifest means synth-only), and a trigger → entry index with hierarchical resolution. |
-| `loader.ts` | L | WP1 | Glob URL map, format choice, scopes, fetch queue, decode cache, LRU memory cap, unload. |
-| `voices.ts` | L | WP1 | Voice manager: per-sound `maxInstances`, per-bus and per-group caps, priority, steal-oldest, same-id gap. Variation: round-robin without repeats, pitch and gain jitter. |
-| `spatial.ts` | L | WP1 | PannerNode factory (HRTF or equalpower rules), listener sync with a fallback for the old API, distance cull. |
-| `player.ts` | L | WP1 | `SoundPlayer.play(call: TriggerCall)`: resolve → variant → voice → schedule, or fallback. Also `loop(id, where)` and `stopLoop(handle)` for beds and emitters. |
-| `triggers.ts` | L | WP3 | Pure `combatTriggers(events, ctx)`: SimEvents → `TriggerCall[]`, with timing (§2.10). |
-| `messageTriggers.ts` | L | WP3 | Pure gameplay chat-text → triggers (gathering, spin, eat/drink, dry fire, loot, gate, locked). |
-| `stateDiff.ts` | L | WP3 | Pure `snapshot(state)` and `gameplayDiff(prev, next, content)`: equip/unequip, drop/pickup, respawn, teleport cast/arrive, summon/dismiss, node deplete/respawn. |
-| `creatures.ts` | L | WP3 | Enemy defId → vocal family (13 families, SQ4 §3c). Sproto defId → voice. |
-| `weapons.ts` | L | WP3 | Weapon item id → fire, swing and impact family (§A.1). |
-| `surfaces.ts` | L | WP3 | Terrain legend id (plus zone and object overrides) → footstep surface. |
-| `animSounds.ts` | L | WP3 | Pure `AnimEvent` → `TriggerCall`. |
-| `uiTriggers.ts` | L | WP4 | Pure UI diffs and maps: interface open/close, quest start/step, wallet, error allow-list, online `ChatOut` → triggers. |
-| `voiceBlips.ts` | L | WP4 | Synthesised gibberish blips for dialogue lines (6 timbres, hashed from the NPC id). No files and no real voices. |
-| `director.ts` | L | WP2 | `MusicDirector` state machine with an injected clock and an injected command sink (§3). |
-| `musicContext.ts` | L | WP2 | Pure `musicInput(state, content, memory, nowMs)`: boss detection, phase, combat and low-health hysteresis. |
-| `bossBeats.ts` | L | WP2 | Pure boss beat detection from messages and telegraphs (`BossBeat[]`). |
-| `musicSink.ts` | L | WP2 | Applies `MusicCommand`s to the engine and player: tracks, layers, stingers, filter, rate. |
-| `regions.ts` | L | WP2 | Client-only `REGIONS` table plus `regionAt(zoneId, x, z, prev)` with hysteresis. |
-| `emitters.ts` | L | WP2 | `EMITTERS` table (object defId → loop) plus a water-cluster finder. |
-| `ambience.ts` | L | WP2 | `AmbienceManager`: zone and region bed crossfades, emitter activation, idle creature vocals. |
-
-Render hook (in the render layer, not in audio):
-
-| File | Owner | Purpose |
+| File | E/L | Purpose |
 |---|---|---|
-| `src/render/animEvents.ts` | P0 | The `AnimEvent` union and `setAnimEventSink(fn \| null)` / `emitAnim(e)`. No audio import. |
-| `src/render/entities.ts` | WP3 | Emits `AnimEvent`s from `drive()`, `updatePlayer()` (work strikes), `updateObjects()` (deplete/respawn), `updateGroundItems()` (new item mesh) and `updateEnemies()` (respawn). |
-| `src/render/animate.ts` | WP3 | Exports the timing constants it already has: `ATTACK_MS`, `SWING_HZ=1.1`, `SWING_STRIKE_U=0.78`, `HAMMER_HZ=1.8`, `HAMMER_STRIKE_U=0.75`, `MELEE_IMPACT_K=0.55`, `MELEE_SWING_K=0.35`, `JAB_PEAK_K=0.3`, `LUNGE_PEAK_K=0.5`, `FALL_MS=450`. Pose logic does not change. |
+| `config.ts` | E | Every tunable: `AUDIO`, `CUES` (synth), `BUSES`, `SFX_GROUPS`, `MIX`, `VOICES`, `VARIATION`, `SPATIAL`, `LOADER`, `MUSIC`, `AMBIENCE`, `TIMING`, `AUDIO_DIFF`, `UI_SOUNDS`, `VOICE_BLIPS` |
+| `types.ts` | E (types) | `BusId`, `ScopeId`, `Where`, `TriggerCall`, `DirectorInput`, `MusicCommand`, `MusicState`, `BossBeat`, `AudioWorld`, `ManifestEntry` |
+| `system.ts` | E | `createAudioSystem()`, the facade `main.ts` uses (§2.15); legacy synth path; `pollGamepads`; `?audiolog=1` |
+| `engine.ts` | E | `AudioEngine`: one AudioContext, bus graph, limiter, ducks, music low-pass and shelf, unlock/resume, `visibilitychange`, iOS `statechange` (§2.4) |
+| `settings.ts` | E | Load/save of master, mute and the music, ambience, effects and voices levels; `levelToGain`, `dbToGain` (§2.13) |
+| `sfx.ts` | E | Synth player for `CUES`, playing into an engine bus; 70 ms same-cue gap (`AUDIO.minGapMs`) |
+| `cues.ts` | E | Legacy `cuesFor(events)` (frozen), used before the runtime loads |
+| `uiSound.ts` | E | `uiSound(trigger)` and `setUiSoundSink`; UI files call it, the facade plays it |
+| `catalog.ui.ts` | E | UI trigger names (imported by `src/ui/*`) |
+| `triggers.ts`, `creatures.ts`, `weapons.ts` | E | Combat triggers and timing; in the main chunk because `main.ts` imports `hitDelays`/`buildTriggerContext` for death-fall timing |
+| `catalog.ts`, `catalog.gameplay.ts`, `catalog.music.ts` | L | `TRIGGERS`, `triggerChain()` (hierarchical resolution) |
+| `runtime.ts` | L | The lazy entry: wires manifest, loader, player, director, sink, ambience and every trigger map (§2.15) |
+| `sound_manifest.json` | L | The manifest (§2.7), imported inside the runtime chunk only |
+| `manifest.ts` | L | Zod schema, `parseManifest()` (never throws), trigger → entry index |
+| `loader.ts` | L | URL map, format choice, scopes, fetch queue, decode cache, LRU cap (§2.8) |
+| `voices.ts` | L | Voice manager (caps, priorities, stealing), shuffle bag, jitter (§2.5) |
+| `spatial.ts` | L | `Spatializer` (panner pool, HRTF cap), listener sync (§2.6) |
+| `player.ts` | L | `SoundPlayer.play/playId/loop`, gain pool, fallback (§2.9) |
+| `messageTriggers.ts` | L | Chat text → gameplay triggers (copy-drift tested) |
+| `stateDiff.ts` | L | `snapshot` and `gameplayDiff`: equip, pickup, drop, respawn, teleport arrival, summon |
+| `surfaces.ts` | L | Terrain → footstep surface |
+| `animSounds.ts` | L | `AnimEvent` → triggers (footsteps, work strikes, node deplete/respawn, ground items, enemy respawn) |
+| `uiTriggers.ts` | L | UI state diffs (interfaces, quests, wallet, errors), online chat → triggers |
+| `voiceBlips.ts` | L | Dialogue gibberish: `voiceLine()` and `BlipQueue` (one blip per frame) |
+| `director.ts` | L | `MusicDirector` state machine and `trackTableFromManifest` (§3) |
+| `musicContext.ts` | L | Pure `musicInput`: boss engagement, phase, combat, low health; `BOSS_MUSIC` |
+| `bossBeats.ts` | L | Boss beats from chat lines and the sludge telegraph; their one-shots |
+| `musicSink.ts` | L | Applies director commands: tracks, equal-power fades, music duck stage, stingers |
+| `regions.ts`, `emitters.ts`, `ambience.ts` | L | Region table, emitter table and water clusters, `AmbienceManager` (§2.12) |
+
+Outside `src/audio`: `src/render/animEvents.ts` (the `AnimEvent` union and its sink; no audio
+import), `src/render/entities.ts` (emits them), `src/ui/menuSound.ts` (press, back and hover
+dedupe), `src/ui/settings.ts` (channel rows, `scheduleSoundHint`), `src/ui/exchangeDesk.ts`
+(channel steppers), `scripts/build-sound-manifest.mjs`, `scripts/audio-check.mjs`.
 
 ### 2.3 Data flow
 
 ```
  SimEvents (per shown tick) ─┐
- chat messages (in events) ──┤                 ┌─ triggers.ts / messageTriggers.ts ─┐
- state before/after ─────────┼─► system.tick ──┤─ stateDiff.ts / uiTriggers.ts ─────┼─► TriggerCall[] ─► player.play ─► voices ─► bus
- flight map (Tracers.fire) ──┘                 ├─ bossBeats.ts ──► director.beat     │                      │ spatial (panner)
-                                               └─ musicContext.ts ► director.update  │                      ▼
- AnimEvents (render drive) ────► system.anim ──► animSounds.ts ──────────────────────┘     master ◄─ ui/voice/sfx/ambience/music
- DOM handlers ─► uiSound() ────► system.ui  ───────────────────────────────────────────►    │
- frame ─► system.frame ─► listener sync, ambience.update(region, emitters), director.update(clock)      limiter ─► destination
+ chat messages (in events) ──┤                 ┌─ triggers / messageTriggers ───────┐
+ state before/after ─────────┼─► runtime.tick ─┤─ stateDiff / uiTriggers ───────────┼─► TriggerCall[] ─► player.play ─► voices ─► bus
+ flight map (Tracers.fire) ──┘                 ├─ bossBeats ─► director.beat        │      (stg.* ─► director.stinger)   │ panner
+                                               └─ musicInput ─► director.update     │                                    ▼
+ AnimEvents (render drive) ────► anim sink ────► animSounds ─────────────────────────┘          master ◄─ ui/voice/sfx/ambience/music
+ DOM handlers ─► uiSound() ────► runtime.ui ───────────────────────────────────────────────►      │
+ frame ─► runtime.frame ─► blips, listener, scopes, boss preload, ambience.update, director.update  limiter ─► destination
+ frame ─► system.pollGamepads (until the context runs)
+ director ─► MusicCommand ─► musicSink ─► tracks / engine ducks / low-pass / player one-shots and loops
 ```
 
-### 2.4 `engine.ts`: context, buses, limiter, ducking, lifecycle
+### 2.4 `engine.ts`: context, buses, limiter, ducks, lifecycle
 
 ```
-master gain ─► DynamicsCompressor(limiter) ─► destination
-  ├─ music    : level ─► duck ─► lowpass(Biquad, 22 kHz idle) ─► master
+master gain ─► DynamicsCompressor (limiter) ─► destination
+  ├─ music    : level ─► duck ─► low-pass (Biquad) ─► high shelf ─► master
   ├─ ambience : level ─► duck ─► master
-  ├─ sfx      : level ─► duck ─► master   (sub-groups player/enemy/boss/world: one gain each, for caps and the final-blow duck)
+  ├─ sfx      : level ─► duck ─► master   (groups player/enemy/boss/world: one gain each ─► sfx level)
   ├─ ui       : level ─► master            (never ducked)
   └─ voice    : level ─► duck ─► master
 ```
 
-- **Limiter:** threshold −6 dB, knee 3 dB, ratio 8, attack 3 ms, release 250 ms (`MIX.limiter`).
-- **Levels:**
-  - The user's master level drives `master.gain`. Music, ambience and sfx drive their own bus level. `ui` and `voice` follow the sfx level.
-  - Mute sets master to 0.
-  - Level changes ramp with `setTargetAtTime(value, t, MIX.volumeRampSec=0.05)` and never use a `.value` step.
-  - The perceptual curve is `gain = level²`. The UI shows level × 100%.
-- **Duck manager:** `duck(bus, db, { attackSec=0.03, holdSec, releaseSec=0.3, key })`.
-  - Active ducks combine by taking the **minimum** gain, not by stacking.
-  - It re-targets the duck node with `setTargetAtTime`.
-  - A `key` replaces an earlier duck with the same key, such as `dialogue`, `heckle` or `pause`.
-- **Music low-pass:** `setMusicLowpass(hz, rampSec)`. Used by `low_health` (1200 Hz), pause (800 Hz) and indoor regions (3500 Hz).
-- **Unlock:**
-  - `unlock()` creates the context lazily on the first call, as `Sfx.unlock` does today, and calls `resume()` when the state is `suspended` or `interrupted`.
-  - The capture listeners for `pointerdown` and `keydown` stay attached permanently (cheap), so iOS interruptions recover on the next touch.
-  - Also try on `gamepadconnected` and on the first real pad button press via `GamepadInput`. Pad input is not user activation, so this may fail, and the failure is swallowed.
-  - The context is never created before a gesture, so Chrome's autoplay warning never appears.
-- **`visibilitychange`:**
-  - Hidden: ramp master to 0 over 0.1 s, then `ctx.suspend()`.
-  - Visible: `resume()`, then ramp to the user level over 0.3 s.
-  - The engine registers the listener itself, on an injected `doc` (testable).
-  - Online, the backlog rule (`eventsToShow`) already drops stale events, and the director re-evaluates on the next frame.
-- **Pause** (offline `pauseClock` or tab lock): `setPaused(true)` applies `duck(music,-10,'pause')`, `duck(ambience,-10,'pause')` and a music low-pass of 800 Hz. Ticks stop, so no new world sounds arrive.
-- **No `navigator.audioSession` override** **(decision)**. We respect the iOS silent switch.
-- **No Web Audio:** `makeContext` returns null and every call is a no-op that returns false (as today).
+The sfx group gains are the group duck nodes (the final blow ducks `sfx.enemy` and `sfx.world`);
+no cause ducks the whole sfx bus today.
+
+- **Limiter** (`MIX.limiter`): threshold −6 dB, knee 0, ratio 8, attack 3 ms, release 250 ms.
+- **Levels:** master drives the master gain; music, ambience and voice their own bus; sfx and ui
+  follow the Effects level. Mute sets master to 0. Gain = level² (`MIX.levelCurve`); every change
+  is `setTargetAtTime` with `MIX.volumeRampSec` = 0.05, never a `.value` step.
+- **Ducks** (`duck(target, db, {key, at, attackSec, holdSec, releaseSec})`): per target (a bus or
+  an sfx group) a map of keyed ducks; the active ones combine by their **minimum** gain, a duck
+  with the same key replaces the earlier one, and a scheduled `unduck` can only shorten a duck.
+  Defaults 30 ms attack, 300 ms release (`MIX.duck`). The ui bus is never ducked.
+- **Voice sidechain** (`setVoiceActive`): music −6 dB (`MIX.ducks.voiceMusicDb`) while anything
+  plays on the voice bus, released 250 ms after the last voice ends (`voiceHangSec`). Wired from
+  `VoiceManager.onBusActive`.
+- **Heavy impact** (`heavyImpact(at)`): music −4 dB held 250 ms, one shared key so a burst extends
+  the duck instead of stacking. Fired by `runtime.play` for the triggers in
+  `MIX.ducks.heavyImpactTriggers` (and their children): `combat.explode`, `combat.death.player`,
+  `combat.hurt.player.heavy`, `combat.impact.boss`, `boss.sludge.splat`, `boss.impact_deep`,
+  `boss.death`.
+- **Music low-pass** (`setMusicLowpass`): the director owns the cutoff (low health 1200 Hz, indoor
+  1800 Hz, idle 22 kHz). While paused the engine takes the lower of that and 900 Hz.
+- **Pause** (`setPaused`, from `main.ts` with `frozen || pauseClock.paused`): keyed `pause` ducks of
+  music −8 dB and ambience −10 dB, and the low-pass sweeps to 900 Hz over 0.3 s.
+- **Unlock:** `unlock()` creates the context on the first call (`browserEngineContext`, wrapped in
+  try/catch; a half-built graph is closed and dropped) and calls `resume()` whenever the state is
+  not `running`, unless the tab is hidden. Capture listeners for `pointerdown`, `keydown`,
+  `touchend` and `click` on `document` stay attached for the engine's life (`dispose()` removes
+  them; it is teardown only). A gamepad press tries `unlock()` through `system.pollGamepads()`.
+- **iOS:** the engine listens to the context's `statechange`. A context that has run before is
+  resumed when iOS moves it from `interrupted` back to `suspended`, unless hidden.
+- **`visibilitychange`:** hidden → master ramps to 0 over 50 ms (`MIX.hiddenRampSec`), then
+  `suspend()`; visible → `resume()` (only a context that has run before) and master ramps back
+  over 150 ms (`visibleRampSec`). Showing the tab resumes even during a game pause (§8).
+- **No `navigator.audioSession` override:** the iOS silent switch is respected.
+- **No Web Audio:** `makeContext` returns null and every call is a no-op.
+- Every context method that may return a promise, throw or return nothing (`resume`, `suspend`,
+  `close`) goes through one `settle()` guard: no unhandled rejection, no throw.
 
 ### 2.5 `voices.ts`: voice manager and variation
 
-- **One `Voice` record per started source:** `{ id, bus, group, priority, startedAt, node, stop() }`.
-- **Admission order:**
-  1. distance cull (positional, more than `SPATIAL.cullTiles=20` tiles away: drop);
-  2. same-id gap (`VOICES.sameIdGapMs=40` per id and source entity);
-  3. per-sound `maxInstances` (manifest, default 4);
-  4. per-group cap;
-  5. per-bus cap;
-  6. global cap (48).
-- **When a cap is full:** steal the **oldest** voice in that pool whose priority is ≤ the new priority (fade it out over 15 ms). If there is none, drop the new sound. A drop returns `false` and is not an error.
-- **Distance lowers priority:** a positional voice more than 12 tiles away has −10 priority.
-- **Variation:**
-  - Entries with `variants > 1` use a shuffle bag per id. A new bag never starts with the last variant played.
-  - Every play gets `playbackRate = 1 ± jitter` and `gain = gainDb ± 1.5 dB` (uniform).
-  - Jitter is `pitchJitter` from the manifest. Defaults: 0.03; 0.06 for footsteps, impacts and skilling.
-  - The randomness source is injectable (`rand: () => number`) for tests.
-  - Music, stingers and ambience beds get no jitter.
+- **Admission order:** distance cull (`SPATIAL.cullTiles` = 20) → same-id gap per source
+  (`VOICES.minGapMs` = 25) → per-sound `maxInstances` → creature-vocal cap → group cap → bus cap →
+  global cap.
+- **Stealing:** in a full pool the lowest-priority voice (oldest among equals) whose priority is
+  ≤ the new one is the victim. Victims are picked first and faded out over 15 ms
+  (`stealFadeSec`) only after the new sound has started; a failed start steals nothing. No victim:
+  the new sound is dropped (returns null, not an error).
+- **Distance:** a positional voice farther than 12 tiles loses 10 priority.
+- **Caps** (`VOICES`): global 32; buses music 4, ambience 12, sfx 32, ui 8, voice 4; groups player
+  10, enemy 12, boss 6, world 8; creature vocals ≤ 6 of the enemy group; per sound default 4.
+- **Variation:** a shuffle bag per id never repeats a variant across a refill. One-shots get
+  `playbackRate = 1 ± pitchJitter` (manifest, default `VARIATION.pitchJitter` 0.03) and gain
+  ±1.5 dB. Loops get pitch jitter only. Music, stingers and ambience beds get none. `rand` is
+  injectable.
+- Per-bus live counts feed `onBusActive` (the voice sidechain). Admission allocates nothing.
 
 ### 2.6 `spatial.ts`: 3D
 
-- **Listener:** placed at the **player's interpolated position** (`view.entities.playerPosition`, y = 1.6) and oriented by the **camera yaw** (`cam.yawRad`): forward = camera forward projected on xz, up = +Y.
-  - Using the camera position would make every source sound far away, because orbit distance and zoom vary. This setup gives OSRS-like "sound around the character" with correct left/right relative to the view.
-  - Use `listener.positionX/forwardX` AudioParams (`setTargetAtTime`, tau 0.02) when present. Otherwise fall back to `setPosition`/`setOrientation` (older Firefox and Safari).
-- **Coordinates:** 1 unit = 1 tile (x = tile x + 0.5, z = tile y + 0.5).
-- **Sources:** `PannerNode` with `distanceModel 'inverse'`, `refDistance 3`, `maxDistance 24`, `rolloffFactor 1.2`.
-  - **HRTF** for boss sounds and for any voice within 6 tiles with priority ≥ 60, at most 8 HRTF voices at once. **Equalpower** otherwise.
-  - Position is set at start. Loops that follow an entity, such as Captain Motion's run loop or the player's skilling loops, are re-positioned each frame by `positionOf(id)`.
-- **Non-positional:** the local player's own footsteps, attacks, hurt sounds, skilling, items, all UI, music and stingers. These stay centred and full.
+- **Listener:** at the player's interpolated position (`SPATIAL.listenerY` = 1.6), facing the
+  camera yaw. `positionX`/`forwardX` AudioParams with `setTargetAtTime` (tau 0.02 s) when present,
+  else `setPosition`/`setOrientation`. Moves smaller than `listenerEpsilon` are not re-scheduled.
+  Handedness is tested against the real `OrbitCamera` at seven yaws on both listener APIs.
+- **Units:** 1 unit = 1 tile; a tile's centre is tile + 0.5.
+- **Panners:** `inverse`, refDistance 3, maxDistance 24, rolloff 1.2. HRTF for boss sounds and for
+  voices within 6 tiles at priority ≥ 60, at most 8 HRTF panners at once (`hrtfMax`); equalpower
+  otherwise. Released panners are pooled (`pannerPoolMax` 32). A manifest `panner` block can
+  override per sound.
+- **Moving sources** (loops that follow an entity) are re-positioned each frame with a glide.
+- **Unlocatable sources:** a non-self call or loop placed at an entity that cannot be located (not
+  drawn, despawned) is dropped, never centred.
+- **Non-positional:** the local player's own sounds (`self`), all UI, music and stingers.
 
 ### 2.7 `sound_manifest.json` and `manifest.ts`
 
-The manifest follows AUDIO_SPEC §7, with these additions **(deviation, documented in DECISIONS.md)**:
+A real entry:
 
 ```jsonc
 {
-  "version": 1,
-  "sounds": [
-    {
-      "id": "sfx_hit_shot",
-      "bus": "sfx",
-      "group": "enemy",                     // player | enemy | boss | world (sfx only)
-      "files": ["audio/sfx/sfx_hit_shot_01.ogg", "audio/sfx/sfx_hit_shot_01.m4a",
-                "audio/sfx/sfx_hit_shot_02.ogg", "audio/sfx/sfx_hit_shot_02.m4a"],
-      "variants": 2,
-      "loop": false,
-      "priority": 60,
-      "maxInstances": 4,
-      "gainDb": 0,
-      "pitchJitter": 0.06,
-      "scope": "core",                      // ui | menu | core | zone:<zoneId> | boss:<bossMusicId> | combat:a | combat:b
-      "triggers": ["combat.impact.shot"],
-      "fallback": "hit",                    // optional CueId: synth stand-in (local player's own sounds only)
-      "status": "planned",                  // planned | synth | new | existing
-      "music": { "bpm": 120, "beatsPerBar": 4, "bars": 32, "layerSafe": true },  // mus_* and stg_* only
-      "source": { "generator": "elevenlabs", "...": "AUDIO_SPEC §7 record" }
-    }
-  ]
+  "id": "sfx_boss_riser", "bus": "sfx", "group": "boss",
+  "files": ["audio/sfx/sfx_boss_riser.ogg", "audio/sfx/sfx_boss_riser.m4a"],
+  "variants": 1, "loop": false, "priority": 90, "maxInstances": 4, "gainDb": 0,
+  "pitchJitter": 0, "spatial": false, "scope": "boot",
+  "triggers": ["boss.riser"], "status": "existing",
+  "source": { "...": "generation record (prompt, settings, flow and generation ids, credits)" }
 }
 ```
 
-- **`status`:**
-  - `planned` (new): no files yet. The entry resolves, plays its `fallback` or nothing, and the coverage test passes.
-  - `synth`: fallback only, by design.
-  - `new` and `existing`: the files must exist.
-  - P0 seeds one `planned` entry per sound id in Appendix A. The audio lead flips entries to `new` as files land.
-- **Paths:** `files` paths are relative to `src/assets/`. Variant numbers come from the `_NN` suffix, and each variant needs both `.ogg` and `.m4a`.
-- **Trigger resolution is hierarchical.** For example, `creature.attack.sludge.enemy_sludge_mother` resolves through these steps, and the first entry that claims a name wins:
-  1. `creature.attack.sludge.enemy_sludge_mother`
-  2. `creature.attack.sludge`
-  3. `creature.attack`
+| Field | Meaning |
+|---|---|
+| `bus`, `group` | One of the five buses; sfx groups `player`, `enemy`, `boss`, `world` (other groups are labels) |
+| `files`, `variants` | Paths relative to `src/assets/`; each variant has an `.ogg` and an `.m4a` |
+| `priority`, `maxInstances`, `gainDb`, `pitchJitter` | Voice manager and variation inputs |
+| `spatial` | `false` keeps a sound non-positional even with a `where` (§8: boolean, not `"2d"/"3d"`) |
+| `scope`, `alsoScopes` | Preload scopes (§2.8) |
+| `triggers` | Dotted names this entry claims; each name is claimed once |
+| `fallback` | A `CueId` from `CUES`; plays for the local player's own call while the file is missing (16 entries) |
+| `status` | `new` (generated), `existing` (shared pack), `planned` (no files yet), `synth` (by design none) |
+| `music` | `bpm`, `beatsPerBar`, `bars`, `loopSeconds` (plus informational `key`, `trimTo`; optional `layerSafe`, `hitAtSec`) on every `mus_*`/`stg_*` |
+| `duckMusicDb` | On stingers (−8); parsed but not read: the sink uses `MIX.ducks.stingerMusicDb` |
+| `panner`, `bosses`, `npcs`, `crossfadeSeconds`, `notes` | Per-sound panner override; informational lists |
 
-  So content-derived triggers (weapons, enemies, surfaces) always resolve, and a specific sound can be added later with no code change.
-- **`parseManifest()`:** zod schema; it also checks:
-  - unique ids;
-  - every trigger claimed at most once;
-  - the prefix matches the bus;
-  - `variants` × 2 = `files.length`;
-  - `music` metadata is present on `mus_*` entries.
-
-  On failure it returns `null`, the runtime stays synth-only, and there is one DEV `console.warn`.
-- **Loading:** the runtime imports the manifest as JSON inside the **lazy** chunk, so the `source` records never enter the main chunk.
+- **Trigger resolution is hierarchical:** `creature.attack.sludge.enemy_sludge_mother` tries
+  itself, then `creature.attack.sludge`, `creature.attack`, `creature`; the first claimed name
+  wins. Content-derived triggers always resolve, and a specific sound can be added later with no
+  code change.
+- **`parseManifest()`** checks the zod shape, unique ids, each trigger claimed once, id prefix vs
+  bus, `new`/`existing` have files and `planned`/`synth` none, variants × 2 = files, and music
+  metadata on `mus_*`/`stg_*`. On failure it returns null: the runtime is not created, the facade
+  stays on the synth path, with one DEV `console.warn`.
 
 ### 2.8 `loader.ts`: URLs, scopes, decode cache
 
-- **URL map:**
+- **URL map:** `import.meta.glob('../assets/audio/**/*.{ogg,m4a}', { query: '?url&no-inline',
+  import: 'default', eager: true })` inside the lazy chunk: hashed `assets/<name>-<hash>.ogg`,
+  never inlined. A manifest file not in the map counts as missing and is never fetched.
+- **Format:** `ogg` when `canPlayType('audio/ogg; codecs="opus"')` says `probably` or `maybe`,
+  else `m4a`. A failed fetch or decode retries the other format once, then marks the variant
+  failed. Decoding handles old Safari's callback-only `decodeAudioData`; no decode rejection goes
+  unhandled.
+- **Scopes** (ref-counted `acquire`/`release`):
 
-  ```ts
-  const URLS = import.meta.glob('../assets/audio/**/*.{ogg,m4a}', {
-    query: '?url&no-inline', import: 'default', eager: true,
-  }) as Record<string, string>;   // key '../assets/audio/sfx/x_01.ogg' → normalised 'audio/sfx/x_01.ogg'
-  ```
+  | Scope | Contents | Acquired | `.ogg` (measured) |
+  |---|---|---|---|
+  | `boot` | every `ui_*`/`shop_*`, the player's combat, movement, items and skilling, Sprotos, NPC blips, the shared boss pack, stingers, `mus_title`, `mus_combat_general` | when the runtime is created (first gesture) | 3.35 MB (ui 0.18 + title 0.78 + combat 0.57 + core 1.82) |
+  | `zone:<zoneId>` | the zone's beds, emitters, creature families, explore loop (Trenches: `mus_combat_trenches`) | the player's zone, every frame after `startWorld()` | 1.15–2.00 MB (treasury largest) |
+  | `boss:<musicId>` | p1/p2 themes and boss SFX | a live boss within `LOADER.bossPreloadTiles` = 14 tiles (scan every 500 ms), and by the director on engagement | 0.40–0.88 MB (p2 themes missing) |
 
-  - **`eager: true`**: the URLs are plain strings inside the lazy runtime chunk. A non-eager glob would emit one tiny JS chunk per sound file.
-  - **`?url&no-inline`**: hashed `assets/<name>-<hash>.ogg`, which Caddy's `@hashed_media` rule caches. Never base64-inlined.
-  - A manifest file that is **not in the map counts as missing**: no fetch (so no 404 and no console error), and the entry falls back.
-- **Format choice:**
-  - `new Audio().canPlayType('audio/ogg; codecs="opus"')` → `ogg` if it returns `probably` or `maybe`, else `m4a`.
-  - If an ogg decode fails, retry once with m4a, then mark the entry `failed`.
-- **Scopes:** ref-counted `acquire(scope)` / `release(scope)`.
-
-  | Scope | Contents | When fetched |
-  |---|---|---|
-  | `ui` | all `ui_*`/`shop_*` | first gesture (world select) |
-  | `menu` | `mus_menu` | first gesture while on world select |
-  | `core` | player footsteps, weapons, impacts, hurt/death/poof/bodyfall, items/equip/eat, skilling, Sproto, heartbeat, `stg_level_up/quest_complete/victory/defeat/world_enter` | first game frame |
-  | `zone:<id>` | that zone's beds, emitters, creature families present, `mus_explore_<zone>`, its combat layer | first game frame (start zone); `zoneChanged` (new zone) |
-  | `combat:a` / `combat:b` | `mus_combat_light_a/b` | with any zone scope that uses it |
-  | `boss:<bossMusicId>` | p1/p2 themes, boss SFX, intro stinger | a live boss enemy within `LOADER.bossPreloadTiles=14` of the player, or at engagement |
-
-- **Fetch queue:**
-  - At most 4 parallel fetches (`LOADER.maxParallel`).
-  - Priority order: ui > core > current zone (beds and SFX before music) > boss > combat layer.
-  - With `navigator.connection?.saveData`, skip `mus_*`, `amb_*` beds and `menu`. SFX and UI still load.
-- **Bytes before unlock:** fetched `ArrayBuffer`s are held until the context exists, then decoded. Decoding uses `decodeAudioData` on a copy only when a retry is possible.
-- **Decode cache:** `Map<file, AudioBuffer>`.
-  - The decoded-memory cap is `LOADER.decodedMaxSec=300` stereo-equivalent seconds (≈110 MB at 48 kHz float). Above it, evict the least-recently-used buffer that is not playing and whose scope is not acquired.
-  - When the director enters `boss_p1`, it releases the explore track and combat layer. They re-decode from the HTTP cache on the way back (§3.4), so a boss fight peaks at about 45 MB of decoded music.
-- **Unload:** releasing a `zone:` scope keeps its buffers for `LOADER.zoneGraceMs=60000`, for back-and-forth trips such as Treasury ↔ Bunker hatch, then drops them.
-- **API:** `ready(id): boolean`, `whenReady(id, timeoutMs): Promise<boolean>` (never rejects), `buffer(id, variant)`.
+  `LOADER.scopeOrder` (`ui, boot, core, menu, zone, boss, combat`) ranks the fetch queue; inside a
+  scope, beds and SFX come before music. The title track jumps the queue on the menu screen.
+- **Fetch queue:** at most 4 parallel fetches. Bytes fetched before the context exists are held
+  and decoded when it arrives. With `navigator.connection.saveData`, `mus_*` and `amb_*` never load.
+- **Decode cache and cap:** `LOADER.decodedMaxSec` = 300 stereo-equivalent seconds. Over it, the
+  LRU evicts a decoded variant that is not playing, not held by the music sink (`inUse`: playing
+  tracks, and stopped ones until their fade ends) and not just decoded, from released scopes
+  first; if that is not enough, idle music and ambience loops in acquired scopes go next (the
+  `boot` scope alone decodes about 229 s, treasury about 178 s, so acquired scopes must be
+  evictable). Faded explore/combat tracks therefore become evictable during a boss fight; the
+  director prefetches the explore loop again on victory and defeat.
+- **Unload:** a released `zone:` scope keeps its buffers for `LOADER.zoneGraceMs` = 60 s.
+- **API:** `status(id)`, `ready(id)`, `hasFiles(id)`, `whenReady(id, ms)` (never rejects),
+  `buffer(id, variant)`, `request(id)`, `skips(id)`, `stats()`, `scopes()`.
 
 ### 2.9 `player.ts`
 
-- **`play(call: TriggerCall): boolean`:**
-  1. resolve the trigger to an entry;
-  2. if the entry has a decoded buffer, admit it through `voices`; otherwise, if `call.self` and the entry has a `fallback`, play the synth cue on the same bus (one per cue per tick, as in `cuesFor`); otherwise return false;
-  3. schedule at `ctx.currentTime + delayMs/1000`;
-  4. if the call carries `where`, create a panner.
-- **`loop(id, where?)`** returns a handle with `setGain(db, rampSec)`, `setPosition(x, z)` and `stop(fadeSec)`. Ambience and the director use it.
-- **Music** uses `MusicSink` (WP2), which builds sources directly so it can set exact start offsets for layer sync.
+- **`play(call)`:** resolve the trigger → shuffle-bag variant → admit through the voice manager →
+  schedule at `now + delayMs/1000` on the entry's bus and sfx group, through a pooled panner when
+  the call has a `where` (and is not `self`, and the entry is not `spatial: false`). No decoded
+  buffer: request the load, and play the synth `fallback` when `call.self`; otherwise return false.
+- **`playId(id, call, { bus })`:** by sound id, optionally on another bus (the volume preview).
+- **`loop(trigger, where?, { gainDb, fadeInSec, offsetSec })`:** a handle with `setGain`,
+  `setPosition`, `stop(fadeSec)` for beds and emitters. It starts when the buffer decodes (waits up
+  to `LOADER.loopReadyTimeoutMs` = 60 s), cannot be revived once stopping, and ends when it has no
+  context or decoded variant.
+- **Nodes:** buffer sources are one-shot; per-voice gain nodes come from a pool (`gainPoolMax` 32)
+  and are reused only after their source ended and was disconnected. Stop fades use
+  `setTargetAtTime` with tau = fade / 5.
+- **Music tracks** are built by the music sink (exact offsets for layers and the p2 swap).
 
 ```ts
-// types.ts (P0)
 export type Where = { entityId: string } | { x: number; z: number };
 export interface TriggerCall {
-  trigger: string;          // dotted name, Appendix A
-  delayMs?: number;         // from "now" (the frame that handled the tick)
-  where?: Where;            // omitted → non-positional
-  self?: boolean;           // the local player's own sound: allows synth fallback, non-positional
-  priority?: number;        // overrides the manifest priority (e.g. others' combat → 40)
-  gainDb?: number;          // added to the entry's gainDb (heavy hurt +3, others' footsteps −10)
+  trigger: string;   // dotted name
+  delayMs?: number;  // from now
+  where?: Where;     // omitted → non-positional
+  self?: boolean;    // the local player's own: synth fallback allowed, non-positional
+  priority?: number; // overrides the manifest priority
+  gainDb?: number;   // added to the entry's gainDb
 }
 ```
 
 ### 2.10 Trigger layer and animation-synced hooks
 
-**`combatTriggers(events, ctx)`** lives in `triggers.ts` and is pure. `ctx` is:
-
-```ts
-interface TriggerContext {
-  selfId: string;                                   // PLAYER_ID ('player'), also online (replica maps it)
-  sprotoId: string;                                 // SPROTO_ID
-  kindOf(id: string): 'self' | 'sproto' | 'enemy' | 'other' | 'otherSproto' | 'npc' | null;
-  enemyDef(id: string): { defId: string; family: string; boss: boolean; hp: number; type: string } | null;
-  weaponOf(attackerId: string): string | null;      // local equipment, or the 4th field of an other's `look`
-  sprotoDef(id: string): string | null;
-  flightMs(targetId: string): number | undefined;   // the flight map main.ts builds from Tracers.fire
-  splashDelayMs: number;
-  maxHp(id: string): number;
-}
-```
-
-The hook points and their exact timing:
+`combatTriggers(events, ctx)` (`triggers.ts`) is pure. Timing (`TIMING`):
 
 | Beat | Source | Delay | Trigger |
 |---|---|---|---|
-| Gun, staff or cannon **launch** | `attack` (style gun/magic/explosive) | 0 (muzzle flash) | `combat.fire.<weaponId>`; enemies `creature.attack.<family>`; Sproto `sproto.attack.<defId>` |
-| Rock throw release | `attack` style rock | `THROW_RELEASE_MS` (≈208) | `combat.throw` |
-| Melee **swing whoosh** | `attack` style melee, armed | `ATTACK_MS×0.35` ≈ 182 ms | `combat.swing.<weaponId>` |
-| Melee **impact** | `hitsplat` on a target struck by melee this tick | `ATTACK_MS×0.55` ≈ 286 ms (unarmed 0.3 = 156; blob/wraith lunge 0.5 = 260) | `combat.impact.melee` / `combat.miss.melee` / `combat.block` |
-| Ranged/magic/rock **impact** | `hitsplat` with `flightMs(target)` | the **flight ms returned by `Tracers.fire`** (see note) | `combat.impact.(shot\|magic\|rock)` / `combat.miss.shot` |
-| Explosion | explosive `attack` | flight ms; splash hitsplats use `splashDelayMs` | `combat.explode` (+ heavy duck) |
-| Player hurt | `hitsplat` on self > 0 | same delay as its hitsplat | `combat.hurt.player` (+3 dB if damage ≥ 20% max HP) |
-| Death **poof** | `death` of a non-player | `flightMs ?? 0` | `combat.poof` + `creature.death.<family>` |
-| Death **body fall** | `death` | delay + `FALL_MS` (450) | `combat.bodyfall` (humanoids) / `combat.splat_settle` (blobs) |
-| Player death | `death` of self | 0; fall +450 | `combat.death.player` (fallback `death`) |
-| Sludge telegraph | `telegraph` | 0 → pour; `(landsAtTick − tick)×600` → splat (hit **or** miss) | `boss.sludge.pour`, `boss.sludge.splat` |
-| Teleport cast | `teleport` | 0 | `world.teleport.cast` (fixes SQ2 defect 4 client-side) |
-| Level-up, quest complete | `levelUp`, `questComplete` | 0 | `stg.level_up`, `stg.quest_complete` (fallbacks `levelUp`, `questComplete`) |
+| Gun, staff, cannon launch | `attack` | 0 | `combat.fire.<weaponId>`; enemies `combat.fire.(gun\|magic\|explosive)` + `creature.attack.<family>`; Sprotos `sproto.attack.<defId>` |
+| Rock throw release | `attack`, rock | `throwReleaseMs` 208 | `combat.throw` |
+| Melee swing | `attack`, armed melee | 520 × 0.35 = 182 ms | `combat.swing.<weaponId>` |
+| Melee impact | `hitsplat` from a melee strike | 520 × 0.55 = 286 ms (unarmed 0.3; lunge 0.5) | `combat.impact.(melee\|unarmed\|claw\|boss)`, `combat.miss.melee`, `combat.block` |
+| Ranged, magic, rock impact | `hitsplat` with a flight time | the flight ms `Tracers.fire` returned | `combat.impact.(shot\|magic\|rock)`, `combat.miss.shot` |
+| Explosion | explosive `attack` | flight; splash hits `splashDelay` | `combat.explode` (heavy duck) |
+| Player hurt | `hitsplat` on self | its hit delay | `combat.hurt.player` (`.heavy` at ≥ 20 % max HP, +3 dB) |
+| Death poof and fall | `death` | the killing blow's landing (`hitDelays`); fall +450 ms | `combat.poof` + `creature.death.<family>`; `combat.bodyfall` / `combat.splat_settle` |
+| Player death | `death` of self | 0 | `combat.death.player` (fallback `death`) |
+| Sludge telegraph | `telegraph` | 0 pour; `(landsAtTick − tick) × 600` splat, hit or miss | `boss.sludge.pour`, `boss.sludge.sizzle`, `boss.sludge.splat` |
+| Teleport cast | `teleport` | 0 | `world.teleport.cast` |
+| Level up, quest complete | `levelUp`, `questComplete` | 0 | `stg.level_up`, `stg.quest_complete` (fallbacks `levelUp`, `questComplete`) |
 
-Notes on these rows:
+- Ranged impacts are scheduled on the AudioContext clock at `now + flightMs`; `Tracers.fire`'s
+  `onArrive` is not used.
+- Others' and enemies' combat carries `where: { entityId }` at priority 40, or 60 when the target is
+  self or the own Sproto (this reverses the old "only the local player" rule).
+- `messageTriggers(events)` matches sim lines (gathering success, spin, eat/drink, dry fire, loot,
+  barricade squeeze, locked portals, boost end, "calls for backup!"). Every regex is pinned by a
+  copy-drift test that runs the real sim (`tests/audio-gameplay-messages.test.ts`).
+- `gameplayDiff(prev, next)` emits equip/unequip by slot, pickup, drop, respawn, teleport arrival
+  and summon/dismiss.
+- **Animation events** (`src/render/animEvents.ts`): `step` (heel strike for legged actors,
+  landing for hop/walk blobs, none for floaters), `workStrike` (`anim` swing, hammer or gesture:
+  a strike when `frac(t × hz)` crosses the strike point; gesture skills tick
+  `skill.<skill>.work`, there are no skilling loops), `snap`, `objectState`, `groundItem`,
+  `enemyRespawn`. The render layer never imports audio; the runtime installs the sink in
+  `attach()`.
+- **Footsteps:** `step.<surface>` from the terrain at the actor's tile (grass, dirt, stone, carpet,
+  mud, wood, concrete; `step.blob`, `step.heavy` by gait and family; a boss can override with
+  `step.<surface>.<defId>`). The player's own steps −6 dB non-positional; others' −10 dB,
+  positional, within 10 tiles.
+- **Portals:** `world.portal.<kind>` from the last interact target (`audio.intent`) when the zone
+  change it caused arrives within 30 s.
 
-- **Projectile impacts.** Decision 9 is met by scheduling on the AudioContext clock at `now + flightMs`. That is the same moment the hitsplat appears and `onArrive` would fire, but sample-accurate and independent of the frame rate. `Tracers.fire`'s `onArrive` stays unused, which avoids one frame of lag and a closure per shot.
-- **Other entities' combat.** For `kindOf ∈ {enemy, other, otherSproto}`, calls carry `where: {entityId}` and `priority` 40, or 60 when the target is self or own Sproto. This **deliberately reverses** the "only the local player makes noise" rule (DECISIONS.md "Sound effects"). The cap of 6 creature voices and the 20-tile cull keep a busy world calm.
-
-**`messageTriggers(events)`** is pure and takes gameplay messages only. It matches the existing sim strings (gather success per skill, spin success/fail, "You eat"/drink verbs, out-of-ammo warning, "You loot N Tickets.", barricade squeeze, `lockedMessage`s, "calls for backup!"). Every regex is pinned by a **copy-drift test** that runs the real sim code path and asserts that the trigger fires (§6, WP3). Rewording a sim line then fails a test instead of silently muting a sound.
-
-**`gameplayDiff(prev, next, content)`** is pure. It takes a small `AudioSnapshot` captured after each shown tick: equipment ids, inventory counts, `dyingUntil`, `teleport`, sproto id, depleted object ids, ground item ids near the player. It emits:
-
-- equip/unequip by slot;
-- pickup (inventory up while a ground item near the player vanished);
-- drop (a new ground item on the player's tile while inventory went down);
-- respawn (`dyingUntil` non-null → null);
-- teleport arrival;
-- summon/dismiss.
-
-**Render `AnimEvent`s** (`src/render/animEvents.ts`, emitted by `EntityRenderer`):
-
-```ts
-export type AnimEvent =
-  | { kind: 'step'; id: string; x: number; z: number; running: boolean; motion: 'legs' | 'walk' | 'hop' }
-  | { kind: 'workStrike'; anim: 'swing' | 'hammer'; skillId: string; x: number; z: number }
-  | { kind: 'workLoop'; skillId: string | null }            // gesture loop started (skill) / stopped (null)
-  | { kind: 'snap'; id: string; x: number; z: number }       // moved ≥ TELEPORT_DISTANCE in one frame
-  | { kind: 'objectState'; id: string; defId: string; depleted: boolean }
-  | { kind: 'groundItem'; id: string; x: number; z: number }  // new ground-item mesh
-  | { kind: 'enemyRespawn'; id: string; defId: string; x: number; z: number };
-```
-
-- **Footsteps:** in `drive()`, compare the phase before and after it advances.
-  - Legged and jointed humanoids: one `step` each time `floor((phase − π/2)/π)` increments. That is heel strike, from `gait.ts:258` with `foot()` u=0.
-  - Hop and walk blobs: each time `floor(phase/π)` increments (landing).
-  - Float actors: none.
-  - `running = steps.length > 2`.
-  - Teleport-sized jumps already skip the phase advance and emit `snap` instead.
-  - The helper `footfallsBetween(before, after, motion)` is exported for tests.
-- **Surface:** `surfaces.ts` maps the zone legend at `floor(x), floor(z)`:
-  - grass → `grass`, path → `dirt`, floor → `stone` (in `zone_ranch`: `wood`), carpet → `carpet`, mud → `mud`, duckboard → `wood`, concrete → `concrete`;
-  - object override: `obj_great_rug` → carpet;
-  - 7 surfaces × 4 variants.
-  - The local player's steps play at −6 dB, non-positional. Others' steps play at −10 dB, positional, priority 30, and only within 10 tiles.
-- **Work strikes:** in `updatePlayer()`, with `t = now/1000`, emit `workStrike` when `frac(t × SWING_HZ)` crosses `0.78` (swing, about every 909 ms), or when `frac(t × HAMMER_HZ)` crosses `0.75` (hammer). Use the shared helper `crossed(t0, t1, hz, at)`. These are the only skilling impact sounds (decision 8). The sim's success adds a separate small `skill.<skill>.success` layer.
-- **Gesture loops:** fundraising, lobbying and spin emit `workLoop` start and stop; the runtime holds one quiet loop.
-- **Others:** `objectState`, `groundItem` (drop thud near the player, loot thud at a kill tile) and `enemyRespawn` (spawn squelch, positional).
-
-The render layer never imports audio. The facade installs the sink with `setAnimEventSink` in `attach()`. With no sink, `emitAnim` is a no-op, so render tests are unaffected.
-
-### 2.11 `director.ts`
-
-See §3. The interface:
+### 2.11 Director interface, log and debug hook
 
 ```ts
-export interface MusicClock { now(): number }                 // seconds, AudioContext clock (fake in tests)
 export class MusicDirector {
-  constructor(tracks: TrackTable, clock: MusicClock, sink: (c: MusicCommand) => void);
-  update(input: DirectorInput): void;                          // every frame; cheap when nothing changes
-  beat(b: BossBeat): void;                                      // from bossBeats.ts
-  readonly state: MusicState;                                   // 'silent'|'menu'|'explore'|'combat'|'boss_intro'|'boss_p1'|'boss_p2'|'victory'|'defeat'
+  constructor(tracks: TrackTable, clock: { now(): number }, sink: (c: MusicCommand) => void);
+  update(input: DirectorInput): void;   // every frame (and every 250 ms on the menu screen)
+  beat(b: BossBeat): void;              // heckle, sludge pour, flee, recover
+  stinger(trigger: string): void;       // level up, quest: next beat of the playing track
+  readonly state: MusicState;           // 'silent' | 'menu' | 'explore' | 'combat' | 'boss_*' | 'victory' | 'defeat'
   readonly lowHealth: boolean;
-  readonly log: readonly string[];                              // "t=12.00 explore→boss_intro (sludge_mother)" (last 50)
+  readonly track: string | null;        // main track id
+  readonly log: readonly string[];      // "t=12.00 explore→boss_intro (sludge_mother)", last 50
+  readonly entries: readonly { t: number; from: MusicState; to: MusicState; reason: string }[];
 }
 ```
 
-The director never touches Web Audio. It emits commands, and `musicSink.ts` applies them. It knows the start time of every track it started, so it can compute bar boundaries purely.
+- `log` and `entries` hold the same lines, bounded by `MUSIC.logLines` = 50. A modifier line
+  (`low_health on/off`, a p2 theme arriving) has `from === to`.
+- **`?audiolog=1`** (any build): `system.ts` creates `window.__audioLog`; the runtime copies new
+  director entries into it after every tick, frame and menu update, keeping at most
+  `MUSIC.audioLogMax` = 500.
+- **`window.__game.audio.debug()`** (DEV builds; `main.ts` puts the facade on `window.__game`)
+  returns `AudioDebug`:
+
+  | Field | Meaning |
+  |---|---|
+  | `runtime` | `idle` (before the gesture), `loading`, `ready`, `synth-only` |
+  | `context` | AudioContext state, or `none` |
+  | `screen`, `paused` | Facade state |
+  | `state`, `lowHealth`, `track`, `tracks` | Director state, main track, every track the sink plays or holds |
+  | `log` | The director's string log |
+  | `scopes` | Loader scopes with a reference |
+  | `voices`, `loops` | Live voices and loops |
+  | `sounds` | Counts by load status: `total`, `loaded`, `pending`, `idle`, `failed`, `planned` |
+  | `decodedSec` | Decoded memory (stereo-equivalent seconds) |
+  | `region`, `indoor`, `emitters` | Ambience state |
+  | `errors` | The facade's last 20 caught warnings |
 
 ### 2.12 Ambience (`ambience.ts`, `regions.ts`, `emitters.ts`)
 
-- **Beds:** one base bed per zone, plus an optional region overlay bed.
-  - Zone change: crossfade over 2.5 s.
-  - Region change: crossfade over 1.5 s, with 1 tile of hysteresis.
-  - A region may set `indoor: true`, which gives a music low-pass of 3500 Hz.
-- **Regions** use client-only rects from SQ4 §1a. First match wins; otherwise the zone's base bed plays.
+- **Beds:** one bed per region. `regions.ts` holds the 21 rects of
+  `docs/audio/manifest/regions.json`; in each zone the first rect containing the listener wins and
+  the zone's last region covers the whole zone. Zone change crossfade 2.5 s, region change 1.5 s,
+  1 tile of hysteresis. The ranch house plays the yard bed at −8 dB.
+- **Indoor:** 10 regions are `indoor`. The ambience manager reports the flag; the director, once it
+  has held for 0.25 s, sets the music low-pass to 1800 Hz and ducks music −3 dB over 1.5 s. There
+  is no separate region music.
+- **Emitters:** `EMITTERS` maps object defs and bunker builds to `amb.emit.<defId>` (racks swap to
+  a `.depleted` loop, donor tables go silent when depleted); water tiles give up to 4 emitters at
+  the centroids of water clusters (flood fill, cached per zone). Emitters start within radius + 2
+  tiles (radius 8) and stop beyond radius + 4; at most 8, nearest first, each sound within its
+  `maxInstances`; re-picked at most every 250 ms. Loops start at a random offset (up to 60 s) so
+  two racks never phase; a loop that died (stolen, load timeout) restarts after 10 s.
+- **Idle vocals:** an enemy with no target within 10 tiles gets an 8–20 s timer; at most 2 at once.
+- **Trenches shells:** `amb.oneshot.shell_distant` every 15–40 s, positional, on a crater tile at
+  least 15 tiles away inside the 20-tile cull radius, −6 dB, skipped during boss fights.
+- **Ambience ducks** come from the director: combat −3 dB, boss −6 dB, low health −6 dB, final blow
+  −30 dB; pause −10 dB from the engine.
 
-  | Zone | Base bed | Regions (rect x0,y0,x1,y1 → bed) |
-  |---|---|---|
-  | `zone_treasury` | `amb_treasury_outdoor` | hall 23,3,32,20 → `amb_treasury_hall` (indoor); server wings 15,3,21,20 and 34,3,40,20 → `amb_treasury_servers` (indoor) |
-  | `zone_trenches` | `amb_trenches_mud` | no-man's land 0,46,39,82 → `amb_trenches_nomansland` |
-  | `zone_bunker` | `amb_bunker_room` (indoor) | none |
-  | `zone_outside` | `amb_outside_lake` | none |
-  | `zone_academy` | `amb_academy_grounds` | great hall 18,15,41,30, library 3,15,16,30, north tower 23,2,36,12 → `amb_academy_hall` (indoor) |
-  | `zone_ranch` | `amb_ranch_yard` | ranch house 2,2,8,7 → `amb_ranch_yard` at −8 dB (indoor) |
-  | `zone_hatchery` | `amb_hatchery_lawn` | lab 3,2,20,8 → `amb_hatchery_lab` (indoor) |
+### 2.13 Settings and UI sound
 
-  That is 12 beds, matching the budget.
-- **Emitters** (positional loops on the ambience bus):
-
-  | Object defId | Loop | Notes |
-  |---|---|---|
-  | `obj_rack_dusty` | `amb_emit_rack_hum` | rate 1.0 |
-  | `obj_rack_humming` | `amb_emit_rack_hum` | rate 0.85 |
-  | `obj_rack_liquid` | `amb_emit_rack_liquid` | none |
-  | any rack with `depletedUntil` set | `amb_emit_rack_overheat` | none |
-  | `obj_statue_gremlin` | `amb_emit_fountain` | none |
-  | `obj_cauldron` | `amb_emit_cauldron` | none |
-  | `obj_crystal_ball` | `amb_emit_crystal` | none |
-  | `obj_incubator` | `amb_emit_incubator` | none |
-  | `obj_teleport_chamber`, `obj_return_chamber` | `amb_emit_chamber` | none |
-  | `obj_flagpole` | `amb_emit_flag` | none |
-  | `obj_ranch_camera` | `amb_emit_onair` | none |
-  | `obj_terminal` | `amb_emit_terminal` | none |
-  | `obj_donor_*` | `amb_emit_party` | silent when depleted |
-  | `obj_lobbyist_*` | `amb_emit_deals` | none |
-  | `obj_press_podium` | `amb_emit_podium` | none |
-  | built `build_farm_*` | `amb_emit_rack_hum` | none |
-  | built `build_circle` | `amb_emit_circle` | none |
-  | water tiles | `amb_emit_water` | at most 4 emitters, at the centroids of water clusters (flood fill, once per zone) |
-
-  - Emitters start within `radius` + 2 tiles (default radius 8) and stop beyond `radius` + 4.
-  - At most `AMBIENCE.maxEmitters=8`, nearest first.
-  - Depleted state comes from `objectState` anim events, or from a per-tick check of `depletedUntil`.
-- **Idle creature vocals:** each live enemy with `target === null` within 10 tiles gets a random timer of 8–20 s. At most 2 idle vocals play at once (`creature.idle.<family>`).
-- **Ducks:** combat lowers ambience by 3 dB, a boss fight by 6 dB and low health by 6 dB (§4).
-
-### 2.13 Settings
-
-- **Storage:** the same key `peoples-bitcoin.audio`, with extra fields:
-  - JSON: `{ "volume": 0.5, "muted": false, "music": 0.6, "ambience": 0.7, "sfx": 0.9 }`.
-  - `volume` stays the master level, so old saves load unchanged: missing fields take their defaults.
-  - Old clients reading a new save still find `volume` and `muted` and ignore the rest, so the format is backward and forward compatible.
-- **`SoundControls`** (`src/ui/settings.ts`) keeps every existing member and adds:
-
-  ```ts
-  export type SoundChannel = 'master' | 'music' | 'ambience' | 'sfx';
-  level(channel: SoundChannel): number;
-  setLevel(channel: SoundChannel, level: number): void;
-  preview(channel?: SoundChannel): void;   // ui.volume_tick on that bus; music/ambience preview = the bus is already playing, plus the tick
-  ```
-
-  `volume`/`setVolume` stay as aliases of master.
-- **Controller-friendly UI, with no sliders:**
-  - Exchange settings desk: four `stepper` rows (Master, Music, Effects, Ambience) plus the Sound On/Off brass button. The desk also subscribes to `sound.onChange` (fixes SQ1 §1.5).
-  - Side tab: the mute toggle plus four compact rows of `− label NN% +` stone buttons.
-  - The preview sound becomes `ui.volume_tick` (fixes SQ3 bug 2).
-- **Hint:** if the context is still suspended 5 s into the game and a gamepad is connected, show a one-time "Click or press any key to turn on sound" toast (WP4).
+- **Storage:** key `peoples-bitcoin.audio`,
+  `{ "volume": 0.5, "muted": false, "music": 0.6, "ambience": 0.7, "sfx": 0.9, "voice": 0.9 }`.
+  `volume` stays the master level, so old saves load; a save without `voice` starts Voices at its
+  Effects level. Unknown fields are kept on save; storage errors are swallowed.
+- **Controls** (`SoundControls`): `volume`, `muted`, `setVolume`, `setMuted`, `onChange`,
+  `level(channel)`, `setLevel(channel, level)`, `preview(channel)` for channels `master`, `music`,
+  `sfx` (Effects), `voice` (Voices), `ambience`. Steppers, no sliders (controller-friendly): the
+  Exchange settings desk and the side tab show Master, Music, Effects, Voices, Ambience and the
+  Sound on/off toggle. Each step unmutes and previews: `ui_volume_tick` on the channel's bus, an
+  NPC blip for Voices, and for Master a short source straight into the master gain (§8).
+- **UI sounds:** UI files call `uiSound('<trigger>')` only. `src/ui/menuSound.ts` keeps one press
+  to one sound (a button whose action already sounds plays nothing itself, a Back press silences
+  the close it causes, one press that closes two menus plays one close, hover ticks are rate
+  limited).
+- **Dialogue:** voice blips (`voice.blip.<timbre>`, the generated `sfx_npc_blip_a..d` on the voice
+  bus) released one per frame by `BlipQueue`, blips over 200 ms late dropped, cancelled on close,
+  menu or a new line. Music ducks −3 dB while the box is open (key `dialogue`) and −6 dB while a
+  blip plays (sidechain).
+- **Sound hint:** `scheduleSoundHint` shows "Click or press any key to turn on sound" once, 5 s into
+  the game, if the context is not running and a gamepad is connected.
 
 ### 2.14 Fallback and error policy
 
 | Situation | Behaviour |
 |---|---|
-| Runtime chunk not loaded yet, or its import failed | Legacy `cuesFor` → synth, exactly as today |
-| Manifest invalid | Synth-only. One DEV `console.warn` |
-| Entry is `planned` or `synth`, or its files are not in the glob map | `fallback` cue if `call.self`, else silent. No fetch |
-| Fetch or decode fails | Retry the other format once, then mark the entry `failed` and treat it like `planned`. DEV `console.warn` once per id |
-| Context missing or suspended | `play` returns false and nothing throws |
-| Any exception inside audio | Caught at the facade boundary (`try/catch` around `tick`, `frame` and `ui`) |
+| Runtime chunk not loaded yet, or its import failed | Legacy `cuesFor` → synth |
+| Manifest invalid | Synth only; one DEV `console.warn` |
+| Entry `planned`/`synth`, or files not in the URL map | `fallback` cue if `call.self`, else silent; never fetched; one DEV `console.warn` per sound id |
+| Fetch or decode fails | Other format once, then `failed` (treated like `planned`); DEV `console.warn` once per id |
+| Context missing, suspended or hidden | `play` returns false; nothing throws |
+| Exception inside audio | Caught at the facade (every entry point) and per step inside `runtime.tick`; one warning per message in `debug().errors` |
 
-There is never a `console.error`. A unit test spies on `console.error` across the loader failure paths, and the e2e smoke test enforces it in the browser.
+There is never a `console.error`; tests spy on it across the loader failure paths and the e2e smoke
+test enforces it in the browser.
 
-### 2.15 `system.ts`: the facade `main.ts` uses
+### 2.15 `system.ts` and `runtime.ts` as built
 
 ```ts
 export interface AudioSystem {
-  readonly controls: SoundControls;                 // for ExchangeSettings and the side tab
-  unlock(): void;                                   // gesture listeners; also kicks off the runtime import
-  screen(s: 'menu' | 'game'): void;                 // menu music on world select
-  attach(world: AudioWorld): void;                  // after the ZoneView exists; installs anim + ui sinks
-  startWorld(): void;                               // after the first game frame: acquire core + zone:<id>
-  intent(i: Intent): void;                          // remembers the last interact target (portal sounds)
-  tick(events: readonly SimEvent[], now: number, shots: ShotTiming): void;  // once per shown tick, after visuals
-  frame(now: number): void;                         // listener, ambience, emitters, director clock
+  readonly controls: SoundControls;
+  unlock(): void;                       // gesture: create/resume the context (starts the runtime load)
+  screen(s: 'menu' | 'game'): void;     // menu music on world select; 'game' once attached
+  attach(world: AudioAttach): void;     // after the ZoneView exists: installs the anim sink
+  startWorld(): void;                   // after the first game frame: zone scope from now on
+  intent(i: Intent): void;              // last interact target (portal sounds)
+  tick(events, now, { flight, splashDelay }): void;  // once per shown tick, after its visuals
+  frame(now: number): void;             // every drawn frame
   setPaused(paused: boolean): void;
-  ui(trigger: string): void;                        // for main.ts-only beats (low HP, kick)
-  chat(c: ChatOut): void;                           // online chat channel (PM in, trade, friends)
-  debug(): { state: MusicState; log: readonly string[]; scopes: string[]; voices: number };
+  ui(trigger: string, opts?): void;     // main.ts-only beats (low HP, kick)
+  chat(c: ChatOut, selfId?: string): void;  // online PMs, trades, friends
+  pollGamepads(): void;                 // every frame: a new pad press tries unlock() until running
+  debug(): AudioDebug;
+  contextState(): string;               // 'none' | 'suspended' | 'running' | 'interrupted' | 'closed'
+  ready(): Promise<boolean>;            // runtime loaded (tests, QA)
 }
-export interface AudioWorld {
-  state: GameState; content: Content;
-  positionOf(id: string): { x: number; y: number; z: number } | null;
-  listener(): { x: number; z: number; yawRad: number };
-}
-export interface ShotTiming { flight: ReadonlyMap<string, number>; splashDelay: number }
+// AudioAttach = AudioWorld (state, content, positionOf, listener) + online others(), meleeStrike(), selfId()
 ```
 
-`tick()` performs these steps:
-
-1. Capture `next = snapshot(state)`.
-2. Collect calls from `combatTriggers`, `messageTriggers`, `gameplayDiff(prev, next)` and `uiDiff(prev, next)`.
-3. Compute `bossBeats(events)` → `director.beat`.
-4. Compute `musicInput` → `director.update`.
-5. Play the calls.
-6. Set `prev = next`.
+- **Eager facade:** creates the engine with the saved settings and the injected `doc`; the runtime
+  load starts from `engine.onContext` (the first gesture). Calls made before the runtime is ready
+  (`attach`, `startWorld`, `screen`) are remembered and replayed, each guarded on its own.
+  `tick` before the runtime plays `cuesFor`. `?audiolog=1` is the `log` option (`main.ts` reads the
+  URL).
+- **Lazy runtime:** `createRuntime(deps)` parses the manifest (null → synth only), builds loader,
+  player, track table, music sink, director and ambience, wires the voice sidechain and acquires
+  `boot`. On `screen('menu')` it requests the title track first and pumps the director every
+  250 ms; the director enters `menu` once the title is decoded (or missing, failed or skipped by
+  the data saver), and the title plays on through the "Play offline" load until the zone music
+  crossfades in.
+- **`tick`:** snapshot → combat, message, gameplay-diff and UI-diff calls (each step guarded) →
+  dialogue duck → portal sound → boss beats → director → play the calls (`stg.*` through
+  `director.stinger`, heavy impacts duck) → keep the snapshots → copy the log.
+- **`frame`:** drain voice blips → listener → zone scope → boss preload scan (500 ms) →
+  `ambience.update` (reused frame object) → `director.update` when no tick ran this frame → log.
+- **`main.ts` wiring:** `createAudioSystem` with `browserStorage()`, `browserEngineContext`,
+  `document` and the `audiolog` flag; `audio.screen('menu')` before world select;
+  `audio.intent` in `queue`; `audio.attach(...)` then `audio.screen('game')` after the `ZoneView`;
+  `scheduleSoundHint`; `online.chat.add(c => audio.chat(c, selfId))`; `audio.ui('ui.disconnect')`
+  on kick; `audio.tick` in `handleEvents`; `audio.setPaused`, `audio.ui('ui.hp_low')`,
+  `audio.frame` and `audio.pollGamepads` in `step()`; `audio.startWorld()` after the first frame;
+  `audio` on the DEV `window.__game`.
 
 ---
 
-## 3. Music director for this game
+## 3. Music director
 
-### 3.1 Tracks and tempo
+### 3.1 Tracks (from the manifest)
 
-**Superseded by §0.1:** each track has its own tempo; see §0.1 items 3–4.
+There is no house tempo. Every `mus_*` entry carries its own tempo; the director reads it through
+`trackTableFromManifest` and cuts `loopSeconds` by the decoded length once known (§3.5).
 
-- Explore loops are 32 bars (64.0 s).
-- Combat layers are 24 bars (48.0 s).
-- Combat layers are drums plus a low pulse with **no pitched melody**, so they sit on any zone's key.
+| Track | Trigger(s) | BPM / meter / bars | Loop (s) | Status |
+|---|---|---|---|---|
+| `mus_title` | `music.menu` | 90 / 4 / 23 | 61.333 | new |
+| `mus_zone_treasury` | `music.explore.zone_treasury` | 105 / 4 / 28 | 64 | new |
+| `mus_zone_trenches` | `music.explore.zone_trenches` | 90 / 4 / 23 | 61.333 | new |
+| `mus_zone_bunker` | `music.explore.zone_bunker` | 75 / 4 / 19 | 60.8 | new |
+| `mus_zone_outside` | `music.explore.zone_outside` | 75 / 4 / 20 | 64 | new |
+| `mus_zone_academy` | `music.explore.zone_academy` | 96 / 4 / 26 | 65 | new |
+| `mus_zone_ranch` | `music.explore.zone_ranch` | 90 / 4 / 24 | 64 | new |
+| `mus_zone_hatchery` | `music.explore.zone_hatchery` | 108 / 4 / 27 | 60 | new |
+| `mus_combat_general` | `music.combat` | 120 / 4 / 23 | 46 | new |
+| `mus_combat_trenches` | `music.combat.zone_trenches` | 90 / 4 / 17 | 45.333 | new |
+| `mus_boss_sludge_mother_p1` / `_p2` | `music.boss_p1/p2.enemy_sludge_mother` | 90 / 3 / 30 · 24 | 60.007 · 48 | new · planned |
+| `mus_boss_wrongnamer_chief_p1` / `_p2` | `…enemy_wrongnamer_chief` | 128 / 4 / 32 · 24 | 60.007 · 45 | new · planned |
+| `mus_boss_captain_motion_p1` / `_p2` | `…enemy_captain_motion` | 160 / 4 / 40 · 32 | 60.007 · 48 | new · planned |
+| `mus_boss_bureau_p1` / `_p2` | inspector, corporate raider, lockdown warden, extractor | 96 / 4 / 16 · 16 | 40.007 · 40 | new · planned |
+| `mus_boss_showbiz_p1` / `_p2` | pundit, gatecrasher | 120 / 4 / 16 · 18 | 32.007 · 36 | new · planned |
+| `mus_boss_rogue_process_p1` / `_p2` | rogue process | 132 / 4 / 20 · 20 | 36.37 · 36.364 | new · planned |
+| `mus_boss_rugmancer_p1` / `_p2` | rugmancer | 108 / 4 / 16 · 16 | 35.562 · 35.556 | new · planned |
+| `mus_boss_grizz_p1` / `_p2` | grizz | 150 / 4 / 20 · 20 | 32.007 · 32 | new · planned |
 
-This is what lets a combat layer start bar-synced on top of any explore loop.
+Stingers (all on the music bus, `music` metadata, `duckMusicDb` −8): `stg_boss_intro`,
+`stg_boss_victory`, `stg_defeat`, `stg_death`, `stg_level_up`, `stg_quest_start`,
+`stg_quest_complete`, `stg_zone_discovered`, `stg_rare_drop`, `stg_the_way_out`. Lengths until
+decoded: `MUSIC.stingerLengthSec`; a sting with no `hitAtSec` hits at 2.4 s.
 
-| Track id | State | BPM / meter / bars | Mood (SQ4 §1c) |
-|---|---|---|---|
-| `mus_menu` | menu | 120 / 4 / 32 | Exchange-floor title theme |
-| `mus_explore_treasury` | explore `zone_treasury` | 120 / 4 / 32 | "Inauguration Day", a pompous cheap-synth march |
-| `mus_explore_trenches` | explore `zone_trenches` | 120 / 4 / 32 | "Trench Foot", snare + harmonium, comedic-grim |
-| `mus_explore_bunker` | explore `zone_bunker` | 120 / 4 / 32 | "Home Sweet Bunker", a lo-fi music box |
-| `mus_explore_world_out_there` | explore `zone_outside` | 120 / 4 / 32 | "First Light", airy pads + whistle |
-| `mus_explore_academy` | explore `zone_academy` | 120 / 4 / 32 | "Moonward", harpsichord/celesta/bassoon |
-| `mus_explore_ranch` | explore `zone_ranch` | 120 / 4 / 32 | "Sunday Night Ranch Show", banjo + slide |
-| `mus_explore_hatchery` | explore `zone_hatchery` | 120 / 4 / 32 | "Launchpad", a bubbly arpeggio |
-| `mus_combat_light_a` | combat layer: treasury, outside, academy, ranch, hatchery | 120 / 4 / 24 | Playful drums + pulse |
-| `mus_combat_light_b` | combat layer: trenches | 120 / 4 / 24 | Grim snare + low drone pulse |
-| `mus_boss_sludge_mother_p1` / `_p2` | boss | 90 / 3 / 30 (60 s) | "Mother of All Dumps", a 3/4 tuba + organ lullaby; p2 adds timpani + detuned brass |
-| `mus_boss_wrong_namer_chief_p1` / `_p2` | boss | 120 / 4 / 30 (60 s) | "Order! Order!", a rally march with kazoo brass; p2 adds chant percussion |
-| `mus_boss_captain_motion_p1` / `_p2` | boss | 160 / 4 / 40 (60 s) | "Maximum Motion", a galop that never resolves; p2 is busier |
-| `mus_boss_bureau_p1` / `_p2` | boss family | 120 / 4 / 24 (48 s) | Bureaucratic organ + typewriter percussion + theremin lead |
-| `mus_boss_spectacle_p1` / `_p2` | boss family | 120 / 4 / 24 (48 s) | News-desk brass, club thump, glitch synth |
-| `mus_boss_outlands_p1` / `_p2` | boss family | 120 / 4 / 24 (48 s) | Fiddle + celesta adventure, UFO-ish synth on top |
-| `stg_world_enter`, `stg_level_up`, `stg_quest_complete`, `stg_victory`, `stg_victory_boss`, `stg_defeat`, `stg_boss_intro_signature`, `stg_boss_intro_family`, `stg_escape`, `stg_barricade_open` | stingers | 4–6 s, metadata `hitAtSec` | That is 10 stingers. `stg_level_up` and `stg_quest_complete` route to the **ui bus** so they are never lost to a music volume of 0; they still duck music |
-
-Boss families:
-
-| Family | Bosses (`enemyDefId`) |
-|---|---|
-| `bureau` | `enemy_building_inspector`, `enemy_corporate_raider`, `enemy_lockdown_warden` |
-| `spectacle` | `enemy_pundit`, `enemy_gatecrasher`, `enemy_rogue_process` |
-| `outlands` | `enemy_rugmancer`, `enemy_grizz`, `enemy_extractor` |
-
-The three signature bosses (`enemy_sludge_mother`, `enemy_wrongnamer_chief`, `enemy_captain_motion`) each map to their own id. The mapping is `BOSS_MUSIC` in `musicContext.ts`, and a test checks that every `def.boss` enemy in content is mapped.
-
-**Generation rules (for the audio lead):**
-
-- p1 and p2 of each boss **must share BPM, meter and bar count**, because the phase crossfade is position-locked.
-- `process-audio.mjs` trims each loop to exactly `bars × beatsPerBar × 60/bpm` seconds.
-- If a generated loop's tempo drifts (beat check fails), set `layerSafe: false`. The director then crossfades instead of layering (§3.3).
+Only `mus_zone_trenches` and `mus_combat_trenches` share tempo and meter (90/4), so the Trenches
+is the one zone where combat **layers**; every other zone **crossfades** to `mus_combat_general`
+(120 BPM). A boss p1/p2 pair shares bpm and meter, not length.
 
 ### 3.2 States and transitions
 
-`low_health` is a **modifier flag**, not a state. It applies in `explore`, `combat`, `boss_*` and `victory`.
+Times are AudioContext seconds. "Transition point" = the next bar of the playing track at least
+0.1 s ahead, or the next beat if that bar is more than 2.5 s away (§3.5).
 
-| From | Condition | To | What happens (times on the AudioContext clock) |
+| From | Condition | To | What happens |
 |---|---|---|---|
-| (start) | `screen('menu')` + unlocked + `mus_menu` ready | `menu` | `mus_menu` fades in over 2 s |
-| `menu` | `screen('game')` | `explore` | menu fades out over 1.5 s; `stg_world_enter` (online join, or offline start); explore track starts at bar 1 when ready |
-| `explore` | `zoneChanged` / zone id differs | `explore` | old track fades over 2.5 s; new zone track from bar 1 at the next whole second; region `indoor` sets the low-pass |
-| `explore` | `combat` true for ≥ 1 tick | `combat` | combat layer starts on the **next explore bar** at bar-aligned offset, fades in over 1 bar; explore ducked −3 dB (`layerSafe:false`: explore position saved, crossfade 1.5 s to the layer track) |
-| `combat` | `combat` false for `MUSIC.combatExitMs=6000` | `explore` | layer fades out over 2 bars; duck released |
-| `explore`/`combat` | boss engaged (§3.3), first time this life, boss scope ready | `boss_intro` | music ducked to **−18 dB** over 0.3 s; `stg_boss_intro_*` + `sfx_boss_impact_deep` at once; p1 starts at bar 1 at the sting's `hitAtSec`; explore and combat sources stopped when the sting hits |
-| `boss_intro` | sting finished | `boss_p1` | intro duck released over 0.3 s; explore/combat buffers released from cache (§2.8) |
-| `explore`/`combat` | boss engaged, re-engagement within `MUSIC.bossReintroMs=30000`, or hp share already ≤ 0.5 | `boss_p1`/`boss_p2` | no intro: crossfade 1.5 s quantised to the next bar of the current track |
-| `explore`/`combat` | boss engaged but scope not ready | `combat` (held) | wait up to `LOADER.bossReadyTimeoutMs=8000`; then intro if still engaged and hp share > 0.5, else go straight to the phase |
-| `boss_p1` | boss hp share ≤ `MUSIC.phaseShare=0.5` | `boss_p2` | `sfx_boss_riser` scheduled so its end lands on the **next p1 bar** (if < riser length away, use the bar after); `sfx_boss_impact_deep` on that bar; p2 starts at the **same loop offset**, p1 fades over 0.5 s; heavy duck −4 dB 250 ms |
-| `boss_p1`/`boss_p2` | engaged boss `death` seen (delay = its flight delay) | `victory` | **final blow:** music −30 dB, ambience −20 dB, sfx enemy/world −12 dB for `MUSIC.finalBlowMs=250` from the hit time; then `sfx_boss_death_<id>` + `stg_victory_boss`; boss music fades out over 0.8 s |
-| `boss_*` | boss target null for `MUSIC.bossGraceMs=4000`, or zone changed | `explore` | crossfade 2 s to the explore track from bar 1; no sting; boss scope released |
-| `combat` | a non-boss fight ends with a kill of the last engaged enemy | `combat` → `explore` | no victory sting for trash mobs (avoids spam) |
-| `victory` | stinger ends + 1 s | `explore` | explore track (re-decoded) fades in over 3 s from bar 1 |
-| any game state | `death` of self | `defeat` | all music fades out over 1.5 s; `stg_defeat`; layers stopped; low_health off |
-| `defeat` | respawn (`dyingUntil` → null) | `explore` | explore track of the (possibly new) zone fades in over 4 s |
-| any | `screen('menu')` | `menu` | as at start |
+| `silent` | `screen('menu')`, context running, title decoded (or missing, failed, skipped) | `menu` | `mus_title` fades in over 2 s |
+| `silent`/`menu` | `screen('game')` | `explore` | everything stops over 1.5 s; the zone loop starts from bar 1 (1.5 s fade from the menu, 0.02 s from silence) |
+| `explore`/`combat`/`boss_*`/`victory` | zone id changed | `explore` | at the transition point (or the next whole second with nothing playing) the old music fades over 2.5 s (2 s from a boss) and the new loop starts from bar 1; a first visit adds `stg.zone_discovered` there; the first arrival in `zone_outside` plays `stg.the_way_out` at once and fades the loop in from silence over 6 s |
+| `explore` | the combat signal has held ≥ 1 tick (0.6 s) and earlier combat music has finished fading | `combat` | layer (same bpm and meter): starts at the transition point at explore's offset mod the layer loop, snapped to a beat, fades in over 1 bar, explore −3 dB. Otherwise: explore's offset saved, 1.5 s crossfade to the combat track |
+| `combat` | no combat signal for 6 s and no boss fight | `explore` | layer fades out over 2 bars and explore returns to 0 dB, or 1.5 s crossfade back to explore at its saved offset snapped down to a bar; no re-entry until that fade has ended |
+| `explore`/`combat` | boss engaged, scope not ready | `combat` (held) | waits up to `LOADER.bossReadyTimeoutMs` = 8 s |
+| `explore`/`combat` | boss engaged, scope ready (or 8 s waited), first engagement, hp share > 0.5 | `boss_intro` | music −18 dB over 0.3 s held until the sting hits; `stg.boss_intro`, `boss.engage.<defId>` and `boss.impact_deep` at once; p1 from bar 1 at the sting's hit time, when the old music stops. A p1 without files keeps the old music under the dip |
+| `explore`/`combat` | boss engaged within 30 s of the last engagement, or hp share ≤ 0.5 | `boss_p1`/`boss_p2` | no intro: 1.5 s crossfade at the transition point (p2 when ready, else p1 with the intensity lift) |
+| `boss_intro` | the sting's length has passed | `boss_p1` | (phase 2 reached during the intro is kept and applied next) |
+| `boss_p1` | hp share ≤ `MUSIC.phaseShare` = 0.5 | `boss_p2` | `boss.riser` timed to end on the next p1 bar at least a riser length ahead; `boss.phase_hit` and `boss.phase.<defId>` on that bar; music −4 dB for 250 ms; p2 at the p1 offset mod the p2 loop, snapped down to a p2 bar, 0.4 s equal-power crossfade. p2 missing or not decoded: p1 gets the intensity lift (high shelf +3 dB, +1.5 dB) |
+| `boss_p2` (lifted) | the p2 theme has files and is decoded | `boss_p2` | swap on the next p1 bar as above; log line `boss_p2: <id> arrived, replaces the lifted p1` |
+| `boss_*` | the engaged boss's `death` (or its "is defeated!" line) | `victory` | final blow at the hit time: music and ambience −30 dB, `sfx.enemy` and `sfx.world` −12 dB, 10 ms attack, 220 ms hold (Captain Motion 400 ms), 300 ms release; `boss.final_blow` on the hit; boss music fades 0.8 s; after the hold `boss.death.<defId>` and `stg.boss_victory`; the explore loop is prefetched |
+| `boss_*` | the boss not engaged for 4 s | `explore` | everything fades over 2 s and explore starts from bar 1; no sting; boss scope released |
+| `victory` | the sting's length + 1 s | `explore` | explore fades in over 3 s from bar 1 |
+| any game state | the player is dead | `defeat` | all music fades out over 1.5 s; `stg.defeat`; explore prefetched |
+| `defeat` | respawned | `explore` | explore of the (possibly new) zone fades in over 4 s |
+| any | `screen('menu')` | `menu` | the fight ends, all music fades over 1.5 s, title fades in |
 
-Quantisation:
-
-- `nextBar(t)`: for the track the director started at `t0` with bar length `B`, this is `t0 + ceil((t − t0)/B) × B`. If that is less than `MUSIC.quantizeMinLeadSec=0.15` away, add one bar.
-- Stingers quantise to the next **beat** of the playing track.
-- Zone and screen changes are scene cuts and are not quantised.
-
-**Low-health modifier:**
-
-- On at hp ≤ 25% of max HP (`MUSIC.lowHealthEnter`); off at ≥ 35% (`lowHealthExit`), or when dead.
-- On: music low-pass ramps to **1200 Hz** over 0.4 s, ambience −6 dB, and `sfx_heartbeat_loop` (non-positional sfx bus, −8 dB) starts.
-- Off: low-pass back to idle over 0.8 s and the heartbeat fades over 0.5 s.
-- The 30% text alarm (`LowHpWatch`) separately plays `ui.hp_low` once.
+- **Low health** (modifier in `explore`, `combat`, `boss_*`, `victory`): on below 25 % of max HP,
+  off above 30 % or when dead. On: music low-pass 1200 Hz over 0.4 s, ambience −6 dB,
+  `low_health.heartbeat` (`sfx_heartbeat_loop`, shared pack) at −8 dB, fading in over 0.2 s. Off:
+  low-pass back over 0.8 s, heartbeat fades over 0.5 s. The low-HP chat warning (30 %,
+  `UI.lowHpWarnPct`) separately plays `ui.hp_low`.
+- **Stingers from gameplay** (`stg.level_up`, `stg.quest_start`, `stg.quest_complete`) go through
+  `director.stinger`: on the next beat of the main track, or now with none.
+- **Boss beats** (`director.beat`): `heckle_shout` → music −6 dB for 4.8 s (key `heckle`), clock and
+  chant loops on; `heckle_answered`/`heckled` → duck released, loops off; `sludge_pour` → −4 dB for
+  250 ms at land time; `flee` → `boss.captain.zoom` loop on and the track's rate to 1.12 over one
+  bar (ends on `recover`, death or 40 ticks); `recover` → rate back to 1.
 
 ### 3.3 How the client detects fights, phases and health (no sim changes)
 
-All of this is computed in `musicContext.ts` from client state, which has the same shape offline and in the online replica, plus `bossBeats.ts` from events.
+All in `musicContext.ts` from client state (the same shape offline and in the online replica).
 
-| Signal | Rule | Works online because |
-|---|---|---|
-| Boss **engaged** | A live enemy (`respawnAt === null`, `hp > 0`) whose def has `boss`, and `target ∈ {PLAYER_ID, SPROTO_ID}`. With several, pick the highest def level. | `tgt` and `hp` are on the wire (SQ4 §4a). Quest bosses are private copies, so only the owner sees them |
-| Engagement start | The engaged boss instance id changes from null. An aggro bark with `speaker === def.name` in the same tick is the same beat | as above |
-| Phase 2 | `hp / def.hp ≤ 0.5` (the same threshold as `barkOnHurt` and Sludge Mother's `belowHpShare`) | `hp` on wire |
-| Boss **defeated** | A `death` event for the engaged instance id (or `message kind 'levelup'` matching `/ is defeated!/` with the boss name, as a backup) | `death` is an area event for the attacker |
-| Fight **dropped** | The engaged id goes back to null (target null, player died, zone change) for ≥ 4 s | `tgt` on wire |
-| **Combat** (non-boss) | Any live non-boss enemy targets self or own Sproto, **or** `player.action?.action === 'Attack'`, **or** an `attack`/`hitsplat` involving self in the last 4 ticks | all client-visible |
-| **Low health** | `player.hp / maxHp(player)` with the hysteresis above; off while `dyingUntil !== null` | own state |
-| Player defeat / respawn | `death` with `entityId === PLAYER_ID`; respawn when `dyingUntil` goes non-null → null | own state |
-
-**Boss beats** come from `bossBeats.ts`: message speaker and text, plus the telegraph event. Each regex is pinned by a copy-drift test that runs `src/sim/bossMechanics.ts` and `enemies.ts`.
-
-| Beat | Detection |
+| Signal | Rule |
 |---|---|
-| `adds` | `kind 'warning'`, `/ calls for backup!$/` |
-| `sludge_pour` | `telegraph` event (`kind 'sludge'`); land time = `(landsAtTick − tick) × TICK_MS` |
-| `heckle_shout` | `kind 'npc'`, speaker Wrong-Namer Chief, `/^SAY IT WITH ME/` |
-| `heckle_answered` | `kind 'game'`, `/^You call it by its name/` |
-| `heckled` | `kind 'warning'`, `/^You let the wrong name stand/` |
-| `flee` | `kind 'npc'`, speaker Captain Motion, `/^That's IT! I quit!/` |
-| `recover` | `kind 'npc'`, speaker Captain Motion, `/^Second wind!/` |
-| `resist` | `kind 'npc'` resist bark of the engaged boss, plus the weakness warning |
+| Boss engaged | A live enemy (`respawnAt === null`, `hp > 0`) whose def is a boss with a `BOSS_MUSIC` id, targeting the player or the own Sproto; with several, the highest level |
+| Phase 2 | `hp / def.hp ≤ 0.5` |
+| Boss defeated | A `death` event for the engaged id, or the `"<name> is defeated!"` line as a backup; its delay is the killing blow's landing time |
+| Combat (non-boss) | A live enemy targets the player or Sproto, or the player's action is Attack, or an attack/hitsplat involving the player in the last 4 ticks |
+| Low health | `player.hp / maxHp` with the hysteresis above; off while dying |
+| Defeat, respawn | `dyingUntil` set / back to null |
 
-### 3.4 Boss tension plans
+### 3.4 Boss beats and per-boss plans
 
-**Shared by every boss:**
+`bossBeats.ts` detects beats from this tick's chat lines (`BEAT_PATTERNS`) and the sludge
+`telegraph`; each pattern is pinned by `tests/audio-boss-beats.test.ts`, which runs the real sim.
 
-- intro (dip, sting, impact, p1 on bar 1);
-- p2 at 50% (riser into hit, locked crossfade);
-- final blow (near-silence, death SFX, `stg_victory_boss`);
-- per-family creature vocals for aggro, hurt and death;
-- `combat.resist` "tink" plus a bark on the wrong weapon.
+| Beat | Detection | Sounds (positional at the boss unless noted) |
+|---|---|---|
+| `adds` | warning `/ calls for backup!$/` | `boss.sludge.adds`, `boss.heckle.adds`, else `boss.adds` |
+| `sludge_pour` | `telegraph` event | `boss.sludge.pour` at the boss, `boss.sludge.sizzle` at the marked tiles, `boss.sludge.splat` at land time (hit or miss) |
+| `heckle_shout` | npc line of the heckle boss `/^SAY IT WITH ME/` | `boss.heckle.shout`, chant and clock loops (director) |
+| `heckle_answered` | game `/^You call it by its name/` | `boss.heckle.answered` (self) |
+| `heckled` | warning `/^You let the wrong name stand/` | `boss.heckle.heckled`, `boss.heckle.debuff` (self) |
+| `flee` | npc line of the flee boss `/^That's IT! I quit!/` | `boss.captain.flip`, `boss.captain.flee`; zoom loop and speed-up (director) |
+| `recover` | npc `/^Second wind!/` | `boss.captain.recover` |
+| `resist` | the weakness warning or the engaged boss's resist bark | `boss.resist.<defId>` → `sfx_resist_tink` |
 
-**Sludge Mother** (`enemy_sludge_mother`, Trenches 20,87; scope `boss:sludge_mother`):
+Built per boss: the shared intro (dip, sting, `sfx_boss_intro` impact, p1 on the downbeat), the p2
+riser and phase hit, the final blow and victory sting, Sludge Mother's pour/sizzle/splat, the
+Chief's heckle window and duck, the Captain's flee speed-up and 400 ms final blow. Not built (no
+code path or no files, §7): per-boss engage/resist/death one-shots for the family bosses (they
+resolve to the generic `sfx_boss_intro`, `sfx_resist_tink`, `sfx_boss_death`), the Captain's
+intro whistle and dash/root sounds, a barricade-open stinger after Sludge Mother, and her separate
+death sequence timing.
 
-- Intro: `stg_boss_intro_signature` plus a wet, deep gloop under the impact.
-- Adds (every 12 ticks, max 3): `sfx_boss_sludge_adds_pop` at her position.
-- From 50%, which is both p2 and the start of her mechanic:
-  - Each `telegraph` plays `sfx_boss_sludge_pour` at her position: a rising glug that lasts the full land time of 1.8 s. That is the tell.
-  - It also plays `sfx_boss_sludge_sizzle` at the centre of the marked tiles.
-  - At land time, `sfx_boss_sludge_splat` plays at the tile centre **whether or not it hits**, which fixes the silent miss (SQ4 §7.4). It also applies a heavy duck of −4 dB for 250 ms.
-- p2: the intense theme adds timpani.
-- Death: a long deflating gloop and drain gurgle (`sfx_boss_death_sludge_mother`), then `stg_victory_boss` and `stg_barricade_open` 1.5 s later.
+### 3.5 Quantisation and loop lengths
 
-**Wrong-Namer Chief** (`enemy_wrongnamer_chief`, Trenches 20,49; scope `boss:wrong_namer_chief`):
-
-- `heckle_shout` (every 12 ticks from tick 12):
-  - `sfx_boss_megaphone_feedback` (the tell) immediately, then `sfx_boss_megaphone_blat` and a wordless crowd chant loop (`sfx_boss_crowd_chant_loop`) at his position.
-  - Music ducks −6 dB (`key 'heckle'`) for the answer window of 8 ticks (4.8 s).
-  - `sfx_boss_clock_tick_loop` runs on the sfx bus for the window.
-- `heckle_answered`: stop the chant and clock, play `sfx_boss_gavel_order` + `sfx_crowd_hush`, release the duck. A rewarding beat.
-- `heckled`: stop the clock, play `sfx_crowd_boo_laugh`, release the duck.
-- Adds: `sfx_boss_cardboard_pop` (sockpuppets).
-- Death: the megaphone sputters out (`sfx_boss_death_wrong_namer_chief`).
-- The chant is never voiced as words; the chat text carries "$BITCON".
-
-**Captain Motion** (`enemy_captain_motion`, Trenches 20,15; scope `boss:captain_motion`):
-
-- Intro: whistle blow plus a starting-pistol crack layered with the sting.
-- While engaged, his running footsteps come from the normal `step` anim events, with an extra `sfx_boss_captain_step` override for his defId (louder and faster).
-- `flee` (at 10%):
-  - `sfx_boss_table_flip` + `sfx_boss_captain_zoom_loop`, which follows his `positionOf` each frame.
-  - The director ramps the p2 track's `playbackRate` to `MUSIC.captainFleeRate=1.12` over 1 bar: a comedic chase speed-up.
-- `recover`: `sfx_boss_slide_whistle_up` + `sfx_boss_second_wind`; the rate goes back to 1.0 over 1 bar and the zoom loop stops.
-- Death: **hard cut to silence for 400 ms** (a longer final-blow hold for him only), then `sfx_boss_death_captain_motion` (sitting-down thump and relieved exhale), then `stg_victory_boss`.
-- The flee state is not on the wire. Online it is driven by the message beats, which are, and ended by `recover`, death or a 40-tick (24 s) timeout.
-
-**Families** (scopes `boss:bureau`, `boss:spectacle`, `boss:outlands`):
-
-- Music: the shared base and intense themes, crossfaded at 50%.
-- Identity comes from cheap per-boss one-shots on engagement (layered with `stg_boss_intro_family`), on the resist beat and on death:
-
-| Boss | Engage | Resist | Death |
-|---|---|---|---|
-| Inspector Greysuit | clipboard click + rubber stamp | typewriter ding | stamp "DENIED" thud |
-| Corporate Raider | briefcase slam | cash register | ticker-tape flutter |
-| Lockdown Warden | stone grind + giant stamp | stamp | huge door slam (`sfx_boss_door_slam`) |
-| The Pundit | news-desk sting + mic feedback | mic squeal | applause-sign buzz |
-| The Plus-One | party horn + club thump | record scratch | fireworks pop (he fears explosives) |
-| Rogue Process | alarm klaxon + modem screech | error beep | shutdown whine |
-| The Rugmancer | loom clatter + rug whip | magic fizzle | unravelling "zzzip" |
-| The Grizz | cartoon roar | zipper zip (it's a costume) | costume deflate |
-| The Extractor | theremin warble + UFO hum | cash drawer "ka-ching" | UFO power-down |
-
-- Adds of the Plus-One, Rugmancer and Extractor use their family vocals and the `adds` beat.
-- **Escape payoff:** entering `zone_outside` for the first time (the `quest_way_out` finale) plays `stg_escape` instead of `stg_world_enter` and fades in `mus_explore_world_out_there` from silence over 6 s. This is the game's biggest stinger (SQ4 §5).
+- The director knows when and where it started every track: position =
+  `anchorPos + rate × (t − anchorT)`. Bar = `beatsPerBar × 60 / bpm`.
+- **Loop length:** the manifest `loopSeconds` (else `bars × bar`), cut by the decoded buffer length
+  once the loader reports it. The grid restarts at each loop; a bar in the loop's last partial
+  step (60.007 s of 2 s bars) snaps to the loop point, where the source really restarts. The music
+  sink loops each source at the same point.
+- **`transitionAt`:** the next bar ≥ 0.1 s ahead (`MUSIC.quantizeMinLeadSec`); if that is more than
+  2.5 s away (`quantizeBeatFallbackSec`), the next beat. A track with no tempo data transitions at
+  once.
+- **Fades** are equal-power (sin/cos in 8 linear segments); a stop fades from the level its
+  fade-in had reached.
 
 ---
 
-## 4. Mix: ducking, voice limits, priorities
+## 4. Mix: ducks, voice limits, priorities
 
-### 4.1 Ducking rules (attack 30 ms, release 300 ms unless stated; ducks combine by minimum)
+### 4.1 Ducks (default attack 30 ms, release 300 ms; keyed; deepest wins within a stage)
 
-| Cause | Bus(es) | Amount | Hold |
-|---|---|---|---|
-| Dialogue box open (NPC voice blips) | music | −3 dB | while open (`key 'dialogue'`) |
-| Heavy impact: explosion, sludge splat, boss phase hit, player death, door slam | music | −4 dB | 250 ms |
-| Stinger (`stg_*`) | music tracks (not the stinger itself) | −10 dB | stinger length |
-| Boss intro | music | −18 dB (0.3 s ramp) | until the sting hits |
-| Heckle answer window | music | −6 dB | 4.8 s or until answered |
-| Final blow | music / ambience / sfx enemy+world | −30 / −20 / −12 dB | 250 ms (Captain: 400 ms) |
-| Combat state | ambience | −3 dB | while in combat |
-| Boss state | ambience | −6 dB | while `boss_*` |
-| Low health | ambience; music low-pass 1200 Hz | −6 dB | while flagged |
-| Paused (offline menu or desk) | music, ambience; music low-pass 800 Hz | −10 dB | while paused |
-| Tab hidden | master | → 0, then `suspend()` | while hidden |
-| UI | none | never ducked | n/a |
+Music has **two duck stages in series**: the engine's music-bus duck node, and the music sink's
+`tracks` gain (stingers go to the music bus directly, so a stinger is never under its own duck).
+Each stage takes the minimum of its active ducks. See §8 for the consequence.
+
+| Cause | Target | Amount | Hold | Stage / key |
+|---|---|---|---|---|
+| Voice bus active (blips) | music | −6 dB | while active + 250 ms | engine `voice` |
+| Dialogue box open | music | −3 dB | while open | engine `dialogue` |
+| Heavy impact (trigger list, §2.4) | music | −4 dB | 250 ms | engine `heavy_impact` |
+| Pause (offline menu or desk) | music / ambience | −8 / −10 dB, low-pass 900 Hz | while paused | engine `pause` |
+| Stinger | music tracks | −8 dB, 50 ms attack, 500 ms release | the stinger's length | sink `stinger:<id>` |
+| Boss intro | music tracks | −18 dB, 0.3 s ramps | until the sting hits | sink `boss_intro` |
+| Heckle window | music tracks | −6 dB | 4.8 s or until answered | sink `heckle` |
+| Sludge splat, phase hit | music tracks | −4 dB | 250 ms | sink `splat`, `impact` |
+| Indoor region | music tracks | −3 dB, low-pass 1800 Hz, 1.5 s ramps | while indoor | sink `indoor` |
+| Final blow | music tracks / ambience / `sfx.enemy` + `sfx.world` | −30 / −30 / −12 dB; 10 ms, 220 ms hold (Captain 400), 300 ms | | sink / engine `final_blow` |
+| Combat, boss, low health | ambience | −3 / −6 / −6 dB | while in that state | engine `combat`, `boss`, `low_health` |
+| Low health | music low-pass | 1200 Hz | while flagged | director → engine |
+| Tab hidden | master | → 0 over 50 ms, then suspend | while hidden | engine |
+| UI | none | never ducked | | |
 
 ### 4.2 Voice limits
 
 | Pool | Cap | Notes |
 |---|---|---|
-| Global | 48 | Hard limit on started sources |
-| music bus | 4 | 2 tracks crossfading + layer + stinger |
-| ambience bus | 12 | 2 beds crossfading, ≤ 8 emitters, 2 idle vocals |
-| sfx bus | 32 | |
-| ↳ group `player` | 10 | own attacks, hurt, footsteps, skilling, items |
-| ↳ group `enemy` | 12 | creatures, others' combat; creature vocals ≤ 6 of these |
-| ↳ group `boss` | 6 | boss mechanics and vocals |
-| ↳ group `world` | 8 | world one-shots, others' footsteps, loot, respawns |
-| ui bus | 8 | |
-| voice bus | 4 | dialogue blips (one speaker at a time) |
-| Per sound | `maxInstances` (default 4) | footsteps 6; `sfx_wpn_minigun_fire` 3 (speed 1); UI clicks 2; loops 1 per emitter instance |
+| Global | 32 | lowest priority, then oldest, stolen first |
+| music / ambience / sfx / ui / voice bus | 4 / 12 / 32 / 8 / 4 | music tracks themselves are built by the sink, outside the voice manager |
+| sfx groups player / enemy / boss / world | 10 / 12 / 6 / 8 | |
+| Creature vocals | 6 | inside the enemy group |
+| Per sound | manifest `maxInstances` (default 4; footsteps 6, minigun 3, UI clicks 2) | |
 | HRTF panners | 8 | further spatial voices use equalpower |
 
-### 4.3 Priorities (higher wins; steal oldest at ≤ new priority)
+### 4.3 Priorities (`VOICES.priority`; higher wins)
 
 | Priority | What |
 |---|---|
-| 100 | stingers (music bus, own cap) |
-| 90 | boss attacks, mechanics, vocals, death |
-| 80 | local player: attacks, impacts they cause, hurt, death, level-up |
+| 100 | stingers |
+| 90 | boss attacks, mechanics, vocals, the shared boss pack |
+| 80 | the local player's attacks, impacts, hurt, death |
 | 70 | UI first press; own Sproto special |
-| 60 | enemies engaged with self or own Sproto; their attacks and vocals |
-| 50 | own Sproto combat; skilling strikes; items |
+| 60 | enemies engaged with the player or Sproto |
+| 50 | own Sproto combat, skilling strikes, items |
 | 40 | others' combat (online), unengaged enemies |
-| 30 | others' footsteps, idle vocals, world one-shots, respawn squelch |
-| 20 | UI repeats (same id within 150 ms), gamepad focus ticks |
+| 30 | others' footsteps, idle vocals, world one-shots |
+| 20 | UI repeats (same id within 150 ms) |
 
-A positional sound more than 12 tiles away loses 10 priority. Sounds beyond 20 tiles are never started.
+A positional sound more than 12 tiles away loses 10; beyond 20 tiles it never starts.
 
 ---
 
@@ -818,530 +736,222 @@ A positional sound more than 12 tiles away loses 10 priority. Sounds beyond 20 t
 
 ### 5.1 Rules
 
-- **The first game frame never waits on audio.**
-  - No `await` on audio anywhere in boot.
-  - No audio fetch or runtime-chunk request before the first user gesture or the first game frame, whichever comes first.
-  - Re-measure the documented cold-boot numbers (30 requests / 2.55 MB to first frame; 48 / 3.90 MB in all; CHANGELOG.md:173) with the CLAUDE_HANDOFF_STATUS.md method and report old and new in the PR and CHANGELOG.
-- **Main chunk growth from eager audio code: ≤ 15 KB minified.** That covers the facade, engine bus graph, settings, synth, `uiSound`, catalog names and `animEvents`. Everything else is in the lazy runtime chunk, which must be **≤ 120 KB minified / ≤ 40 KB gzip including the manifest**. Report both from `vite build` output.
-- **Formats:** `.ogg` (Opus) + `.m4a` (AAC) only, at the AUDIO_SPEC §6 bitrates. Never `.opus`, `.webm` or `.wav`, which Caddy does not cache as hashed media. Flag to the hub owner that Cloudflare probably does not cache `.m4a` by default (SQ1 §3.2).
+- The first game frame never waits on audio: no `await` on audio in boot, no audio request before
+  the first gesture (e2e smoke test).
+- Formats: `.ogg` (Opus) + `.m4a` (AAC) only, at the AUDIO_SPEC §6 bitrates; never `.opus`, `.webm`
+  or `.wav`. Cloudflare probably does not cache `.m4a` by default (SQ1 §3.2; flagged to the hub
+  owner).
+- Main chunk growth, runtime chunk size and cold-boot numbers are measured with `npm run build` and
+  the CLAUDE_HANDOFF_STATUS.md method and reported in CHANGELOG.md.
+- Loudness, peaks, leading silence and loop seams: `npm run audio:check` (needs ffmpeg and the
+  audio-overhaul toolkit; outside CI).
 
-### 5.2 Estimated transfer per scope (`.ogg`; Safari's `.m4a` is about 1.3×)
+### 5.2 Transfer budgets (`.ogg`; `LOADER.budgets`, checked by `tests/audio-assets.test.ts`)
 
-Basis:
+The test splits `boot` into the rows it stands for: `ui` (ui/shop ids), `menu` (`mus_title`),
+`combat:general` and `core` (the rest); a zone's own combat track is a `combat:<zone>` row.
 
-- music: 96 kbps ≈ 12 KB/s;
-- ambience beds: 80 kbps ≈ 10 KB/s;
-- SFX and UI: 64 kbps mono ≈ 8 KB/s plus about 1 KB container each.
+| Row | Budget | Measured 2026-12-14 |
+|---|---|---|
+| `ui` | 200 KB | 0.176 MB |
+| `menu` | 850 KB | 0.779 MB |
+| `core` | 2.2 MB (raised from 800 KB: the sound map put 186 sfx/voice ids and 9 stingers in boot) | 1.821 MB |
+| `zone:<id>` | 2.5 MB | 1.149 (bunker) – 1.998 MB (treasury) |
+| `combat:<id>` | 650 KB | 0.570 (general), 0.572 MB (trenches) |
+| `boss:<signature>` (sludge, chief, captain) | 1.8 MB | 0.716–0.884 MB (p2 missing) |
+| `boss:<family>` | 1.5 MB | 0.402–0.576 MB (p2 missing) |
+| Any single file | 1.0 MB `.ogg`, 1.3 MB `.m4a` | 0.918 MB (`mus_zone_outside`) |
+| All `.ogg` / all `.m4a` | 24 MB / 30 MB | 18.83 / 24.49 MB |
 
-| Scope | Contents | Estimate | Budget (test) |
-|---|---|---|---|
-| `ui` | ~45 UI/shop sounds × ~0.25 s | ~140 KB | **≤ 200 KB** |
-| `menu` | `mus_menu` 64 s | ~780 KB | **≤ 850 KB** |
-| `core` | 28 footsteps, ~25 weapon/impact files, ~10 hurt/death/poof, ~15 items, ~20 skilling, ~15 Sproto, heartbeat, 5 core stingers | ~700 KB | **≤ 800 KB** |
-| `zone:<id>` (largest: treasury, trenches, academy) | explore 64 s (780 KB) + 1–3 beds (250 KB each) + ≤ 6 emitter loops (~80 KB) + creature families (~200 KB) | 1.3–2.3 MB | **≤ 2.5 MB** |
-| `combat:a` / `combat:b` | one 48 s layer | ~590 KB | **≤ 650 KB** |
-| `boss:<signature>` | p1 + p2 (120 s) + ~10 boss SFX + intro sting | ~1.6 MB | **≤ 1.8 MB** |
-| `boss:<family>` | p1 + p2 (96 s) + per-boss one-shots | ~1.3 MB | **≤ 1.5 MB** |
-| Any single file | n/a | n/a | **≤ 1.0 MB** |
-| All `.ogg` in the repo | ≈ 16 MB music + 4 MB ambience + 1.5 MB SFX/UI | ~21 MB | **≤ 24 MB** (`.m4a` ≤ 30 MB) |
+The test also checks `.ogg`/`.m4a` pairs and magic bytes (`OggS` + `OpusHead`, `ftyp`), no audio
+under `public/` and no file outside `src/assets/audio/{music,ambience,sfx,ui}`.
 
-- A typical first offline session (world select → Treasury, no boss) fetches ui + menu + core + `zone:zone_treasury` + `combat:a` ≈ **4.4 MB**, all after the first gesture or frame, streamed in priority order. Beds and SFX are usable within about 1 s on broadband; music follows.
-- `dist/` grows from 9.4 MB to about 58 MB with both formats. That has no effect on boot.
-- **Decoded memory:** cap 300 stereo-seconds (≈110 MB at 48 kHz). Boss fights peak at about 45 MB of decoded music because explore and combat are released (§2.8).
-- **New budget checks**, all in `tests/audio-assets.test.ts`:
-  - per-scope byte budgets (above);
-  - single-file cap;
-  - total caps;
-  - every `.ogg` has a `.m4a` sibling;
-  - no audio under `public/`;
-  - `.ogg` starts with `OggS` and contains `OpusHead`; `.m4a` has `ftyp`.
-- Loudness and peak checks run outside CI with `npm run audio:check`, a new script: `node ~/games/audio-overhaul/scripts/process-audio.mjs --check src/assets/audio`. CI has no ffmpeg.
+**Decoded memory:** cap 300 stereo-equivalent seconds (about 110 MB at 48 kHz float). `boot` alone
+decodes about 229 s, so the LRU may evict idle loops of acquired scopes (§2.8).
 
 ---
 
-## 6. Implementation plan: work packages
+## 6. Work packages and passes (all done)
 
-**Order:** P0 (one agent, short) → WP1–WP5 in parallel → WP6 (integration).
-
-- **File ownership:** no two packages edit the same file. After P0, `config.ts`, `types.ts`, `catalog.ts`, `uiSound.ts`, `sound_manifest.json` and `src/render/animEvents.ts` are **frozen** until WP6.
-- **New tunables:** a package that needs one declares it as a top-of-module `const` marked `// TODO(config)`, and WP6 moves it into `config.ts`.
-- **New triggers:** a package adds the name to its own `catalog.*.ts` and lists it in its PR, and WP6 adds the `planned` manifest entry.
-- **Shared rules:**
-  - Every package runs `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
-  - Every package confirms `node scripts/simHash.mjs` still gives `45f424b68f4e75ba`, and that no file under `src/sim`, `src/server`, `src/config`, `src/data` or `src/net/protocol.ts` changed.
-  - Branches are named `claude/audio-<wp>`.
-
-### P0: contracts (first, serial)
-
-Files:
-
-- `src/audio/config.ts`: add `MIX`, `VOICES`, `VARIATION`, `SPATIAL`, `LOADER`, `MUSIC`, `AMBIENCE`, `TIMING` with every number in §2–§4.
-- `src/audio/types.ts`.
-- `src/audio/catalog.ts` with empty `catalog.gameplay.ts`, `catalog.ui.ts` and `catalog.music.ts` stubs, each containing its Appendix A list.
-- `src/audio/uiSound.ts`.
-- `src/audio/sound_manifest.json`: one `planned` entry per sound id in Appendix A, with bus, group, scope, priority, triggers, fallback and music metadata.
-- `src/render/animEvents.ts`.
-- `src/ui/settings.ts`: **interface only**; add the optional `level`, `setLevel` and `preview(channel?)` to `SoundControls`.
-- `tests/audioFakes.ts`: a fake AudioContext with gain, oscillator, buffer source, panner, biquad, compressor, listener (both APIs), `decodeAudioData`, `suspend`/`resume`/`close`, and param automation that records `setValueAtTime`, `setTargetAtTime` and `linearRamp`/`exponentialRampToValueAtTime`. Also a memory store and a fake doc.
-
-Done when typecheck passes and nothing changes at runtime.
-
-### WP1: engine core, loader, manifest, settings
-
-Files:
-
-- `src/audio/engine.ts`, `voices.ts`, `spatial.ts`, `player.ts`, `loader.ts`, `manifest.ts`, `settings.ts` (new);
-- `src/audio/sfx.ts` (refactor: synth into a destination node; settings moved out);
-- `tests/audio-engine.test.ts`, `tests/audio-loader.test.ts`, `tests/audio-settings.test.ts`;
-- `package.json`, **only** to add `"audio:check"`.
-
-Tests:
-
-- **engine:**
-  - bus graph and limiter params;
-  - squared level curve and ramps;
-  - mute;
-  - unlock creates the context once and resumes `suspended`/`interrupted`;
-  - visibility hidden → ramp to 0 then suspend, visible → resume and ramp;
-  - duck combination by minimum and `key` replacement;
-  - pause ducks plus the low-pass.
-- **voices:**
-  - per-sound, group, bus and global caps;
-  - steal-oldest at ≤ priority and drop otherwise;
-  - same-id gap;
-  - distance cull and the priority penalty;
-  - a shuffle bag never repeats across 1,000 plays (seeded rand);
-  - jitter within ±pitch and ±1.5 dB.
-- **spatial:** HRTF vs equalpower selection and the HRTF cap; listener `positionX` path vs the `setPosition` fallback.
-- **loader:**
-  - glob key normalisation;
-  - ogg/m4a choice and retry;
-  - a missing file never fetches and falls back;
-  - fetch and decode failures resolve `false`, with a `console.error` spy never called;
-  - scope ref-count and grace unload;
-  - LRU cap respects playing and acquired buffers;
-  - at most 4 parallel fetches;
-  - bytes held until the context exists;
-  - `saveData` skips music and beds.
-- **manifest:** the real `sound_manifest.json` parses; duplicate id or trigger → `null`; hierarchical resolution; prefix/bus mismatch → `null`.
-- **settings:** see the `tests/audio.test.ts` migration below.
-
-### WP2: music director and ambience
-
-Files:
-
-- `src/audio/director.ts`, `musicContext.ts`, `bossBeats.ts`, `musicSink.ts`, `regions.ts`, `emitters.ts`, `ambience.ts`, `catalog.music.ts`;
-- `tests/audio-director.test.ts`, `tests/audio-music-context.test.ts`, `tests/audio-boss-beats.test.ts`, `tests/audio-ambience.test.ts`.
-
-Tests:
-
-- **director (AUDIO_SPEC §8), with a fake clock and a recording sink:**
-  - the scenario `menu → explore → combat → explore → boss_intro → boss_p1 → boss_p2 → victory → explore` emits these track changes in order: the −18 dB intro duck, the sting and impact at the same time, p1 at the sting's `hitAtSec`, a riser whose end equals a p1 bar boundary, p2 with the same loop offset, the final-blow duck then `stg_victory_boss`, explore back from bar 1.
-  - every quantised `at` sits on a bar or beat boundary of the playing track (±1 ms);
-  - the combat layer start offset is bar-aligned; with `layerSafe:false` it crossfades instead;
-  - grace: a target drop shorter than 4 s keeps boss music, longer falls back to explore with no sting;
-  - re-engagement within 30 s skips the intro;
-  - a boss scope that is not ready holds `combat`, then plays the intro or goes straight to the phase;
-  - defeat and respawn;
-  - zone change crossfade;
-  - low-health enter at 25% and exit at 35%: low-pass 1200 and heartbeat on, then both off;
-  - Captain flee and recover rate commands;
-  - heckle duck on and off;
-  - the `log` strings.
-- **musicContext:** built with `tests/helpers.ts` / `worldHelpers.ts`.
-  - engaged when `target` is `'player'` or `'sproto'`; not when dead or `respawnAt` is set;
-  - highest-level boss wins;
-  - phase at exactly 0.5;
-  - combat hysteresis;
-  - `BOSS_MUSIC` maps every `def.boss` enemy in `loadContent()`.
-- **bossBeats copy drift:** run the real Sludge telegraph, heckle shout, answer and fail, Captain flee and recover, and adds via the sim (as `tests/boss-mechanics.test.ts` does). Assert each beat is detected from the produced events.
-- **ambience:**
-  - every region rect lies inside its zone's tile bounds;
-  - region lookup with hysteresis;
-  - every `EMITTERS` key exists in `content.objects` (or bunker `builds`);
-  - emitter on/off radii and the nearest-8 cap;
-  - water clusters ≤ 4 per zone;
-  - idle-vocal timer bounds and the cap of 2.
-
-### WP3: gameplay triggers and render animation hooks
-
-Files:
-
-- `src/audio/triggers.ts`, `messageTriggers.ts`, `stateDiff.ts`, `creatures.ts`, `weapons.ts`, `surfaces.ts`, `animSounds.ts`, `catalog.gameplay.ts`;
-- `src/render/entities.ts` (emit `AnimEvent`s; `drive()` gets the entity id; `workOf()` also returns `skillId`);
-- `src/render/animate.ts` (export the timing constants listed in §2.2; no pose changes);
-- `tests/audio-triggers.test.ts`, `tests/audio-gameplay-messages.test.ts`, `tests/audio-anim-events.test.ts`.
-
-Tests:
-
-- **triggers:**
-  - timing: gun fire at 0; melee swing at 182 and impact at 286; unarmed at 156; blob lunge at 260; ranged impact = flight; rock = flight including the 208 ms release; splash = `splashDelay`; body fall = delay + 450;
-  - heavy hurt +3 dB at ≥ 20%;
-  - others' and enemies' combat produce **positional** calls at priority 40/60;
-  - every weapon in `items.json` resolves to a fire or swing family;
-  - every enemy def maps to a creature family;
-  - every walkable terrain id maps to a surface;
-  - `teleport` → `world.teleport.cast`.
-- **gameplay messages (copy drift, via the real sim):**
-  - Mining, Fundraising and Lobbying success, and the unpaid-favor warning;
-  - spin success and fail;
-  - eat and drink;
-  - out of ammo;
-  - loot coins;
-  - barricade squeeze and a locked portal;
-  - "calls for backup!".
-- **anim events:**
-  - `footfallsBetween` counts one footfall per tile (walk and run) for legs, `walk` and `hop`, and zero for `float`;
-  - `crossed()` fires once per swing period at u=0.78 and once per hammer period at 0.75;
-  - an `EntityRenderer` with a fake sink emits `snap` on a teleport-sized move. Use the existing render test patterns (`tests/gait.test.ts`, `tests/animate-swing.test.ts`).
-- Also run `tests/animate-swing.test.ts`, `tests/gait.test.ts` and `tests/projectile-origin.test.ts`; they must stay green unchanged.
-
-### WP4: UI hooks, settings UI, voice blips
-
-Files:
-
-- new: `src/audio/uiTriggers.ts`, `voiceBlips.ts`, `catalog.ui.ts`;
-- `src/ui/exchangeDesk.ts`: `brassButton` plays `ui.button` (an optional `sound` arg, `false` to suppress); four channel steppers; subscribe to `sound.onChange`;
-- `src/ui/settings.ts`: the per-channel rows;
-- `src/ui/overlay.ts`: `ui.menu_open`/`ui.menu_close`/`ui.back`;
-- `src/ui/sidepanel.ts`: `ui.tab` after the early return;
-- `src/ui/contextmenu.ts`;
-- `src/ui/dialogue.ts`: open, next, options, choose, close, voice blips;
-- `src/ui/bank.ts`, `terminal.ts`, `exchange.ts`, `trade.ts`, `inventory.ts`, `tabs.ts`, `quickchat.ts`, `pausemenu.ts`, `controlsScreen.ts`, `fullscreen.ts`, `hud.ts`;
-- `src/game/onlineExchange.ts` (`shop.exchange_complete` / `shop.denied`);
-- `src/game/online.ts` (join ok or failed);
-- `tests/audio-ui.test.ts`, `tests/audio-voice.test.ts`.
-
-Implement SQ3 §4's P1 list first, then the P2 rows. UI files call `uiSound('<trigger>')` only, and never import the engine. Changes made through these hooks:
-
-- buy and sell split into `shop.buy` / `shop.sell`;
-- the preview becomes `ui.volume_tick`;
-- interface open and close come from the `uiDiff` snapshot (bank, terminal, exchange, build);
-- quest start and step come from the `player.quests` diff;
-- the error allow-list covers "I can't reach that!", full inventory or bank, level requirements, and not enough Tickets → `shop.denied`;
-- online chat: `pm_in` → `ui.chat_pm_in`, trade request, completed and declined, friend login and logout;
-- a `ui.disconnect` hook is exported for WP6.
-
-Tests:
-
-- **`uiDiff`:** open/close per interface kind; quest start vs step; wallet gain only on a whole-Ticket increase; no sound for re-selecting the same tab or for the initial select (a DOM-free test of `SidePanel` logic where feasible).
-- **Error allow-list:** copy drift through the real sim's `terminal.ts`, `bank.ts` and `tick.ts` messages.
-- **`ChatOut` mapping.**
-- **Voice blips:** deterministic timbre per NPC id; syllable count bounded by text length (≤ 12 blips per line); peak gain ≤ 0.2; the President parody has its own timbre. Synth only: assert that no file id is used.
-
-### WP5: cross-cutting tests and e2e
-
-Files: `tests/audio.test.ts` (migration), `tests/audio-coverage.test.ts`, `tests/audio-assets.test.ts`, `e2e/smoke.spec.ts`.
-
-- **`tests/audio-coverage.test.ts` (AUDIO_SPEC §8 coverage):**
-  - every manifest entry with status `new` or `existing` lists files that exist under `src/assets/audio`;
-  - `planned`/`synth` entries list none, or only files that exist;
-  - every name in `TRIGGERS` resolves to an entry or is in `IGNORED_TRIGGERS`;
-  - every content-derived trigger resolves: `combat.fire.<weapon>` for each gun or staff, `combat.swing.<weapon>` for each melee weapon, `creature.<state>.<family>.<defId>` for each enemy, `step.<surface>` for each walkable terrain, `amb` beds for each zone and region, emitters, and a boss scope for every `def.boss`;
-  - every `fallback` is a `CueId`;
-  - every id matches `^(ui|shop|sfx|amb|mus|stg)_[a-z0-9_]+$` and its bus matches the prefix (with the `stg_level_up`/`stg_quest_complete` → ui exception);
-  - `mus_*` entries have `music` metadata, and each boss's p1/p2 share bpm, meter and bars.
-- **`tests/audio-assets.test.ts` (asset QA, node fs):** the §5.2 scope budgets, the single-file cap and total caps, `.ogg`/`.m4a` pairs and magic bytes, no `public/` audio, no file outside `src/assets/audio/{music,ambience,sfx,ui}`. It passes trivially while every entry is `planned`. Loudness, peaks, loop seam and leading silence run through `npm run audio:check` outside CI.
-- **`e2e/smoke.spec.ts`:**
-  - record `.ogg`/`.m4a` requests and the `runtime` chunk request, and assert none happen before the first user click;
-  - after the offline boot click and the zone change, `window.__game.audio.debug().log` contains an `explore` entry for each zone visited;
-  - the existing no-`console.error` and no-`pageerror` checks stay;
-  - report e2e separately, since CI does not run it.
-
-**How `tests/audio.test.ts` changes** (WP5 owns the edit; it keeps the 9 tests' intent):
-
-| # | Today | After |
+| Package | What | Commit(s) |
 |---|---|---|
-| 1 | `cuesFor` hits/misses/wounds | **unchanged** (`cuesFor` stays as the pre-runtime path) |
-| 2 | "stays quiet for other players' and Sprotos' fights" → `[]` | **unchanged for `cuesFor`**. The rename is a comment only: "the legacy synth path stays quiet for others". The new positional behaviour is asserted in `tests/audio-triggers.test.ts`. **This is the intended behaviour change, called out in DECISIONS.md** |
-| 3 | mine/levelUp/quest/purchase/death once each | **unchanged** |
-| 4 | every `CUES` note gain ≤ 0.25, end ≤ 1.2 s, freq > 20 | **unchanged** |
-| 5 | `Sfx` silent until unlock, then one oscillator per note | rewritten against `AudioEngine` + `Sfx(engine)`: silent before `engine.unlock()`; then `sfx.play('levelUp', 'ui')` starts `CUES.levelUp.length` oscillators connected to the ui bus |
-| 6 | suspended context resumed once on unlock | moved to `AudioEngine.unlock()`; the same assertion, plus `interrupted` |
-| 7 | 70 ms same-cue gap with an injected clock | **unchanged semantics** on `Sfx` (clock injection kept) |
-| 8 | master gain `.value` = volume; mute → 0; clamps; persists `{volume:0.3, muted:false}` | Gains now ramp, so the assertion reads the fake param's last `setTargetAtTime` target on `engine.bus('master')`, which equals `level²` (0.25 at the default 0.5). Mute → target 0; clamps unchanged. Persistence expects `{ volume: 0.3, muted: false, music: MIX.defaults.music, ambience: MIX.defaults.ambience, sfx: MIX.defaults.sfx }`. **New:** a legacy `{"volume":0.4,"muted":true}` loads with defaults filled in, and the saved JSON still has top-level `volume` and `muted` |
-| 9 | no Web Audio → play false; broken storage and bad JSON → defaults | same, with full default objects |
+| Sound QA audit, sound map, prompts | `SOUND_QA.md`, 276-id map, prompts, regions | `03d1748`, `81be04d`, `53f65c2` |
+| Generation | 222 sounds, 81 then `planned` (ElevenLabs daily limit) | `ae62019`, `598d360` |
+| P0 contracts | config, types, catalogue, manifest triggers, fakes | `d62b270` |
+| WP1 engine core | engine, voices, spatial, player, loader, manifest, settings, `audio:check` | `1c27bb5` |
+| WP2 music and ambience | director, music context, boss beats, sink, regions, emitters, ambience | `9179ea0` |
+| WP3 gameplay triggers | triggers, message triggers, state diff, animation beats | `e9b2098` |
+| WP4 UI | UI hooks, channel settings, voice blips | `834ff17` |
+| WP5 tests | coverage, asset budget, e2e checks; `audio.test.ts` migration | `d5e5ee8`, `caebfff` |
+| WP6 integration | facade, lazy runtime, `main.ts`, config moves, docs | `d3b0448` |
+| Pass: settings + UI | blip queue, press-sound dedupe, sound hint | `ae8e605` |
+| Pass: spatial + ambience | handedness tests, listener dedupe, emitter caps, loop retry, shells, no per-frame allocations | `02f455b` |
+| Pass: mixer + engine | robust resume/suspend, voice sidechain, heavy-impact duck, allocation-free admission | `2f2ea3e` |
+| Pass: code quality + player | gain pool, loop lifecycle, variation on every path, trigger mappers | `e45e309`, `5a0f31f` |
+| Pass: mixer §9 | limiter knee 0, hidden/visible fades, pause values, cap 32, `minGapMs`, stinger and final-blow values | `446d258` |
+| Shared generic pack | riser, intro impact, phase hit, heartbeat loop (`status: existing`) | `9e6ac6f` |
+| Pass: spatial | panner pool | `e20249b` |
+| Prompts | the 27 planned ids that had none (29 files) | `9cbea68`, `582a132` |
+| Pass: robustness + integration | LRU with acquired scopes, menu music, pad unlock, audio log | `2aac581` |
+| Pass: director | §9 timing, real loop lengths, combat hysteresis, p2 auto-upgrade, boss-era eviction, prefetch | `7d819c4`, `0a86fb1` |
+| iOS + kill timing | resume after an iOS interruption; kill timing never throws into the game loop | `215b5a5` |
+| Voices level | Voices channel (old saves start at Effects) | `29bbafc` |
+| Leftovers | last `TODO(config)`s moved, prefetch command, structured log, stinger duck −8 in the manifest | `2806688` |
 
-`fakeContext()` moves to `tests/audioFakes.ts` (P0). `memoryStore()` moves with it.
-
-### WP6: integration (the only package that edits `src/main.ts`)
-
-Files:
-
-- `src/audio/system.ts`, `src/audio/runtime.ts`;
-- `src/main.ts`;
-- `DECISIONS.md`, `README.md`, `TODO.md`, `CHANGELOG.md`;
-- moves every `TODO(config)` constant into `config.ts`;
-- adds `planned` manifest entries for any new triggers the packages listed;
-- `tests/audio-system.test.ts`: pre-runtime → `cuesFor` path; runtime path; exceptions inside triggers never escape `tick`, `frame` or `ui`.
-
-`main.ts` integration points (line numbers at `d3f0cdc`):
-
-1. **Imports, L61-63:** replace the `AUDIO`/`cuesFor`/`Sfx` imports with `import { createAudioSystem } from './audio/system'` and `browserAudioContext` (still exported from `sfx.ts` or moved to `engine.ts`).
-2. **L172-200:**
-   - `const audio = createAudioSystem({ storage: browserStorage(), makeContext: browserAudioContext, doc: document })`;
-   - the unlock listeners call `audio.unlock()` (pointerdown and keydown capture, plus `gamepadconnected`);
-   - `const sound = audio.controls`.
-   - `ExchangeSettings` is unchanged except that it receives the new controls.
-3. **Before `chooseOnline` (L209):** `audio.screen('menu')`.
-4. **Queue, L229:** inside `queue`, call `audio.intent(intent)` before `driver.queue`.
-5. **After the `ZoneView` is created (L296):**
-
-   ```ts
-   audio.attach({
-     state,
-     content,
-     positionOf: (id) => view.entities.positionOf(id),
-     listener: () => ({
-       x: view.entities.playerPosition.x,
-       z: view.entities.playerPosition.z,
-       yawRad: cam.yawRad,
-     }),
-   })
-   ```
-
-   The closure over `let view` keeps it correct across zone rebuilds. Then `audio.screen('game')`.
-6. **Online, L564:** add `online.chat.add((c) => audio.chat(c))`. **L577:** in the `kicked` handler, also call `audio.ui('ui.disconnect')`.
-7. **`handleEvents`, L1032-1155:**
-   - **delete L1038** (`for (const cue of cuesFor(events)) sfx.play(cue);`);
-   - after the `switch` loop, before `hub.checkpoint`, add `audio.tick(events, now, { flight, splashDelay })`. `flight` and `splashDelay` are already in scope.
-8. **`step()`, L1207:** before the early return, call `audio.setPaused(frozen || pauseClock.paused)`. After `cam.update(...)` (L1254-1258), call `audio.frame(now)`.
-9. **Low-HP block, L1218-1222:** add `audio.ui('ui.hp_low')`.
-10. **After `requestAnimationFrame(frame)` (L1361):** `audio.startWorld()`, which acquires `core` and `zone:<id>` and the combat scope.
-11. **DEV `__game`, L1175-1197:** add `audio` (for the e2e `debug()`).
-
-`visibilitychange` and the iOS interruption are handled inside the engine, so `main.ts` needs nothing for them.
-
-**Docs (WP6):**
-
-- **DECISIONS.md:**
-  - layered eager/lazy audio;
-  - manifest location and the `planned` status;
-  - hierarchical triggers;
-  - others now audible, positionally (reverses "only the local player");
-  - listener at the player with camera yaw;
-  - house tempo 120 BPM and layer-safe combat;
-  - no `audioSession` override;
-  - fetch + decode (no media-element streaming, because Caddy forces 200 on Range);
-  - the copy-drift test rule for every message regex.
-- **README:** sound section.
-- **TODO:** Phase 6 music done; Appendix B follow-ups.
-- **CHANGELOG:** old and new boot numbers, chunk sizes, dist size.
-
-### Priority order inside the packages (if time is short)
-
-1. P0, WP1 (engine, settings, loader, player), WP6 skeleton (`tick` → triggers with fallback). That alone fixes P1, P3 and P4 with synth fallbacks.
-2. WP3 combat timing and creature positional calls, plus footsteps.
-3. WP2 director explore/zone, then boss states, then the low-health modifier.
-4. WP4 P1 UI list.
-5. WP2 ambience beds, then emitters.
-6. WP4 P2/P3 UI, voice blips.
+Rules that held for every package: edit only owned files; `src/sim`, `src/server`, `src/config`,
+`src/data` and `src/net/protocol.ts` untouched; `node scripts/simHash.mjs` = `45f424b68f4e75ba`;
+lint, the three `tsc` configs, `npm test` and `npm run build` pass.
 
 ---
 
-## Appendix A: trigger catalogue (P0 seeds the manifest from this)
+## 7. Spec coverage
 
-Format: `trigger` → `sound id` (bus/group, scope, notes). `<x>` marks a hierarchical family (resolution §2.7).
+Every requirement of `AUDIO_SPEC.md`, section by section. **Built** = in the code and tested;
+**Partial** = built with a gap; **Not built**.
 
-### A.1 Combat (sfx; `core` unless noted)
+| § | Requirement | Status | Where | Missing |
+|---|---|---|---|---|
+| 1 | Every action, animation beat and state change has a sound | Partial | trigger layer §2.10, `catalog.*.ts` | 79 `planned` ids have no file (silent, or synth for own sounds): golem, phone, wizard, bureau and dummy creature vocals, boss mechanic SFX, Captain step, portals, gate, locked, node deplete/ready, boost end, Sproto specials, 2 step surfaces, 4 emitters, 4 UI sounds |
+| 1 | Tension and dynamism | Partial | `director.ts` | boss p2 themes `planned` (p1 lifted meanwhile) |
+| 1 | Identity per level | Built | 7 zone loops, 21 regions, `ambience.ts` | |
+| 1 | Never silent, never broken | Built | `system.ts`, `player.ts` fallback, §2.14 | |
+| 2.1 | Keep existing real music | Built (n/a) | no music existed; the synth cues stay as the fallback | |
+| 2.2 | Repo rules win | Built | §0; sim hash unchanged | |
+| 2.3 | Budgets may change, gameplay may not; audio not on the critical path | Built | lazy runtime, `boot` after the first gesture; core budget 800 KB → 2.2 MB documented | cold-boot re-measure: the lead's playtest |
+| 2.4 | Audio never authoritative | Built | §2.1 | |
+| 2.5 | No secrets in repos | Built | `source` records hold prompts and ids, no signed URLs | |
+| 3 | Buses master/music/ambience/sfx (groups)/ui/voice | Built | `engine.ts` `build` | |
+| 3 | User sliders master, music, sfx, voice (+ ambience), persisted; mute | Built | `settings.ts`, `ui/settings.ts`, `exchangeDesk.ts` | |
+| 3 | Music −6 dB under voice | Built | `engine.setVoiceActive` | |
+| 3 | −4 dB ~250 ms under heavy impacts, 30/300 ms | Built | `engine.heavyImpact`, `runtime.isHeavyImpact` | |
+| 3 | Master limiter | Built | `MIX.limiter` | |
+| 4 | One context on the first gesture; iOS `suspended` | Built | `engine.unlock`, `statechange` | |
+| 4 | Decode once; scopes `boot`, `level:<id>`, `boss:<id>`; unload levels | Built | `loader.ts` (`zone:<id>`, 60 s grace) | boss preload by distance (14 tiles), not by arena load |
+| 4 | Voice management, priority order, steal-oldest | Built | `voices.ts`, `VOICES.priority` | |
+| 4 | Variation | Built | `ShuffleBag`, `jitter` | |
+| 4 | Spatial (HRTF for boss and nearby combat) | Built | `spatial.ts` | |
+| 4 | Tab hidden | Built | `engine.visibilityChanged` | |
+| 4 | Fallback, logged once in DEV | Built | `player.fallback`, `runtime.noteMissing` | |
+| 5 | States menu…defeat, low_health modifier | Built | `director.ts` | |
+| 5 | Quantised transitions, else 1.5 s crossfade | Built | `transitionAt` | |
+| 5 | Base and intense theme per boss family | Partial | 8 p1 themes; `MUSIC.intensityLift`; auto-upgrade when p2 ships | all 8 p2 themes `planned` |
+| 5 | Boss intro: −18 dB dip, sting, impact, theme on the downbeat | Built | `enterIntro` | |
+| 5 | Phase change: riser into a hit, crossfade | Built | `phaseChange` (shared pack riser and phase hit) | crossfade target missing until p2 ships |
+| 5 | Low health: low-pass 1.2 kHz, heartbeat | Built | `modifiers` | |
+| 5 | Final blow: near-silence, death SFX, victory sting | Built | `finalBlow` | per-boss death SFX planned (generic `sfx_boss_death` for the families) |
+| 5 | Stingers on the music bus, ducking the track | Partial | `musicSink.stinger` | `stg_death` and `stg_rare_drop` exist but no code triggers them |
+| 6 | Formats and bitrates | Built | `tests/audio-assets.test.ts` | |
+| 6 | Loudness, peaks, leading silence, loop seams | Built | `npm run audio:check` (outside CI) | |
+| 6 | Names and folders | Built | `src/assets/audio/{music,ambience,sfx,ui}` (repo convention) | |
+| 7 | Manifest with the spec's fields | Built | `sound_manifest.json`, `manifest.ts` | adds `planned`, `alsoScopes`, `panner`; field shapes in §8 |
+| 8 | Coverage test | Built | `tests/audio-coverage.test.ts` | |
+| 8 | Asset QA | Built | `audio:check`, `tests/audio-assets.test.ts` | |
+| 8 | Director test with a fake clock | Built | `tests/audio-director.test.ts`, `audio-director-edges.test.ts` | |
+| 8 | Existing suite, type check, budgets | Built | `npm test`, three `tsc` configs | |
+| 8 | Browser playtest menu → level → boss | Partial | `e2e/smoke.spec.ts` (no audio before the click, explore log per zone, no console errors) | boss playtest: the audio lead's pass |
+| 9 | Gameplay never reads the audio clock | Built | §2.1 | |
+| 9 | Context in try/catch, inside a gesture | Built | `browserEngineContext`, `unlock` | |
+| 9 | Gestures pointerdown/keydown/touchend/click, never removed; resume when not running | Built | `UNLOCK_EVENTS`, `resumeIfStopped` | |
+| 9 | Gamepad button-poll unlock and quiet hint | Built | `system.pollGamepads`, `scheduleSoundHint` | |
+| 9 | Everything through the limiter; no other context | Built | synth into engine buses; master preview into the master gain | |
+| 9 | Victims picked first, stopped on success; global cap 32 | Built | `VoiceManager.start` | |
+| 9 | Mixer values (limiter, stinger, final blow, pause, low health, steal fade, `minGapMs`, hidden tab, v², HRTF 8, silent switch) | Built | `config.ts` `MIX`, `VOICES`, `MUSIC`, `SPATIAL` | exceptions in §8 |
+| 9 | Ducks keyed, deepest wins, never multiply | Partial | engine and sink stages | the two music stages multiply (§8) |
+| 9 | Music timing (bar ≥ 0.1 s, beat fallback, p2 offset mod p2, 0.4 s, decoded length) | Built | §3.5 | |
+| 9 | Manifest field names | Partial | | `fallback`, `duck`, `spatial` shapes differ (§8) |
+| 9 | `?audiolog=1` → `window.__audioLog` `{t, from, to, reason}` | Built | `system.ts`, `runtime.syncLog` | |
+| 9 | Shared generic pack | Built | 4 `existing` entries | |
+| 9 | Stingers within ±3 LU of −16 LUFS | Partial | loudness scan 2026-12-14 | `stg_level_up` −21.7 and `stg_quest_start` −21.9 LUFS, `gainDb` 0 |
 
-**Gunfire:** `combat.fire.<weaponId>` → `sfx_wpn_<family>_fire` (player group when self, enemy otherwise). The weapon families:
+Also not built from this document's own plan: the powered teleport-chamber emitter variant (no
+powered state reaches the client); water emitters for long shores outside 8 + 2 tiles of a
+cluster centroid; separate `ui`/`menu`/`core` scopes (§8).
 
-| Family | Weapons |
-|---|---|
-| pistol | `gun_campaign_pistol` |
-| shotgun | `gun_confetti_shotgun` (a pop with a confetti tail) |
-| smg | `gun_press_pass_smg` |
-| rifle | `gun_treasury_rifle` |
-| blaster | `gun_gremlin_blaster` |
-| minigun | `gun_diamond_minigun` (maxInstances 3) |
-| railgun | `gun_flippening_railgun` |
-| ballot | `gun_ballot_blaster` |
-| cannon | `gun_hash_cannon`, `gun_golden_veto` |
-| staff | `staff_apprentice`, `staff_hopium`, `staff_moonward`, `staff_archmage` |
-
-**Melee swings:** `combat.swing.<weaponId>`:
-
-| Sound | Weapons |
-|---|---|
-| `sfx_wpn_swing_light` | `item_gavel`, `item_oak_gavel`, `item_iron_gavel`, `item_gavel_of_order` |
-| `sfx_wpn_swing_heavy` | `item_veto_hammer`, `item_filibuster_mace`, `item_briefcase_bludgeon` |
-| `sfx_wpn_jab` | unarmed, and a gun bashing when it is out of ammo |
-
-**Everything else:**
-
-| Trigger | Sound | Notes |
-|---|---|---|
-| `combat.throw` | `sfx_wpn_rock_throw` | |
-| `combat.impact.melee` | `sfx_hit_melee_01..04` | fallback `hit` |
-| `combat.impact.shot` | `sfx_hit_shot_01..04` | fallback `hit` |
-| `combat.impact.magic` | `sfx_hit_magic_01..02` | |
-| `combat.impact.rock` | `sfx_hit_rock_01..02` | |
-| `combat.explode` | `sfx_explosion_01..02` | |
-| `combat.miss.melee` | `sfx_miss_whiff_01..02` | fallback `miss` |
-| `combat.miss.shot` | `sfx_miss_ricochet_01..02` | fallback `miss` |
-| `combat.block` | `sfx_hit_block_clank_01..02` | |
-| `combat.hurt.player` | `sfx_player_hurt_01..03` | fallback `hurt` |
-| `combat.death.player` | `sfx_player_death` | fallback `death` |
-| `combat.bodyfall` | `sfx_bodyfall_01..02` | |
-| `combat.splat_settle` | `sfx_splat_settle` | |
-| `combat.poof` | `sfx_enemy_poof_sludge_01..03` | |
-| `combat.dryfire` | `sfx_wpn_dryfire` | |
-| `combat.resist` | `sfx_boss_resist_tink` | |
-| `world.loot.coins` | `sfx_loot_coins` | |
-| `world.loot.drop` | `sfx_loot_thud` | |
-
-### A.2 Creatures and Sprotos (sfx/enemy, `zone:<id>` where the family lives)
-
-- **Creature vocals:** `creature.<state>.<family>[.<defId>]` → `sfx_cre_<family>_<state>_01..02`.
-  - States: `attack`, `hurt`, `aggro`, `idle`, `death`.
-  - Families: `sludge`, `robot`, `goblin`, `shouter`, `puppet`, `wraith`, `bear`, `thug`, `golem`, `phone`, `wizard`, `bureau`, `dummy`.
-  - Pitch variants come from playbackRate per defId: sludgeling 1.3, brute 0.8, Mother 0.65.
-- **Sproto combat:** `sproto.attack.<defId>`:
-
-  | Sound | Sprotos |
-  |---|---|
-  | `sfx_sproto_gun` | recruit, heavy (heavy at rate 0.85) |
-  | `sfx_sproto_sniper` | sniper |
-  | `sfx_sproto_melee` | grunt, medic |
-  | `sfx_wpn_rock_throw` | champion |
-
-- **Other Sproto triggers:**
-
-  | Trigger | Sound |
-  |---|---|
-  | `sproto.hurt` | `sfx_sproto_squeak_01..03` |
-  | `sproto.ko` | `sfx_sproto_ko` |
-  | `sproto.summon` | `sfx_sproto_summon` |
-  | `sproto.dismiss` | `sfx_sproto_dismiss` |
-  | `sproto.special.(rally\|heal\|taunt\|headshot\|suppress)` | `sfx_sproto_special_<kind>` |
-  | `sproto.heal_you` | `sfx_heal_chime` |
-  | `creature.respawn` | `sfx_spawn_squelch` (world) |
-
-### A.3 Movement, skilling, items (sfx/player; `core`)
-
-**Movement and teleports:**
-
-| Trigger | Sound |
-|---|---|
-| `step.<surface>`, surfaces grass, dirt, stone, carpet, mud, wood, concrete | `sfx_step_<surface>_01..04` |
-| `step.blob` | `sfx_step_blob_01..03` |
-| `step.<surface>.enemy_captain_motion` | `sfx_boss_captain_step` |
-| `world.teleport.cast` | `sfx_tele_cast` |
-| `world.teleport.arrive` | `sfx_tele_arrive` |
-
-**Portals** (zoneChanged plus the last interact target remembered by `intent()`):
-
-| Trigger | Sound |
-|---|---|
-| `world.portal.ladder` | `sfx_portal_ladder` |
-| `world.portal.hatch` | `sfx_portal_hatch` |
-| `world.portal.boat` | `sfx_portal_boat` |
-| `world.portal.trail` | `sfx_portal_trail` |
-| `world.portal.chamber` | `sfx_portal_chamber` |
-| `world.gate.pass` | `sfx_gate_squeeze` |
-| `world.locked` | `sfx_locked_rattle` |
-| `world.respawn` | `sfx_player_respawn` |
-
-**Skilling:**
-
-| Trigger | Sound | Notes |
-|---|---|---|
-| `skill.mining.strike` | `sfx_skill_mine_strike_01..04` | −7.5 dB, ±6% |
-| `skill.mining.success` | `sfx_skill_mine_ore` | fallback `mine` |
-| `skill.rare` | `sfx_skill_rare_find` | |
-| `skill.fundraising.loop` | `sfx_skill_fundraise_loop` | |
-| `skill.fundraising.success` | `sfx_skill_fundraise_ok` | |
-| `skill.lobbying.loop` | `sfx_skill_lobby_loop` | |
-| `skill.lobbying.success` | `sfx_skill_lobby_ok` | |
-| `skill.lobbying.blackmail` | `sfx_skill_lobby_blackmail` | |
-| `skill.spin.loop` | `sfx_skill_spin_loop` | |
-| `skill.spin.success` | `sfx_skill_spin_ok` | |
-| `skill.spin.fail` | `sfx_skill_spin_fail` | |
-| `skill.construction.strike` | `sfx_skill_build_hammer_01..04` | |
-| `skill.construction.done` | `sfx_skill_build_done` | |
-| `skill.node.deplete.(rack\|table\|lobbyist)` | `sfx_node_deplete_<kind>` | |
-| `skill.node.respawn` | `sfx_node_ready` | |
-
-**Items:**
-
-| Trigger | Sound |
-|---|---|
-| `item.eat` | `sfx_item_eat` |
-| `item.drink` | `sfx_item_drink` |
-| `item.boost_end` | `sfx_item_boost_end` |
-| `item.equip.weapon` | `sfx_item_equip_weapon` |
-| `item.equip.armour` | `sfx_item_equip_armour` |
-| `item.unequip` | `sfx_item_unequip` |
-| `item.pickup` | `sfx_item_pickup` |
-| `item.drop` | `sfx_item_drop` |
-| `low_health.heartbeat` | `sfx_heartbeat_loop` |
-
-### A.4 Ambience (`zone:<id>`)
-
-- 12 beds: `amb.bed.<bedId>` → `amb_<bedId>` (see §2.12).
-- About 16 emitter loops: `amb.emit.<loop>` → `amb_emit_<loop>`.
-- Trenches decoration: `amb.oneshot.shell_distant` → `amb_shell_distant_01..03`, random every 15–40 s.
-
-### A.5 Music, stingers, bosses (`catalog.music.ts`)
-
-- **Music:** `music.<trackId>` for every `mus_*` in §3.1.
-- **Stingers:** `stg.<name>` for every `stg_*` in §3.1.
-- **Shared boss sounds:**
-
-  | Trigger | Sound |
-  |---|---|
-  | `boss.riser` | `sfx_boss_riser` |
-  | `boss.impact_deep` | `sfx_boss_impact_deep` |
-  | `boss.death.<bossMusicId>` | `sfx_boss_death_<id>` |
-  | `boss.engage.<defId>` | per-boss one-shot (§3.4 table) |
-  | `boss.resist.<defId>` | per-boss one-shot (§3.4 table) |
-
-- **Signature boss mechanics:**
-
-  | Trigger | Sound |
-  |---|---|
-  | `boss.sludge.(pour\|sizzle\|splat\|adds)` | `sfx_boss_sludge_*` |
-  | `boss.heckle.(feedback\|blat\|chant\|clock\|answered\|heckled)` | `sfx_boss_megaphone_feedback`, `sfx_boss_megaphone_blat`, `sfx_boss_crowd_chant_loop`, `sfx_boss_clock_tick_loop`, `sfx_boss_gavel_order` + `sfx_crowd_hush`, `sfx_crowd_boo_laugh` |
-  | `boss.heckle.adds` | `sfx_boss_cardboard_pop` |
-  | `boss.captain.(whistle\|flip\|zoom\|recover)` | `sfx_boss_captain_whistle`, `sfx_boss_table_flip`, `sfx_boss_captain_zoom_loop`, `sfx_boss_slide_whistle_up` + `sfx_boss_second_wind` |
-  | `boss.adds` | `sfx_boss_adds_whistle` |
-
-### A.6 UI (`catalog.ui.ts`; ui bus, `ui` scope)
-
-These are SQ3 §3's ids, renamed to this repo's prefixes and rules (decision 5). Trigger `ui.<x>` → `ui_<x>`; trigger `shop.<x>` → `shop_<x>`.
-
-**Core controls:**
-
-- `click`, `button`, `tab`, `select`, `confirm`, `back`, `page`;
-- `toggle_on`, `toggle_off`;
-- `menu_open`, `menu_close`, `menu_open_small`, `menu_close_small`;
-- `focus`, `volume_tick`, `save`;
-- `error`, `error_soft`, `warning`, `pending`, `disconnect`;
-- `book_open`, `book_close`.
-
-**Items, bank, chat, dialogue, quests:**
-
-- `item_lift`, `item_place`;
-- `bank_open`, `bank_close`, `bank_deposit`, `bank_deposit_all`, `bank_withdraw`;
-- `trade_open`, `trade_request`, `trade_modified`, `trade_other_accepted`, `trade_complete`, `trade_declined`;
-- `chat_pm_in`, `chat_pm_send`, `chat_send`, `friend_login`, `friend_logout`;
-- `dlg_open`, `dlg_next`, `dlg_options`, `dlg_close`;
-- `quest_start`, `quest_step`, `hint_ping`;
-- `wallet_gain`, `hp_low`, `build_open`.
-
-**Shop:** `shop.buy`, `shop.sell`, `shop.denied`, `shop.open`, `shop.close`, `shop.exchange_complete`.
-
-- The `purchase` fallback applies to `shop.buy`/`shop.sell` while those are `planned`.
-- **Voice blips:** `voice.blip.<timbre>` (voice bus) is synth-only, status `synth`, and has no files. Timbres: authority_m, authority_f, nervous, wizard, soldier, grey, president.
+**Generation backlog** (waiting for ElevenLabs; no code change needed when files land, run
+`node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`): the 79 `planned` entries
+are 8 boss p2 themes, 23 creature vocals, 22 boss SFX, 16 other SFX (portals, gate, locked, node
+deplete/ready, boost end, Sproto specials and death, spawn squelch, Captain step), 4 emitters
+(flag, podium, water, liquid rack), 4 UI sounds and 2 step surfaces (path, floor). The audio lead
+counts 113 files outstanding once the 27 newly prompted ids and 5 quality redos are included.
 
 ---
 
-## Appendix B: follow-ups that need sim or server changes (not in this plan)
+## 8. Deviations from AUDIO_SPEC §9
 
-1. AOI: keep ids removed this tick in `seen`, so bystanders get the killing-blow `hitsplat`/`death` (SQ2 defect 5). Until then, other players' kills are silent and invisible.
-2. A structured `{type:'boss', enemyId, beat}` event, which replaces the `bossBeats.ts` regexes. A sludge `land` event would let a miss be confirmed by the server.
-3. `portal{objectId}`, `gatherAttempt{objectId, success}`, `eat/drink{itemId}`, `pickup/drop`, `lootDrop{rare}`, plus `weaponId` on `attack` and `entityId` on bark messages. Each would replace a client heuristic in `stateDiff.ts` or `messageTriggers.ts`.
-4. Forward other players' `levelUp`, `teleport` and skilling as area events, for positional non-combat audio of others.
+Each §9 value or name, compared with the code; only the ones this game does not follow are listed,
+with the reason.
 
-Each item changes the sim hash. It needs its own PR with Vitest tests and a world rebuild, coordinated with the hub owner.
+| §9 says | This game | Reason |
+|---|---|---|
+| Ducks: deepest active duck wins, never multiply | Deepest wins inside each stage, but music has two stages in series (engine bus duck: voice, dialogue, heavy impact, pause; sink tracks gain: stinger, boss intro, heckle, splat, phase impact, indoor, final blow). Pause during a stinger gives −16 dB; dialogue indoors −6 dB | Found by this documentation check, not a choice. Fix: route the director's music ducks through `engine.duck('music', …)`, or let the sink combine the engine's music ducks. Open for the mixer/director owner |
+| Final blow: non-player sfx −12 dB | `sfx.enemy` and `sfx.world` −12 dB; `sfx.boss` untouched | `boss.final_blow`, `boss.death.*`, the heartbeat and the shared pack are in the boss group and must stay audible through the near-silence |
+| Final blow hold 220 ms | 220 ms, but Captain Motion 400 ms (`MUSIC.captainFinalBlowMs`) | A boss beat: his rage-quit run ends on a longer comic hard cut |
+| No-tempo transitions: 1.5 s crossfade | Zone change 2.5 s, boss drop 2 s, victory fade-in 3 s, respawn 4 s, at the transition point | Scene changes keep the plan's longer fades. Every track here has tempo data, so they are still quantised; 1.5 s is used for combat crossfades and phase skips |
+| Tab hidden: suspend; on return resume | Returning resumes the context even while the game is paused | Pause only ducks music and ambience; the pause menu's own UI sounds must play |
+| Every sound through the mixer | The Master volume preview builds its own source into the master gain (not a bus) | Master has no bus of its own; the ui bus follows Effects, so with Effects at 0 a ui-bus preview would be silent. It still passes the limiter |
+| Gesture listeners never removed | Never removed in the game; `engine.dispose()` removes them | Teardown only (tests); the game never calls it |
+| `fallback: "synth:<name>" \| "legacy:<name>" \| null` | A bare `CueId` (`"hit"`, `"death"`, …), validated by a zod enum of `CUES`; 16 entries | Every fallback in this game is a synth cue; the enum rejects typos at parse time. Renaming is cosmetic and touches the schema, the sound map and 16 entries |
+| `duck: "impact" \| "voice" \| { db, holdMs }` | No `duck` field: heavy impacts are `MIX.ducks.heavyImpactTriggers` (trigger prefixes, checked against the manifest by a test); stingers carry `duckMusicDb: -8`, which the code does not read (`MIX.ducks.stingerMusicDb`) | Trigger prefixes cover children (`combat.hurt.player.heavy.*`) and sounds added later without editing each entry |
+| `spatial: false \| "2d" \| "3d"` | `spatial: boolean` | 3D only; `true` = 3D, `false` = non-positional |
+| Scopes `boot` (UI, core SFX), `level:<id>`, `boss:<id>` | `boot`, `zone:<zoneId>`, `boss:<musicId>`; `boot` also holds `mus_title`, `mus_combat_general` and the stingers (3.35 MB `.ogg` at the first gesture) | The generated sound map put them there; the plan's separate `ui`/`menu`/`core` scopes were not built. The title must be ready on the menu, and the general combat track serves five zones |
+| Boss beats | Mechanic beats (adds, heckle, flee, recover, resist) come from chat-line regexes (`bossBeats.ts`); phases from hp share | A structured sim event would change the sim hash; every regex is pinned by a copy-drift test that runs the real sim. Follow-up: Appendix B item 2 |
+| Stingers within ±3 LU of −16 LUFS | `stg_level_up` −21.7, `stg_quest_start` −21.9 LUFS (`ledger/loudness-scan.tsv`), `gainDb` 0 | Not followed yet: needs `gainDb` near +5.8 or a regenerated take, checked by ear (they also play on the music bus) |
+
+Matched, so not deviations: limiter values; stinger duck −8 dB / 50 / 500 ms; final blow −30/−30
+dB and 10/300 ms; pause −8 dB + 900 Hz and ambience −10 dB; low health below 25 % / above 30 %,
+1.2 kHz, heartbeat −8 dB; steal fade 15 ms; `minGapMs` 25; hidden 50 ms / visible 150 ms; v²
+levels with a separate mute; HRTF ≤ 8; silent switch respected; global cap 32; music timing;
+`music` field names; `?audiolog=1`; the shared pack. Voice volume is no longer tied to Effects:
+Voices has its own level since `29bbafc`.
+
+## 9. Deliberate design to keep
+
+The cross-game review named these as patterns for other games; later edits must not regress them.
+
+- **`interrupted` handled on every path:** `resumeIfStopped` resumes whenever the state is not
+  `running` (gesture, tab show, and the iOS `statechange` when an interruption ends, for a context
+  that has run before), and the gesture listeners stay attached so the next touch recovers.
+  Tests: `tests/audio-engine.test.ts`, `tests/audio-mixer.test.ts`.
+- **Keyed, deepest-wins ducks:** per target, a map of keyed ducks combined by minimum gain; the same
+  key replaces, a scheduled release only shortens, and every duck node is automated with
+  `setTargetAtTime` only, so re-planning never jumps or clicks. Tests: `tests/audio-engine.test.ts`,
+  `tests/audio-mixer.test.ts`.
+- **HRTF cap:** `Spatializer` counts HRTF panners and gives equalpower past 8, freeing a slot when
+  the source ends. Tests: `tests/audio-spatial.test.ts`.
+- Also: victims stopped only after the new sound starts; no allocation in hot paths; no
+  `console.error`; nothing audio before the first gesture.
+
+---
+
+## Appendix A: trigger families
+
+The full table of ids, buses, groups, variants, scopes, triggers and status is
+`docs/audio/SOUND_MAP.md` (generated with the manifest). Trigger roots and what claims them:
+
+Code comments cite the first version's A.1–A.6; the rows keep those numbers.
+
+| § | Roots (claimed names) | Examples |
+|---|---|---|
+| A.1 Combat | `combat.` (51), `world.loot.` | `combat.fire.<weaponId>`, `combat.swing.<weaponId>`, `combat.impact.(melee\|unarmed\|claw\|boss\|shot\|magic\|rock\|sludge\|crit)`, `combat.hurt.player[.heavy]`, `combat.poof`, `world.loot.coins` |
+| A.2 Creatures and Sprotos | `creature.` (63), `sproto.` (16) | `creature.(attack\|hurt\|aggro\|idle\|death).<family>[.<defId>]`, `creature.respawn`, `sproto.attack.<defId>`, `sproto.special.<kind>` |
+| A.3 Movement, skilling, items | `step` (17), `skill.` (18), `item.` (18), `world.` (12) | `step.<surface>[.<defId>]`, `step.blob`, `skill.<skill>.(strike\|work\|success)`, `item.equip.weapon.gun`, `world.portal.<kind>`, `world.teleport.cast` |
+| A.4 Ambience | `amb.` (45) | `amb.bed.<bedId>`, `amb.emit.<defId>[.depleted]`, `amb.emit.water`, `amb.oneshot.shell_distant` |
+| A.5 Music, stingers, bosses | `music.` (34), `stg.` (10), `boss.` (30), `low_health.` (1) | `music.explore.<zoneId>`, `music.boss_p1.<defId>`, `stg.boss_intro`, `boss.riser`, `boss.sludge.splat` |
+| A.6 UI | `ui.` (56), `shop.` (6), `voice.` (8) | `ui.menu_open`, `shop.buy`, `voice.blip.<timbre>` |
+
+---
+
+## Appendix B: follow-ups that need sim or server changes
+
+1. AOI: keep ids removed this tick in `seen`, so bystanders get the killing-blow `hitsplat`/`death`
+   (SQ2 defect 5). Until then, other players' kills are silent and invisible.
+2. A structured `{ type: 'boss', enemyId, beat }` event, which replaces the `bossBeats.ts` regexes.
+   A sludge `land` event would let a miss be confirmed by the server.
+3. `portal{objectId}`, `gatherAttempt{objectId, success}`, `eat/drink{itemId}`, `pickup/drop`,
+   `lootDrop{rare}` (would drive `stg.rare_drop`), plus `weaponId` on `attack` and `entityId` on
+   bark messages. Each replaces a client heuristic in `stateDiff.ts` or `messageTriggers.ts`.
+4. Forward other players' `levelUp`, `teleport` and skilling as area events, for positional
+   non-combat audio of others.
+
+Each item changes the sim hash. It needs its own PR with Vitest tests and a world rebuild,
+coordinated with the hub owner.

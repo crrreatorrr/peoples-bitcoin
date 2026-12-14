@@ -171,10 +171,28 @@ bring, and the death message says the pile is lost on reload.
   achievement diaries, collection log, world map (one zone so far), doors
 
 - Phase 6 sound: effects shipped 2026-11-11 (synthesised); the audio overhaul (2026-12-14) added
-  sound files, music (zones, combat, bosses, stingers), ambience and 3D sound. Open:
-  - [ ] Generate the 81 `planned` sounds (ElevenLabs daily limit), including the eight boss p2
-        themes, then `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`
-  - [ ] Human listening pass with headphones (mix, ducks, HRTF) on desktop and iOS Safari
+  sound files, music (zones, combat, bosses, stingers), ambience and 3D sound; the architecture
+  pass the same day aligned it with AUDIO_SPEC §9 (docs/audio/SOUND_ARCHITECTURE.md §7–§8). Open:
+  - [ ] Generation backlog (ElevenLabs paused; 113 files by the audio lead's count): the 8 boss
+        p2 themes (generation nodes ready, p1 takes as reference), creature vocals (golem,
+        phone, wizard, bureau, dummy, thug death), boss mechanic SFX (sludge, heckle, Captain),
+        footsteps (path, floor) and the Captain's step, the 27 newly prompted ids (29 files) and 5
+        quality redos. Then `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`;
+        the director switches to a p2 theme by itself once it has files
+  - [ ] Stinger loudness: `stg_level_up` and `stg_quest_start` measure about −22 LUFS (AUDIO_SPEC
+        §9: within ±3 LU of −16); set `gainDb` or regenerate, by ear
+  - [ ] Music ducks stack across two stages (engine music bus and music sink); make the deepest
+        win (SOUND_ARCHITECTURE §8)
+  - [ ] Not built: `stg_death` and `stg_rare_drop` have files but no trigger (rare drop needs a
+        `lootDrop{rare}` event, Appendix B)
+  - [ ] Not built: per-boss engage, resist and death one-shots for the family bosses (generic
+        sounds play), the Captain's intro whistle and dash/root sounds, a barricade-open stinger
+        and the Sludge Mother death sequence timing
+  - [ ] Not built: the teleport chamber's powered emitter (no powered state on the client); water
+        emitters for long shores (only cluster centroids); separate `ui`/`menu`/`core` scopes
+        (everything in `boot`, 3.35 MB of `.ogg` after the first gesture)
+  - [ ] Human listening pass with headphones (mix, ducks, HRTF) on desktop and iOS Safari, and a
+        controller-only session (pad unlock and hint)
   - [ ] Sim/server follow-ups (SOUND_ARCHITECTURE Appendix B): a structured boss-beat event,
         kill events for others outside the AOI, `portal`/`gatherAttempt`/`eat`/`pickup`/`lootDrop`
         events and `weaponId` on `attack`, each replacing a client heuristic

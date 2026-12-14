@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased — Audio architecture-and-code pass (2026-12-14)
+
+Client only; the sim hash stays `45f424b68f4e75ba`. The audio code now follows AUDIO_SPEC §9;
+docs/audio/SOUND_ARCHITECTURE.md describes it as built, with a spec coverage table and the
+deviations. Choices: DECISIONS.md "Audio architecture-and-code pass".
+
+Fixed:
+
+- Dialogue: only the first voice blip of a line played (same sound within its repeat gap); blips
+  now queue one per frame, and stale ones are dropped.
+- Double UI sounds (a context-menu Use played click and select; one press closing two menus
+  played two closes; one Escape, one close).
+- Engine: a `resume()` that threw or returned nothing dropped the context and leaked a second one;
+  a throwing `suspend()` escaped the hide timer; a throw on tab show left master at 0; a stolen
+  voice faded even when the new sound failed to start; a scheduled release could hold a duck past
+  its end. iOS: the context resumes when an interruption ends, not only on the next touch.
+- Player: a stopping loop could be revived by a late gain or position change; loops with no
+  context or decoded buffer never ended; a failed start leaked nodes; a loop or one-shot placed at
+  an entity that cannot be located sounded at the listener (it is now dropped).
+- Spatial and ambience: the voice manager could steal the nearest emitter for a farther one;
+  planned (file-less) emitters took slots; stolen or timed-out beds stayed silent.
+- Loader: buffers in acquired scopes were never evicted, so `boot` plus a zone overran the decoded
+  memory cap; old Safari's callback-only decode; no unhandled decode rejections.
+- Director: a fake 7 ms bar at the loop wrap; the bar grid ignored the decoded loop length; a fade
+  could resume after a stop; a missing p1 left a boss fight silent; an undecoded p2 was swapped in;
+  a zone change mid-intro kept the −18 dB dip; combat flapped on one-frame signals.
+- Kill timing (death falls on the killing blow) can no longer throw into the game loop.
+
+Added:
+
+- Voices level in Settings (Master, Music, Effects, Voices, Ambience); old saves start Voices at
+  their Effects level.
+- Shared generic pack: boss riser, intro impact, phase hit and heartbeat loop.
+- AUDIO_SPEC §9 values: limiter knee 0, 50 ms hide / 150 ms show fades, pause −8 dB + 900 Hz,
+  global cap 32 with lowest-priority stealing, 25 ms repeat gap, stinger duck −8 dB, final blow
+  10/220/300 ms (Captain Motion 400 ms), low health 25 % / 30 %, transitions on the next bar or
+  beat, p2 at the p1 offset mod its own loop with a 0.4 s equal-power crossfade.
+- Zone changes are bar-quantised; indoor regions muffle the music at 1.8 kHz and −3 dB.
+- Music −6 dB while NPC blips play, −3 dB while the dialogue box is open, −4 dB under heavy
+  impacts.
+- Menu music on world select (title fetched first, plays through the offline load).
+- A boss p2 theme that ships later replaces the lifted p1 on the next bar, mid-fight.
+- Controller players: a pad press tries to start the sound; a one-time banner asks for a click or
+  key if it is still off after 5 s.
+- `?audiolog=1` (any build): music transitions in `window.__audioLog` as `{ t, from, to, reason }`.
+- Pooled gain and panner nodes; no per-frame allocations in the listener, emitter scan, voice
+  admission or director; distant shell bursts in the Trenches; emitters start at a random offset.
+- Prompts for the 27 planned ids that had none (29 files).
+- `boot` scope after the first gesture: 3.35 MB of `.ogg` (ui 0.18, title 0.78, combat 0.57, core
+  1.82 MB); all `.ogg` 18.83 MB, all `.m4a` 24.49 MB (382 files each).
+- Cold-boot and chunk sizes: see the audio lead's playtest
+
+Still open (TODO.md): 79 `planned` sounds (113 files with the new prompts and redos), including
+the eight boss p2 themes; two quiet stingers; music ducks that stack across two stages.
+
 ## Unreleased — Audio overhaul (2026-12-14)
 
 Client only; `SIM_VERSION` is unchanged (sim hash `45f424b68f4e75ba`). Design:

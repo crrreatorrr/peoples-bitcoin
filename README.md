@@ -71,15 +71,26 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   Right-click a Treasury terminal and choose Exchange to turn Tickets into Verse (hub session).
 - **Settings → Exit to Hub** leaves for the hub (`VITE_HUB_URL`, default `/hub/`); the Settings
   tab also has Main menu, Controller settings and Full screen
-- **Settings → Sound:** on/off and − / + for Master, Music, Effects and Ambience (remembered in
-  this browser). Sound starts after your first click or key press, which also starts loading
-  the sound files; until they arrive, short synthesised cues play.
-- **Sound:** music per zone, with combat layers, boss themes in two phases, stingers and a
-  low-health heartbeat (`src/audio/director.ts`); ambience beds per region and positional world
-  emitters; 3D sound for everyone nearby (players, Sprotos, enemies). Sounds come from
-  `src/audio/sound_manifest.json` (built from `docs/audio/manifest/` by
-  `node scripts/build-sound-manifest.mjs`); `npm run audio:check` checks loudness and loop seams.
-  In a DEV build, `window.__game.audio.debug()` shows the music state and log.
+- **Settings → Sound:** Sound on/off (mute) and − / + for Master, Music, Effects, Voices and
+  Ambience, remembered in this browser. Each step plays a short preview on that channel. Sound
+  starts after your first click or key press, which also starts loading the sound files; until
+  they arrive, short synthesised cues play. A controller press tries to start it too; if the
+  browser refuses, a banner after a few seconds asks for one click or key.
+- **Sound:** each zone has its own music loop; fights bring in a combat track (layered in time
+  in the Trenches, crossfaded elsewhere); bosses get an intro sting with a dip, their own theme,
+  a riser into phase two and a near-silent final blow before the victory sting. Below 25 % HP the
+  music muffles and a heartbeat plays. Stingers mark level-ups, quests and new zones. Ambience beds
+  change by region (indoor rooms muffle the music), world objects hum and bubble where they
+  stand, and everyone nearby (players, Sprotos, enemies) is heard in 3D around your character.
+  NPC dialogue is gibberish blips (the Voices level). Eight boss phase-two themes and 71
+  other sounds are still to be generated; they fall back to the phase-one theme or to silence.
+- **Sound, for developers:** design and code map in `docs/audio/SOUND_ARCHITECTURE.md`; sounds
+  in `src/audio/sound_manifest.json` (built from `docs/audio/manifest/` by
+  `node scripts/build-sound-manifest.mjs`; table in `docs/audio/SOUND_MAP.md`).
+  `npm run audio:check` checks loudness, peaks, leading silence and loop seams (needs ffmpeg and
+  the audio-overhaul toolkit, so it is not part of CI). Add `?audiolog=1` to the URL (any build)
+  to keep the music director's transitions in `window.__audioLog`; in a DEV build
+  `window.__game.audio.debug()` also shows the music state, scopes, voices and load counts.
 - **Wallet (top-left):** whole Tickets, then the part-Ticket of whichever source is closest to
   paying one ("+0.38 sales") and a thin bar for it. Loot, favors and sales each fill their own
   Ticket and are never added together; hover for all three.
