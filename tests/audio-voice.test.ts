@@ -5,17 +5,24 @@
  */
 import { describe, expect, it } from 'vitest';
 import { triggerChain } from '../src/audio/catalog';
+import { AudioEngine, type EngineContext } from '../src/audio/engine';
+import { parseManifest } from '../src/audio/manifest';
+import { SoundPlayer, type PlayerLoader } from '../src/audio/player';
+import { defaultAudioSettings } from '../src/audio/settings';
 import { UI_TRIGGERS } from '../src/audio/catalog.ui';
 import manifestJson from '../src/audio/sound_manifest.json';
-import type { ManifestEntry, SoundManifest } from '../src/audio/types';
+import type { ManifestEntry, SoundManifest, TriggerCall } from '../src/audio/types';
 import {
   BLIP_MAX,
+  BLIP_STALE_MS,
+  BlipQueue,
   PLAYER_VOICE,
   TIMBRES,
   timbreFor,
   voiceLine,
   voiceRate,
 } from '../src/audio/voiceBlips';
+import { FakeAudioBuffer, FakeAudioContext } from './audioFakes';
 import { content } from './helpers';
 
 const manifest = manifestJson as unknown as SoundManifest;
@@ -108,5 +115,102 @@ describe('voice blips', () => {
     const statement = voiceLine('npc_scout', 'You are ready');
     const question = voiceLine('npc_scout', 'You are ready?');
     expect(question.at(-1)!.rate!).toBeGreaterThan(statement.at(-1)!.rate!);
+  });
+});
+
+describe('blip queue (one blip per frame, cancelled when the dialogue moves on)', () => {
+  const LINE = 'Hello there, young President. How are the finances today?';
+
+  /** The real manifest and voice manager, every sound decoded. */
+  function realPlayer() {
+    const ctx = new FakeAudioContext();
+    const engine = new AudioEngine({
+      settings: defaultAudioSettings(),
+      makeContext: () => ctx as unknown as EngineContext,
+    });
+    engine.unlock();
+    let now = 0;
+    const loader: PlayerLoader = {
+      status: () => 'ready',
+      hasFiles: () => true,
+      readyVariants: () => [0, 1, 2],
+      buffer: () => new FakeAudioBuffer(0.15) as unknown as AudioBuffer,
+      markPlaying: () => {},
+      request: () => {},
+      whenReady: () => Promise.resolve(true),
+    };
+    const player = new SoundPlayer({
+      engine,
+      index: parseManifest(manifestJson)!,
+      loader,
+      clock: () => now,
+    });
+    return { ctx, player, setNow: (ms: number) => (now = ms) };
+  }
+
+  it('a whole line scheduled in one tick plays only its first blip (why the queue exists)', () => {
+    const { ctx, player } = realPlayer();
+    const calls = voiceLine('npc_archmage', LINE);
+    expect(calls.length).toBeGreaterThan(4);
+    for (const c of calls) player.play(c);
+    expect(ctx.made.sources.length).toBe(1);
+  });
+
+  it('plays every blip of a line through the real voice manager, one per frame, in order', () => {
+    const { ctx, player, setNow } = realPlayer();
+    let clock = 1000;
+    const queue = new BlipQueue(() => clock);
+    const calls = voiceLine('npc_archmage', LINE);
+    queue.say(calls);
+    expect(queue.pending).toBe(calls.length);
+    const played: TriggerCall[] = [];
+    for (let t = 1000; t <= 1000 + calls.at(-1)!.delayMs! + 20; t += 16) {
+      clock = t;
+      setNow(t);
+      queue.drain((c) => {
+        played.push(c);
+        player.play(c);
+      });
+    }
+    expect(played.map((c) => c.rate)).toEqual(calls.map((c) => c.rate));
+    expect(played.every((c) => (c.delayMs ?? 0) === 0)).toBe(true);
+    expect(ctx.made.sources.length).toBe(calls.length);
+    expect(queue.pending).toBe(0);
+  });
+
+  it('cancel, or a new line, drops what is left; late blips are skipped, not burst', () => {
+    let clock = 0;
+    const queue = new BlipQueue(() => clock);
+    const heard: TriggerCall[] = [];
+    const play = (c: TriggerCall) => heard.push(c);
+    const first = voiceLine('npc_treasurer', LINE);
+    queue.say(first);
+    clock = first[1].delayMs!;
+    expect(queue.drain(play)).toBe(2);
+    queue.cancel();
+    clock = 10_000;
+    expect(queue.drain(play)).toBe(0);
+    expect(heard.length).toBe(2);
+
+    queue.say(first);
+    const reply = voiceLine(PLAYER_VOICE, 'I will never sell.');
+    queue.say(reply);
+    clock += 10_000;
+    heard.length = 0;
+    queue.drain(play, clock - 10_000 + reply.at(-1)!.delayMs!);
+    expect(new Set(heard.map((c) => c.trigger))).toEqual(new Set(['voice.blip.president']));
+
+    // A stalled frame: everything due long ago is dropped rather than played at once.
+    queue.say(first);
+    heard.length = 0;
+    expect(queue.drain(play, clock + first.at(-1)!.delayMs! + BLIP_STALE_MS + 1)).toBe(0);
+    expect(queue.pending).toBe(0);
+    // A play that throws never escapes.
+    queue.say(first);
+    expect(() =>
+      queue.drain(() => {
+        throw new Error('boom');
+      }, clock + first[0].delayMs!),
+    ).not.toThrow();
   });
 });

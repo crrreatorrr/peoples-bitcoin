@@ -18,7 +18,7 @@ import type { GameState, OpenInterface, SimEvent } from '../sim/state';
 import type { UiTrigger } from './catalog.ui';
 import { UI_SOUNDS } from './config';
 import type { TriggerCall } from './types';
-import { PLAYER_VOICE, voiceLine } from './voiceBlips';
+import { PLAYER_VOICE, voiceLine, type BlipQueue } from './voiceBlips';
 
 const WALLET_BIG_TICKETS = UI_SOUNDS.walletBigTickets;
 const QUEST_SYNC_COUNT = UI_SOUNDS.questSyncCount;
@@ -114,11 +114,16 @@ const ui = (trigger: string, extra?: Omit<TriggerCall, 'trigger'>): TriggerCall 
 /**
  * The UI sounds between two snapshots, plus `uiMessageTriggers(events)`. `prev` null (the first
  * tick, or after the audio system restarts) gives only the message sounds.
+ *
+ * Dialogue voices: with a `voice` queue, a new spoken line goes to the queue (which plays it one
+ * blip per frame) and a closed box, a "Select an Option" menu or a new line cancels what is left
+ * of the last one. Without it, the line's blips are returned with their delays.
  */
 export function uiDiff(
   prev: UiSnapshot | null,
   next: UiSnapshot,
   events: readonly SimEvent[] = [],
+  voice?: BlipQueue,
 ): TriggerCall[] {
   const calls = uiMessageTriggers(events);
   if (!prev) return calls;
@@ -156,10 +161,16 @@ export function uiDiff(
     calls.push(ui(gain >= WALLET_BIG_TICKETS ? 'ui.wallet_gain.big' : 'ui.wallet_gain'));
   }
 
-  // Dialogue: each new spoken line gets its gibberish voice.
+  // Dialogue: each new spoken line gets its gibberish voice; leaving a line silences the rest.
   const line = next.dialogue;
-  if (line?.text && line.key !== prev.dialogue?.key)
-    calls.push(...voiceLine(line.speaker, line.text));
+  if (line?.key !== prev.dialogue?.key) {
+    voice?.cancel();
+    if (line?.text) {
+      const blips = voiceLine(line.speaker, line.text);
+      if (voice) voice.say(blips);
+      else calls.push(...blips);
+    }
+  }
   return calls;
 }
 

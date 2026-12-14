@@ -20,7 +20,8 @@ import {
   uiSnapshot,
   type UiSnapshot,
 } from '../src/audio/uiTriggers';
-import { setUiSoundSink } from '../src/audio/uiSound';
+import { setUiSoundSink, uiSound } from '../src/audio/uiSound';
+import { BlipQueue } from '../src/audio/voiceBlips';
 import { BANK } from '../src/config/balance';
 import { exchangeFailSound } from '../src/game/onlineExchange';
 import type { ChatOut } from '../src/net/protocol';
@@ -38,6 +39,9 @@ import {
 import {
   channelLevel,
   nudgeChannel,
+  scheduleSoundHint,
+  SOUND_HINT_DELAY_MS,
+  SOUND_HINT_TEXT,
   soundChannels,
   toggleMute,
   type SoundChannel,
@@ -211,6 +215,28 @@ describe('uiDiff: dialogue voices', () => {
     expect(uiDiff(a, line('n1:3:1', 'npc_treasurer', null))).toEqual([]);
     const reply = uiDiff(a, line('n1:3:2', 'player', 'I will never sell.'));
     expect(new Set(names(reply))).toEqual(new Set(['voice.blip.president']));
+  });
+
+  it('with a queue: a line goes to the queue, and closing, a menu or the next line cancels it', () => {
+    const queue = new BlipQueue(() => 0);
+    const a = line('n1:3:0', 'npc_treasurer', 'Mr. President, the reserve holds a meme coin.');
+    expect(uiDiff(snap(), a, [], queue)).toEqual([]);
+    const full = queue.pending;
+    expect(full).toBeGreaterThan(1);
+    // The same line next tick changes nothing.
+    uiDiff(a, a, [], queue);
+    expect(queue.pending).toBe(full);
+    // The box closes: the rest of the line stops.
+    uiDiff(a, snap(), [], queue);
+    expect(queue.pending).toBe(0);
+    // A "Select an Option" menu after a line silences it too.
+    uiDiff(snap(), a, [], queue);
+    uiDiff(a, line('n1:3:1', 'npc_treasurer', null), [], queue);
+    expect(queue.pending).toBe(0);
+    // The next line replaces the last one.
+    uiDiff(snap(), a, [], queue);
+    uiDiff(a, line('n1:3:2', 'player', 'No.'), [], queue);
+    expect(queue.pending).toBe(1);
   });
 
   it('reads the speaker and text from real dialogue state', () => {
@@ -409,6 +435,31 @@ describe('UI helpers', () => {
     expect(heard).toEqual([]);
   });
 
+  it('a press whose action makes any sound of its own skips the button click', () => {
+    listen();
+    pressSound('ui.click', () => uiSound('ui.select')); // a context-menu "Use"
+    expect(heard).toEqual(['ui.select']);
+    listen();
+    pressSound('ui.button', () => uiSound('ui.toggle_off'));
+    expect(heard).toEqual(['ui.toggle_off']);
+    listen();
+    // A close quieted by a recent Back still answers the press.
+    playBack(5000);
+    heard.length = 0;
+    pressSound('ui.button', () => playMenuClose('ui.menu_close', 5100));
+    expect(heard).toEqual([]);
+  });
+
+  it('one press that closes two menus plays one close; separate presses play both', () => {
+    listen();
+    playMenuClose('ui.menu_close', 20_000);
+    playMenuClose('ui.menu_close', 20_001);
+    expect(heard).toEqual(['ui.menu_close']);
+    playMenuClose('ui.menu_close', 20_500);
+    playMenuSound('ui.menu_open', 20_501);
+    expect(heard).toEqual(['ui.menu_close', 'ui.menu_close', 'ui.menu_open']);
+  });
+
   it('online exchange failures pick denied, soft or hard error sounds', () => {
     expect(exchangeFailSound('insufficient_tickets')).toBe('shop.denied');
     expect(exchangeFailSound('verse_daily_cap')).toBe('shop.denied');
@@ -471,6 +522,38 @@ describe('per-channel sound settings', () => {
     expect(nudgeChannel(c, 'master', -1)).toBe(true);
     expect(c.volume).toBe(0.4);
     expect(c.previews).toEqual(['music', 'sfx', 'master']);
+  });
+
+  it('a controller player whose sound never started gets a one-time hint after 5 s', () => {
+    const run = (state: string, pad: boolean) => {
+      const shown: string[] = [];
+      let timer: { fn: () => void; ms: number } | null = null;
+      scheduleSoundHint({
+        contextState: () => state,
+        padConnected: () => pad,
+        show: (t) => shown.push(t),
+        setTimer: (fn, ms) => (timer = { fn, ms }),
+      });
+      expect(timer!.ms).toBe(SOUND_HINT_DELAY_MS);
+      expect(shown).toEqual([]);
+      timer!.fn();
+      return shown;
+    };
+    expect(SOUND_HINT_DELAY_MS).toBe(5000);
+    expect(run('suspended', true)).toEqual([SOUND_HINT_TEXT]);
+    expect(run('none', true)).toEqual([SOUND_HINT_TEXT]);
+    expect(run('running', true)).toEqual([]);
+    expect(run('suspended', false)).toEqual([]);
+    expect(() =>
+      scheduleSoundHint({
+        contextState: () => {
+          throw new Error('x');
+        },
+        padConnected: () => true,
+        show: () => {},
+        setTimer: (fn) => fn(),
+      }),
+    ).not.toThrow();
   });
 
   it('mute plays toggle_off before muting and toggle_on after unmuting', () => {

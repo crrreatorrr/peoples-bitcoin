@@ -12,7 +12,8 @@
  *   `BLIP_MAX` per line. Sentence breaks add a pause; a question ends on a rising blip.
  * - Everything is deterministic: the same speaker and text give the same calls.
  *
- * Pure: no engine, no DOM. `uiTriggers.ts` calls `voiceLine` when the dialogue line changes.
+ * Pure: no engine, no DOM. `uiTriggers.ts` calls `voiceLine` when the dialogue line changes;
+ * `BlipQueue` releases the line one blip per frame and is cancelled when the dialogue moves on.
  */
 import { VOICE_BLIPS } from './config';
 import type { TriggerCall } from './types';
@@ -177,4 +178,69 @@ export function voiceLine(speakerId: string, text: string, startMs = BLIP_START_
 
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
+}
+
+/** A blip this late (a stalled frame, a hidden tab) is skipped rather than played in a burst. */
+export const BLIP_STALE_MS = 200; // TODO(config): VOICE_BLIPS.staleMs
+
+/**
+ * Feeds one dialogue line's blips to the player as each falls due.
+ *
+ * A line's blips all share one sound id, and the voice manager drops a second start of the same
+ * id within `VOICES.sameIdGapMs` (and the blip entries have `maxInstances: 1`), so scheduling
+ * the whole line in one tick plays only its first blip. The runtime instead calls `say()` when
+ * the line appears (through `uiDiff`) and `drain()` once per frame; each blip then starts on
+ * its own frame with no delay. A new line, a "Select an Option" menu or the box closing cancels
+ * what is left (`uiDiff` does both).
+ */
+export class BlipQueue {
+  private readonly calls: TriggerCall[] = [];
+  private readonly dueAt: number[] = [];
+  private next = 0;
+
+  /** `clock`: milliseconds, the same clock the runtime passes to `drain`. */
+  constructor(private readonly clock: () => number = () => performance.now()) {}
+
+  /** Starts voicing a line (calls from `voiceLine`), replacing any line still being voiced. */
+  say(calls: readonly TriggerCall[]): void {
+    this.cancel();
+    const now = this.clock();
+    for (const c of calls) {
+      this.dueAt.push(now + Math.max(0, c.delayMs ?? 0));
+      this.calls.push({ ...c, delayMs: 0 });
+    }
+  }
+
+  /** Drops the blips not yet played (dialogue closed or moved on). */
+  cancel(): void {
+    this.calls.length = 0;
+    this.dueAt.length = 0;
+    this.next = 0;
+  }
+
+  /** Blips still to play. */
+  get pending(): number {
+    return this.calls.length - this.next;
+  }
+
+  /**
+   * Plays, in order, every blip due by `now`; blips more than `BLIP_STALE_MS` late are skipped.
+   * Call once per frame. Allocates nothing; a `play` that throws is ignored. Returns how many
+   * were played.
+   */
+  drain(play: (call: TriggerCall) => void, now: number = this.clock()): number {
+    let played = 0;
+    while (this.next < this.calls.length && this.dueAt[this.next] <= now) {
+      const i = this.next++;
+      if (now - this.dueAt[i] > BLIP_STALE_MS) continue;
+      try {
+        play(this.calls[i]);
+      } catch {
+        // A blip is best effort.
+      }
+      played++;
+    }
+    if (this.next > 0 && this.next >= this.calls.length) this.cancel();
+    return played;
+  }
 }

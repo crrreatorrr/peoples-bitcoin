@@ -70,6 +70,41 @@ export function toggleMute(sound: SoundControls): void {
   if (!muting) uiSound('ui.toggle_on');
 }
 
+/** The one-time hint for a controller player whose sound has not started (§2.13). */
+export const SOUND_HINT_TEXT = 'Click or press any key to turn on sound';
+/** How long into the game the hint waits for the sound to start. */
+export const SOUND_HINT_DELAY_MS = 5000; // TODO(config): UI_SOUNDS.soundHintDelayMs
+
+export interface SoundHintDeps {
+  /** The audio context's state (`audio.debug().context`): 'running', 'suspended', 'none'... */
+  contextState(): string;
+  /** A gamepad is connected. */
+  padConnected(): boolean;
+  /** Shows the hint (a HUD banner or toast). */
+  show(text: string): void;
+  setTimer?(fn: () => void, ms: number): unknown;
+}
+
+/**
+ * Browsers start sound only after a click or key press, and a gamepad press does not count. Call
+ * once when the game starts: if after `SOUND_HINT_DELAY_MS` the sound is still not running and a
+ * pad is connected, shows `SOUND_HINT_TEXT` once. Never throws.
+ */
+export function scheduleSoundHint(deps: SoundHintDeps, delayMs = SOUND_HINT_DELAY_MS): void {
+  const check = () => {
+    try {
+      if (deps.contextState() !== 'running' && deps.padConnected()) deps.show(SOUND_HINT_TEXT);
+    } catch {
+      // A hint is best effort.
+    }
+  };
+  try {
+    (deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms)))(check, delayMs);
+  } catch {
+    // No timers: no hint.
+  }
+}
+
 /**
  * Sound buttons (no slider, so a controller can use it): Sound on/off, then one compact
  * `− Music 60% +` row per channel.
