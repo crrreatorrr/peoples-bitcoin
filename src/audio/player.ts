@@ -553,6 +553,12 @@ class LoopVoice implements LoopHandle {
     }
     this.variant = variant;
     const pos = resolveWhere(this.where);
+    if (this.where && pos === null && this.entry.spatial !== false) {
+      // Placed at an entity (or point) we cannot locate, like one-shots: a despawned or undrawn
+      // source must not loop as if it were at the listener. Callers may start it again later.
+      this.finish();
+      return;
+    }
     const positional = pos !== null && this.entry.spatial !== false;
     const lp = listener();
     const distance = positional ? (lp ? distance2d(pos.x, pos.z, lp.x, lp.z) : 0) : null;

@@ -361,6 +361,18 @@ describe('SoundPlayer: positional calls', () => {
     expect(player.voices.count).toBe(0);
   });
 
+  it('ends a loop placed at an entity or point it cannot locate instead of centring it', () => {
+    const { ctx, player, positions } = setup({ sfx_emit_fire: [0, 1], amb_wind: [0] });
+    delete positions.e1;
+    const atEntity = player.loop('amb.emit.fire', { entityId: 'e1' })!;
+    const atBadPoint = player.loop('amb.emit.fire', { x: NaN, z: 4 })!;
+    expect(atEntity.done).toBe(true);
+    expect(atBadPoint.done).toBe(true);
+    expect(ctx.made.sources).toHaveLength(0);
+    // A loop with no `where` (a bed) is non-positional and plays.
+    expect(player.loop('amb.bed.wind')!.playing).toBe(true);
+  });
+
   it("still plays the local player's own call, centred, wherever its entity is", () => {
     const { ctx, player, positions } = setup({ sfx_gun: [0] });
     delete positions.e1;
