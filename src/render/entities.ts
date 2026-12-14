@@ -26,6 +26,7 @@ import { levelForXp } from '../sim/xp';
 import { dressFor, holdRight, PLAYER_MODEL, type ActorModel } from './actors';
 import { DEATH_MS, poseActor, STRIDE_RAD_PER_TILE, type WorkAnim } from './animate';
 import { canvasRect } from './canvasRect';
+import { stopIdle, tickIdle } from './idle';
 import { releaseObject } from './kit';
 import { HpBar } from './effects';
 import { THROW_ORIGIN } from './gear';
@@ -304,11 +305,13 @@ export class EntityRenderer {
       const modelId = this.objectModel(state, view.instance);
       if (modelId !== view.modelId) {
         view.root.remove(view.model);
+        stopIdle(view.model);
         releaseObject(view.model);
         view.model = this.assets.create(modelId);
         view.root.add(view.model);
         view.modelId = modelId;
       }
+      tickIdle(view.model, dt);
       const smoke = view.model.getObjectByName('smoke');
       if (smoke) smoke.position.y = Math.sin((now / 1000) * 3) * SMOKE_BOB;
       const actor = view.model.userData.actor as ActorModel | undefined;
