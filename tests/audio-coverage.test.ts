@@ -14,8 +14,22 @@ import {
   triggerChain,
 } from '../src/audio/catalog';
 import { BUSES, CUES } from '../src/audio/config';
+import {
+  CREATURE_FAMILIES,
+  creatureTrigger,
+  ENEMY_FAMILY,
+  type CreatureState,
+} from '../src/audio/creatures';
 import manifestJson from '../src/audio/sound_manifest.json';
+import { surfaceOfTerrain } from '../src/audio/surfaces';
 import type { ManifestEntry, SoundManifest } from '../src/audio/types';
+import {
+  fireTrigger,
+  swingTrigger,
+  WEAPON_FAMILY,
+  weaponAction,
+  weaponFamily,
+} from '../src/audio/weapons';
 import { content } from './helpers';
 
 const manifest = manifestJson as unknown as SoundManifest;
@@ -194,10 +208,13 @@ describe('content-derived triggers', () => {
     for (const item of c.items.values()) {
       if (!item.weapon) continue;
       // Staffs are `gun` type (they fire COOM); explosives are guns that fire Hash.
-      const t = `${item.weapon.type === 'gun' ? 'combat.fire' : 'combat.swing'}.${item.id}`;
+      const family = weaponFamily(item.id, item);
+      if (!family || !WEAPON_FAMILY[item.id]) missing.push(`${item.id}: no weapon family`);
+      const t =
+        family && weaponAction(family) === 'swing' ? swingTrigger(item.id) : fireTrigger(item.id);
       if (!resolve(t)) missing.push(t);
     }
-    if (!resolve('combat.swing.unarmed')) missing.push('combat.swing.unarmed');
+    if (!resolve(swingTrigger(null))) missing.push(swingTrigger(null));
     expect(missing).toEqual([]);
   });
 
@@ -205,33 +222,46 @@ describe('content-derived triggers', () => {
     for (const id of c.sprotos.keys()) expect(resolve(`sproto.attack.${id}`), id).toBeDefined();
   });
 
-  it('every enemy def resolves through its creature family for each state it can be in', () => {
-    // Families claimed in the manifest (`creature.<state>.<family>`).
+  it('every creature family has a full set of vocals (a family that attacks also idles)', () => {
     const families = new Map<string, Set<string>>();
     for (const t of claims.keys()) {
       const m = /^creature\.(attack|hurt|aggro|idle|death)\.([a-z0-9_]+)$/.exec(t);
       if (m) families.set(m[2], (families.get(m[2]) ?? new Set()).add(m[1]));
     }
-    // Every family can at least be hurt and die; an attacking family also aggroes and idles.
+    expect([...families.keys()].sort()).toEqual([...CREATURE_FAMILIES].sort());
     for (const [family, states] of families) {
       expect(states.has('hurt') && states.has('death'), family).toBe(true);
       if (states.has('attack'))
         expect([...states].sort(), family).toEqual(['aggro', 'attack', 'death', 'hurt', 'idle']);
     }
-    for (const def of c.enemies.values()) {
-      for (const state of ['attack', 'hurt', 'aggro', 'idle', 'death']) {
-        for (const family of families.keys()) {
-          const t = `creature.${state}.${family}.${def.id}`;
-          if (families.get(family)!.has(state)) expect(resolve(t)?.id, t).toBeDefined();
-        }
-      }
-    }
   });
 
-  it('every walkable terrain has a footstep, and so does every pseudo-surface', () => {
-    for (const t of c.terrain.values()) {
-      if (t.walkable) expect(resolve(`step.${t.id}`), t.id).toBeDefined();
+  it('every enemy def has a family, and its vocals resolve for every state it can be in', () => {
+    const missing: string[] = [];
+    for (const def of c.enemies.values()) {
+      if (!ENEMY_FAMILY[def.id]) missing.push(`${def.id}: no family`);
+      // Everything can be hurt and killed; only something that hits back attacks, aggroes, idles.
+      const states: CreatureState[] =
+        def.damage > 0 ? ['attack', 'hurt', 'aggro', 'idle', 'death'] : ['hurt', 'death'];
+      for (const state of states) {
+        const t = creatureTrigger(state, def.id);
+        if (!resolve(t)?.id.startsWith('sfx_cr_')) missing.push(t);
+      }
     }
+    expect(missing).toEqual([]);
+  });
+
+  it('every walkable terrain, in every zone, has its own footstep surface', () => {
+    const missing: string[] = [];
+    for (const zoneId of c.zones.keys()) {
+      for (const t of c.terrain.values()) {
+        if (!t.walkable) continue;
+        // Claimed directly: a terrain must not fall through to the bare `step` root.
+        const surface = surfaceOfTerrain(t.id, zoneId);
+        if (!claims.has(`step.${surface}`)) missing.push(`${zoneId} ${t.id} -> step.${surface}`);
+      }
+    }
+    expect(missing).toEqual([]);
     for (const s of ['blob', 'heavy']) expect(claims.has(`step.${s}`), s).toBe(true);
   });
 

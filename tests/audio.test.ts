@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO, CUES, type CueId } from '../src/audio/config';
+import { AUDIO, CUES, MIX, type CueId } from '../src/audio/config';
 import { cuesFor } from '../src/audio/cues';
-import { loadAudioSettings, Sfx } from '../src/audio/sfx';
+import { AudioEngine, type EngineContext } from '../src/audio/engine';
+import { defaultAudioSettings, loadAudioSettings, type SettingsStore } from '../src/audio/settings';
+import { Sfx } from '../src/audio/sfx';
 import type { SimEvent } from '../src/sim/state';
-import { fakeContext, memoryStore } from './audioFakes';
+import { FakeAudioContext, type FakeGain, type FakeNode, memoryStore } from './audioFakes';
+
+/** An engine over a fake context (created on unlock, as in the browser). */
+function fakeEngine(opts: { state?: string; store?: SettingsStore | null } = {}) {
+  const fake = new FakeAudioContext({ state: opts.state ?? 'running' });
+  const store = opts.store ?? null;
+  const engine = new AudioEngine({
+    settings: loadAudioSettings(store),
+    storage: store,
+    makeContext: () => fake as unknown as EngineContext,
+  });
+  return { engine, fake, made: fake.made };
+}
+
+/** The level the master gain is heading for (gains ramp, so `.value` is not the answer). */
+const masterTarget = (engine: AudioEngine) =>
+  (engine.bus('master') as unknown as FakeGain).gain.target;
 
 describe('sound cues from sim events', () => {
   const attack: SimEvent = { type: 'attack', attackerId: 'player', targetId: 'e1', style: 'gun' };
@@ -15,7 +33,9 @@ describe('sound cues from sim events', () => {
     expect(cuesFor([{ type: 'hitsplat', targetId: 'player', damage: 0 }])).toEqual([]);
   });
 
-  it("stays quiet for other players' and Sprotos' fights", () => {
+  // The legacy synth path stays quiet for others. The runtime plays their fights positionally
+  // (tests/audio-triggers.test.ts): the intended behaviour change, noted in DECISIONS.md.
+  it("the legacy synth path stays quiet for other players' and Sprotos' fights", () => {
     expect(
       cuesFor([
         { type: 'attack', attackerId: 'p:someone', targetId: 'e2', style: 'melee' },
@@ -54,41 +74,39 @@ describe('sound cues from sim events', () => {
   });
 });
 
-describe('Sfx', () => {
-  it('is silent until unlocked, then schedules one oscillator per note', () => {
-    const { ctx, made } = fakeContext();
-    const sfx = new Sfx({ volume: 0.5, muted: false }, null, () => ctx);
+describe('Sfx on the AudioEngine', () => {
+  it('is silent until unlocked, then schedules one oscillator per note into the bus', () => {
+    const { engine, made } = fakeEngine();
+    const sfx = new Sfx(engine);
     expect(sfx.play('hit')).toBe(false);
-    sfx.unlock();
-    expect(sfx.play('levelUp')).toBe(true);
+    expect(made.oscillators).toBe(0);
+    engine.unlock();
+    expect(sfx.play('levelUp', 'ui')).toBe(true);
     expect(made.oscillators).toBe(CUES.levelUp.length);
     expect(made.started).toBe(CUES.levelUp.length);
+    const ui = engine.bus('ui');
+    expect(ui).not.toBeNull();
+    for (const osc of made.oscillatorNodes) {
+      const [noteGain] = osc.connections as FakeNode[];
+      expect(noteGain.connections).toContain(ui);
+    }
   });
 
-  it('resumes a suspended context on unlock and drops cues while it is suspended', () => {
-    const { ctx } = fakeContext('suspended');
-    let resumed = 0;
-    const real = ctx.resume.bind(ctx);
-    ctx.resume = () => {
-      resumed++;
-      return real();
-    };
-    const sfx = new Sfx({ volume: 0.5, muted: false }, null, () => ctx);
-    sfx.unlock();
-    expect(resumed).toBe(1);
-    expect(sfx.play('hit')).toBe(true);
+  it('resumes a suspended or interrupted context once on unlock', () => {
+    for (const state of ['suspended', 'interrupted']) {
+      const { engine, fake } = fakeEngine({ state });
+      const sfx = new Sfx(engine);
+      engine.unlock();
+      expect(fake.resumes, state).toBe(1);
+      expect(sfx.play('hit'), state).toBe(true);
+    }
   });
 
   it('does not repeat one cue inside the minimum gap', () => {
-    const { ctx } = fakeContext();
+    const { engine } = fakeEngine();
     let now = 1000;
-    const sfx = new Sfx(
-      { volume: 0.5, muted: false },
-      null,
-      () => ctx,
-      () => now,
-    );
-    sfx.unlock();
+    const sfx = new Sfx(engine, () => now);
+    engine.unlock();
     expect(sfx.play('hit')).toBe(true);
     expect(sfx.play('hit')).toBe(false);
     expect(sfx.play('miss')).toBe(true);
@@ -96,31 +114,51 @@ describe('Sfx', () => {
     expect(sfx.play('hit')).toBe(true);
   });
 
-  it('mute and volume are applied, clamped and remembered', () => {
+  it('mute and volume ramp the master, clamp and are remembered with the bus levels', () => {
     const store = memoryStore();
-    const { ctx, made } = fakeContext();
-    const sfx = new Sfx(loadAudioSettings(store), store, () => ctx);
-    expect(sfx.volume).toBe(AUDIO.defaultVolume);
-    expect(sfx.muted).toBe(false);
-    sfx.unlock();
-    const master = made.gains[0];
-    expect(master.gain.value).toBe(AUDIO.defaultVolume);
-    sfx.setMuted(true);
-    expect(master.gain.value).toBe(0);
+    const { engine } = fakeEngine({ store });
+    const sfx = new Sfx(engine);
+    expect(engine.volume).toBe(AUDIO.defaultVolume);
+    expect(engine.muted).toBe(false);
+    engine.unlock();
+    expect(masterTarget(engine)).toBeCloseTo(AUDIO.defaultVolume ** MIX.levelCurve);
+    engine.setMuted(true);
+    expect(masterTarget(engine)).toBe(0);
     expect(sfx.play('hit')).toBe(false);
-    sfx.setMuted(false);
-    sfx.setVolume(7);
-    expect(sfx.volume).toBe(1);
-    sfx.setVolume(-1);
-    expect(sfx.volume).toBe(0);
+    engine.setMuted(false);
+    engine.setVolume(7);
+    expect(engine.volume).toBe(1);
+    engine.setVolume(-1);
+    expect(engine.volume).toBe(0);
     expect(sfx.play('hit')).toBe(false);
-    sfx.setVolume(0.3);
-    expect(loadAudioSettings(store)).toEqual({ volume: 0.3, muted: false });
+    engine.setVolume(0.3);
+    expect(masterTarget(engine)).toBeCloseTo(0.3 ** MIX.levelCurve);
+    expect(loadAudioSettings(store)).toEqual({
+      volume: 0.3,
+      muted: false,
+      music: MIX.defaults.music,
+      ambience: MIX.defaults.ambience,
+      sfx: MIX.defaults.sfx,
+    });
   });
 
-  it('works without Web Audio and with broken storage', () => {
-    const sfx = new Sfx({ volume: 0.5, muted: false }, null, () => null);
-    sfx.unlock();
+  it('loads a pre-overhaul save with the new levels at their defaults, and keeps its keys', () => {
+    const store = memoryStore({ [AUDIO.storageKey]: '{"volume":0.4,"muted":true}' });
+    expect(loadAudioSettings(store)).toEqual({
+      ...defaultAudioSettings(),
+      volume: 0.4,
+      muted: true,
+    });
+    const { engine } = fakeEngine({ store });
+    engine.setLevel('music', 0.2);
+    const saved = JSON.parse(store.getItem(AUDIO.storageKey)!) as Record<string, unknown>;
+    expect(saved).toMatchObject({ volume: 0.4, muted: true, music: 0.2 });
+  });
+
+  it('works without Web Audio and with broken storage or a bad save', () => {
+    const engine = new AudioEngine({ settings: defaultAudioSettings(), makeContext: () => null });
+    const sfx = new Sfx(engine);
+    engine.unlock();
     expect(sfx.play('death' satisfies CueId)).toBe(false);
     const broken = {
       getItem: () => {
@@ -130,13 +168,19 @@ describe('Sfx', () => {
         throw new Error('blocked');
       },
     };
-    expect(loadAudioSettings(broken)).toEqual({ volume: AUDIO.defaultVolume, muted: false });
+    expect(loadAudioSettings(broken)).toEqual(defaultAudioSettings());
     expect(() =>
-      new Sfx(loadAudioSettings(broken), broken, () => null).setVolume(0.2),
+      new AudioEngine({
+        settings: loadAudioSettings(broken),
+        storage: broken,
+        makeContext: () => null,
+      }).setVolume(0.2),
     ).not.toThrow();
-    expect(loadAudioSettings({ getItem: () => '{"volume":"loud"}', setItem() {} })).toEqual({
-      volume: AUDIO.defaultVolume,
-      muted: false,
-    });
+    expect(loadAudioSettings({ getItem: () => '{"volume":"loud"}', setItem() {} })).toEqual(
+      defaultAudioSettings(),
+    );
+    expect(loadAudioSettings({ getItem: () => 'not json', setItem() {} })).toEqual(
+      defaultAudioSettings(),
+    );
   });
 });
