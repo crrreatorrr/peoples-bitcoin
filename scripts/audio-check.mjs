@@ -42,10 +42,16 @@ if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status !== 0) {
 const byFile = new Map();
 for (const s of manifest.sounds) for (const f of s.files) byFile.set(f, s);
 
+/**
+ * Shared-pack boss sounds on the sfx bus that the pack itself classes as stingers (a riser
+ * builds from near-silence; audio-overhaul/shared-pack/README.md).
+ */
+const SFX_STINGERS = new Set(['sfx_boss_riser', 'sfx_boss_phase_hit', 'sfx_boss_intro']);
+
 /** process-audio kinds: music | stinger | ambience | sfx | ui. */
 function kindOf(entry, rel) {
   if (entry) {
-    if (entry.id.startsWith('stg_')) return 'stinger';
+    if (entry.id.startsWith('stg_') || SFX_STINGERS.has(entry.id)) return 'stinger';
     if (entry.bus === 'music') return 'music';
     if (entry.id.startsWith('amb_')) return 'ambience';
     if (entry.bus === 'ui') return 'ui';
