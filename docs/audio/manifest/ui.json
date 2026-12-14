@@ -1,0 +1,800 @@
+[
+ {
+  "id": "ui_click",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_click.ogg",
+   "audio/ui/ui_click.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.click"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_hover",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_hover.ogg",
+   "audio/ui/ui_hover.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 1,
+  "gainDb": -10,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.hover"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_confirm",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_confirm.ogg",
+   "audio/ui/ui_confirm.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.confirm"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_back",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_back.ogg",
+   "audio/ui/ui_back.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.back"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_error",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_error.ogg",
+   "audio/ui/ui_error.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.error"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_error_soft",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_error_soft.ogg",
+   "audio/ui/ui_error_soft.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.error_soft"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_warning",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_warning.ogg",
+   "audio/ui/ui_warning.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.warning"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_tab",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_tab.ogg",
+   "audio/ui/ui_tab.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -3,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.tab"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_select",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_select.ogg",
+   "audio/ui/ui_select.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -4,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.select"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_page",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_page.ogg",
+   "audio/ui/ui_page.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -3,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.page"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_toggle_on",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_toggle_on.ogg",
+   "audio/ui/ui_toggle_on.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.toggle_on"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_toggle_off",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_toggle_off.ogg",
+   "audio/ui/ui_toggle_off.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.toggle_off"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_menu_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_menu_open.ogg",
+   "audio/ui/ui_menu_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.menu_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_menu_close",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_menu_close.ogg",
+   "audio/ui/ui_menu_close.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.menu_close"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_menu_open_small",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_menu_open_small.ogg",
+   "audio/ui/ui_menu_open_small.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.menu_open_small"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_menu_close_small",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_menu_close_small.ogg",
+   "audio/ui/ui_menu_close_small.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.menu_close_small"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_book_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_book_open.ogg",
+   "audio/ui/ui_book_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.book_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_book_close",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_book_close.ogg",
+   "audio/ui/ui_book_close.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.book_close"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_bank_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_bank_open.ogg",
+   "audio/ui/ui_bank_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.bank_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_bank_close",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_bank_close.ogg",
+   "audio/ui/ui_bank_close.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.bank_close"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_bank_deposit",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_bank_deposit.ogg",
+   "audio/ui/ui_bank_deposit.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.bank_deposit"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_bank_withdraw",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_bank_withdraw.ogg",
+   "audio/ui/ui_bank_withdraw.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.bank_withdraw"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_bank_deposit_all",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_bank_deposit_all.ogg",
+   "audio/ui/ui_bank_deposit_all.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.bank_deposit_all"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_shop_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_shop_open.ogg",
+   "audio/ui/ui_shop_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.shop_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_shop_close",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_shop_close.ogg",
+   "audio/ui/ui_shop_close.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.shop_close"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "shop_buy",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/shop_buy.ogg",
+   "audio/ui/shop_buy.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.shop_buy"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "shop_sell",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/shop_sell.ogg",
+   "audio/ui/shop_sell.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.shop_sell"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "shop_denied",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/shop_denied.ogg",
+   "audio/ui/shop_denied.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.shop_denied"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_trade_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_trade_open.ogg",
+   "audio/ui/ui_trade_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.trade_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_trade_complete",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_trade_complete.ogg",
+   "audio/ui/ui_trade_complete.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": 0,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.trade_complete"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_exchange_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_exchange_open.ogg",
+   "audio/ui/ui_exchange_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.exchange_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_build_open",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_build_open.ogg",
+   "audio/ui/ui_build_open.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.build_open"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_pm_receive",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_pm_receive.ogg",
+   "audio/ui/ui_pm_receive.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.pm_receive"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_disconnect",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_disconnect.ogg",
+   "audio/ui/ui_disconnect.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.disconnect"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_volume_tick",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_volume_tick.ogg",
+   "audio/ui/ui_volume_tick.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -4,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.volume_tick"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_notice",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_notice.ogg",
+   "audio/ui/ui_notice.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -2,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.notice"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_click_walk",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_click_walk.ogg",
+   "audio/ui/ui_click_walk.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -9,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.click_walk"
+  ],
+  "status": "new"
+ },
+ {
+  "id": "ui_click_action",
+  "bus": "ui",
+  "group": "ui",
+  "files": [
+   "audio/ui/ui_click_action.ogg",
+   "audio/ui/ui_click_action.m4a"
+  ],
+  "variants": 1,
+  "loop": false,
+  "priority": 20,
+  "maxInstances": 2,
+  "gainDb": -6,
+  "pitchJitter": 0.03,
+  "spatial": false,
+  "scope": "boot",
+  "triggers": [
+   "ui.click_action"
+  ],
+  "status": "new"
+ }
+]

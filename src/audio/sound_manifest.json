@@ -1,0 +1,1487 @@
+{
+  "version": 1,
+  "sounds": [
+    {
+      "id": "ui_click",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_click.ogg",
+        "audio/ui/ui_click.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.click"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_click",
+            "generation_id": "YpsZC4lQ1yk0WUfyrgNM",
+            "prompt": "Soft wooden button click, short dry tick, close-mic, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_hover",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_hover.ogg",
+        "audio/ui/ui_hover.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 1,
+      "gainDb": -10,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.hover"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_hover",
+            "generation_id": "ggVhoxNkG7hK4eOT8h89",
+            "prompt": "Very soft tiny paper tick, barely audible, extremely short, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_confirm",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_confirm.ogg",
+        "audio/ui/ui_confirm.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.confirm"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_confirm",
+            "generation_id": "jOmoAVWoxzj1C0d75VlA",
+            "prompt": "Bright two-note wooden marimba confirm blip, rising, short and friendly, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_back",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_back.ogg",
+        "audio/ui/ui_back.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.back"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_back",
+            "generation_id": "jJUqehfkFFbrD2lgr7vI",
+            "prompt": "Soft two-note wooden marimba blip, falling, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_error",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_error.ogg",
+        "audio/ui/ui_error.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.error"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_error",
+            "generation_id": "Eb4E0G0qqwikU5qwGA0L",
+            "prompt": "Short low cartoon buzzer denial, dull two-pulse honk, not harsh, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_error_soft",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_error_soft.ogg",
+        "audio/ui/ui_error_soft.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.error_soft"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_error_soft",
+            "generation_id": "Bsbca5EelfiVodCx3RbG",
+            "prompt": "Gentle low wooden thunk, single soft dull knock, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_warning",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_warning.ogg",
+        "audio/ui/ui_warning.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.warning"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_warning",
+            "generation_id": "2gjKL5ZYbOQ0vw0Vfgcg",
+            "prompt": "Two quick urgent alert beeps, mid pitch synth bell, attention warning, short, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_tab",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_tab.ogg",
+        "audio/ui/ui_tab.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -3,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.tab"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_tab",
+            "generation_id": "0DL4aeD0aPZWCQQ2Go9r",
+            "prompt": "Quick leather-bound tab flick, soft paper snap, short, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_select",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_select.ogg",
+        "audio/ui/ui_select.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -4,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.select"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_select",
+            "generation_id": "EagN1U2jJK0FX56v5EKB",
+            "prompt": "Small item picked up from a canvas pouch, soft cloth rustle and light tap, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_page",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_page.ogg",
+        "audio/ui/ui_page.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -3,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.page"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_page",
+            "generation_id": "Q6jIjKkIhiRaurHMT4wR",
+            "prompt": "Single parchment page turn, quick dry paper flip, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_toggle_on",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_toggle_on.ogg",
+        "audio/ui/ui_toggle_on.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.toggle_on"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_toggle_on",
+            "generation_id": "dl42XVQhEo5CwqZktkE7",
+            "prompt": "Small mechanical switch flipped on, crisp plastic click with a tiny rising blip, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_toggle_off",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_toggle_off.ogg",
+        "audio/ui/ui_toggle_off.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.toggle_off"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_toggle_off",
+            "generation_id": "x6w161zFfYaVUxd8WUMO",
+            "prompt": "Small mechanical switch flipped off, crisp plastic click with a tiny falling blip, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_menu_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_menu_open.ogg",
+        "audio/ui/ui_menu_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.menu_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_menu_open",
+            "generation_id": "kpY0cZFeElO3ZCzHwctq",
+            "prompt": "Heavy paper panel unrolling open, soft whoosh and paper rustle, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_menu_close",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_menu_close.ogg",
+        "audio/ui/ui_menu_close.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.menu_close"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_menu_close",
+            "generation_id": "g9Zl8cR3ncqsmALqRbKq",
+            "prompt": "Paper panel rolled shut, quick soft whoosh ending in a light tap, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_menu_open_small",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_menu_open_small.ogg",
+        "audio/ui/ui_menu_open_small.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.menu_open_small"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_menu_open_small",
+            "generation_id": "ey5I3tDnbdbubHqyF16w",
+            "prompt": "Tiny soft pop, small bubble-like pluck, very short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_menu_close_small",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_menu_close_small.ogg",
+        "audio/ui/ui_menu_close_small.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.menu_close_small"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_menu_close_small",
+            "generation_id": "x9wQJojnt9zAmQlGClBF",
+            "prompt": "Tiny soft reverse pop, small low pluck, very short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_book_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_book_open.ogg",
+        "audio/ui/ui_book_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.book_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_book_open",
+            "generation_id": "9S3ZWyPOAlhvGijUCU2d",
+            "prompt": "Old leather journal opened, spine creak and pages fanning, short, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_book_close",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_book_close.ogg",
+        "audio/ui/ui_book_close.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.book_close"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_book_close",
+            "generation_id": "jakQWnc1Xn3IQOVJmHkf",
+            "prompt": "Leather journal snapped shut, soft thump of pages, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_bank_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_bank_open.ogg",
+        "audio/ui/ui_bank_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.bank_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_bank_open",
+            "generation_id": "LKBeioQNCtO9kyoLWn4u",
+            "prompt": "Heavy steel bank vault door unlocking, big lock bolts clunk and a low metal swing creak, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.2,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_bank_close",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_bank_close.ogg",
+        "audio/ui/ui_bank_close.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.bank_close"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_bank_close",
+            "generation_id": "ZPomfvZ2hnWZGAcmQJIM",
+            "prompt": "Heavy steel vault door slammed shut, deep metallic clunk and bolt lock, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_bank_deposit",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_bank_deposit.ogg",
+        "audio/ui/ui_bank_deposit.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.bank_deposit"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_bank_deposit",
+            "generation_id": "a4Q8UmkPvEB4W6o31hfk",
+            "prompt": "Small item dropped into a metal deposit tray, light clink and slide, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_bank_withdraw",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_bank_withdraw.ogg",
+        "audio/ui/ui_bank_withdraw.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.bank_withdraw"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_bank_withdraw",
+            "generation_id": "kyS1KIt0YzbnmSYCv8D5",
+            "prompt": "Small item slid out of a metal drawer, quick scrape and soft clink, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_bank_deposit_all",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_bank_deposit_all.ogg",
+        "audio/ui/ui_bank_deposit_all.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.bank_deposit_all"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_bank_deposit_all",
+            "generation_id": "81LvXTBzeJGMFjA6ijA6",
+            "prompt": "Armful of assorted items poured into a metal bin, cascade of clinks and clunks, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_shop_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_shop_open.ogg",
+        "audio/ui/ui_shop_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.shop_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_shop_open",
+            "generation_id": "BLir5eHsUr4X73ad6Dj8",
+            "prompt": "Old beige desktop computer terminal waking up, CRT power hum thump and a cheerful two-tone boot beep, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_shop_close",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_shop_close.ogg",
+        "audio/ui/ui_shop_close.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.shop_close"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_shop_close",
+            "generation_id": "bHJEWFsIP4IwPifnDux7",
+            "prompt": "Old CRT monitor switching off, quick descending electric zip and click, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.7,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop_buy",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/shop_buy.ogg",
+        "audio/ui/shop_buy.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.shop_buy"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "shop_buy",
+            "generation_id": "lERGrvtIpicAhBZYAaRo",
+            "prompt": "Cartoon cash register ka-ching, drawer bell ring and coin jingle, bright and short, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.9,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop_sell",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/shop_sell.ogg",
+        "audio/ui/shop_sell.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.shop_sell"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "shop_sell",
+            "generation_id": "5gH39Ym67cidBXqyJQPr",
+            "prompt": "Handful of coins poured onto a wooden counter, bright jingling clatter, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop_denied",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/shop_denied.ogg",
+        "audio/ui/shop_denied.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.shop_denied"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "shop_denied",
+            "generation_id": "VpfLvPXZE0PIbW9PaKeI",
+            "prompt": "Old computer terminal error beep, low square-wave double bloop, insufficient funds, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_trade_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_trade_open.ogg",
+        "audio/ui/ui_trade_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.trade_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_trade_open",
+            "generation_id": "r0qYmqUyLZll5JgJh6cK",
+            "prompt": "Two wooden trade boxes slid onto a table, soft scrape and thunk, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_trade_complete",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_trade_complete.ogg",
+        "audio/ui/ui_trade_complete.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": 0,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.trade_complete"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_trade_complete",
+            "generation_id": "sbUnTMSY0cWlFz5wrFL3",
+            "prompt": "Firm hand slap handshake followed by a short bright coin jingle, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_exchange_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_exchange_open.ogg",
+        "audio/ui/ui_exchange_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.exchange_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_exchange_open",
+            "generation_id": "T3WUm9JDAbqOeGu7Xmgf",
+            "prompt": "Busy trading desk opened, ticker tape machine clatter burst and a small desk bell ding, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 1,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_build_open",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_build_open.ogg",
+        "audio/ui/ui_build_open.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.build_open"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_build_open",
+            "generation_id": "4VafUOfFsJl38p6qSNh7",
+            "prompt": "Metal toolbox latches flipped open, tools rattling inside, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_pm_receive",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_pm_receive.ogg",
+        "audio/ui/ui_pm_receive.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.pm_receive"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_pm_receive",
+            "generation_id": "KoKrngnLfXxf9DzHtoEn",
+            "prompt": "Soft friendly message notification, two gentle bell plinks, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_disconnect",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_disconnect.ogg",
+        "audio/ui/ui_disconnect.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.disconnect"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "ui_disconnect",
+            "generation_id": "FQrsfEoEVqdb7lOvRypR",
+            "prompt": "Old dial-up connection dropping, descending electronic warble into a click, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 1.2,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_volume_tick",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_volume_tick.ogg",
+        "audio/ui/ui_volume_tick.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -4,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.volume_tick"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_volume_tick",
+            "generation_id": "JaoRkQa3cE9Zz61XgBEt",
+            "prompt": "Neutral short soft sine blip, single clean tone, very short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_notice",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_notice.ogg",
+        "audio/ui/ui_notice.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -2,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.notice"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_notice",
+            "generation_id": "eYm3D3GJRsWxYRY9HQwL",
+            "prompt": "Gentle official announcement chime, three soft ascending bell tones, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_click_walk",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_click_walk.ogg",
+        "audio/ui/ui_click_walk.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -9,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.click_walk"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_click_walk",
+            "generation_id": "mwOz28y4mzzs9OHN799C",
+            "prompt": "Extremely soft muted tap on dirt, tiny and quiet, very short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui_click_action",
+      "bus": "ui",
+      "group": "ui",
+      "files": [
+        "audio/ui/ui_click_action.ogg",
+        "audio/ui/ui_click_action.m4a"
+      ],
+      "variants": 1,
+      "loop": false,
+      "priority": 20,
+      "maxInstances": 2,
+      "gainDb": -6,
+      "pitchJitter": 0.03,
+      "spatial": false,
+      "scope": "boot",
+      "triggers": [
+        "ui.click_action"
+      ],
+      "status": "new",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_click_action",
+            "generation_id": "G2cLlc7uBu4PLtul3ez8",
+            "prompt": "Small soft wooden knock, slightly brighter tap, very short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
