@@ -183,11 +183,14 @@ bring, and the death message says the pile is lost on reload.
   - [x] Backlog batch (2026-12-14, 40 files): wizard hurt/death, bureau and dummy vocals, the
         chief's answer/debuff/add/death, Captain Motion's SFX and steps, the boss slam, Sproto
         specials, the spawn squelch, ladder/hatch/boat portals and the two reworded emitter takes
-  - [ ] Generation backlog (19 files, `node scripts/build-sound-manifest.mjs --check` lists them;
-        flow nodes are ready, stopped by the daily generation limit): trail portal, gate squeeze,
-        locked rattle, node depletion and ready, boost end, flag/podium/water emitters, sludge
-        sizzle, the three boss loops and four UI sounds. Then
-        `node scripts/build-sound-manifest.mjs --map` and `npm run audio:check`
+  - [x] Backlog batch 2 (2026-12-14, 19 files): trail portal, gate squeeze, locked rattle,
+        node depletion and ready, boost end, flag/podium/water emitters, sludge sizzle, the crowd
+        chant, clock tick and zoom boss loops and four UI sounds. No manifest entry is missing a file
+  - [ ] `.m4a` loops decode 320 samples (one AAC frame of padding) longer than their `.ogg`, so a
+        decoder that keeps the padding plays a 6.7 ms gap at the seam; the seam detector flags
+        `amb_trenches_chamber_yard`, `amb_bunker`, `amb_academy_library`, `sfx_emit_server_rack`,
+        `sfx_emit_chamber_high` and `sfx_emit_bunker_server_farm`. Re-processing does not change it:
+        fix in the shared `process-audio.mjs` AAC step, or set `loopEnd` from the `.ogg` length
   - [x] Stinger loudness (AUDIO_SPEC §9, ±3 LU of −16): manifest `gainDb` = −16 − measured LUFS for
         `stg_level_up` +5.7, `stg_quest_start` +5.9, `stg_the_way_out` +2.5, `stg_boss_victory` −2.8
   - [ ] Music ducks stack across two stages (engine music bus and music sink); make the deepest

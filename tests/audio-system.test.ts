@@ -49,20 +49,24 @@ function system(runtime: () => Promise<CreateRuntime>) {
 }
 
 /** Every manifest file "bundled" at a fake URL whose fetch never settles (status: loading). */
-function pendingLoader() {
+function pendingLoader(manifest: SoundManifest = MANIFEST) {
   const urls: Record<string, string> = {};
-  for (const s of MANIFEST.sounds) for (const f of s.files) urls[f] = `fake:${f}`;
+  for (const s of manifest.sounds) for (const f of s.files) urls[f] = `fake:${f}`;
   return { urls, fetch: () => new Promise<never>(() => undefined) };
 }
 
-/** The real runtime with fake files and no menu timer. */
+/** The real runtime with fake files and no menu timer (over `manifest` when given). */
 const realRuntime =
-  (onCreate?: (deps: RuntimeDeps) => void): (() => Promise<CreateRuntime>) =>
+  (
+    onCreate?: (deps: RuntimeDeps) => void,
+    manifest?: SoundManifest,
+  ): (() => Promise<CreateRuntime>) =>
   () =>
     Promise.resolve((deps: RuntimeDeps) => {
       onCreate?.(deps);
       return createRuntimeWith(deps, {
-        loaderOptions: pendingLoader(),
+        ...(manifest ? { manifest } : {}),
+        loaderOptions: pendingLoader(manifest),
         setInterval: () => 0,
         clearInterval: () => undefined,
       });
@@ -197,14 +201,21 @@ describe('audio system: the runtime path', () => {
   });
 
   it('planned and unknown ids fall back silently (or to their synth cue for own sounds)', async () => {
+    // Every shipped sound has files now, so turn a real one (no synth fallback) back into planned.
+    const plannedEntry = { ...MANIFEST.sounds.find((s) => s.id === 'ui_pending')! };
+    expect(plannedEntry.fallback).toBeUndefined();
+    Object.assign(plannedEntry, { status: 'planned', files: [] });
+    const manifest = {
+      ...MANIFEST,
+      sounds: MANIFEST.sounds.map((s) => (s.id === plannedEntry.id ? plannedEntry : s)),
+    };
     let deps: RuntimeDeps | null = null;
-    const { audio, ctx, warnings } = system(realRuntime((d) => (deps = d)));
+    const { audio, ctx, warnings } = system(realRuntime((d) => (deps = d), manifest));
     const { state } = newGame();
     audio.attach(world(state));
     audio.screen('game');
     audio.unlock();
     await audio.ready();
-    const plannedEntry = MANIFEST.sounds.find((s) => s.status === 'planned' && !s.fallback)!;
     audio.ui(plannedEntry.triggers[0]);
     audio.ui('ui.no_such_sound');
     emitAnim({ kind: 'step', id: 'e999', x: 3.5, z: 3.5, running: false, motion: 'legs' });

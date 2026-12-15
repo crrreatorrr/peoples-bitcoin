@@ -58,9 +58,20 @@ describe('sound manifest', () => {
     expect(warn).not.toHaveBeenCalled();
     expect(index).not.toBeNull();
     expect(index!.entries.length).toBe(real.sounds.length);
-    const planned = index!.entries.filter((e) => e.status === 'planned');
-    expect(planned.length).toBeGreaterThan(0);
-    for (const p of planned) expect(index!.variants(p.id)).toEqual([]);
+    for (const p of index!.entries.filter((e) => e.status === 'planned'))
+      expect(index!.variants(p.id)).toEqual([]);
+    // Every sound has files now; a real entry turned back into a planned one parses with none.
+    const replanned = {
+      ...real,
+      sounds: real.sounds.map((s) =>
+        s.id === 'ui_pending' ? { ...s, status: 'planned' as const, files: [] } : s,
+      ),
+    };
+    const withPlanned = parseManifest(replanned, warn);
+    expect(manifestProblems(replanned)).toEqual([]);
+    expect(withPlanned!.entries.filter((e) => e.status === 'planned')).toHaveLength(1);
+    expect(withPlanned!.variants('ui_pending')).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
     expect(index!.byId.get('sfx_gun_pistol')!.variants).toBe(4);
     expect(index!.variants('sfx_gun_pistol')).toHaveLength(4);
     expect(index!.variants('mus_zone_treasury')).toEqual([

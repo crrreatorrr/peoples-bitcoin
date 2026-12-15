@@ -6,7 +6,7 @@ Every sound id, its bus, group, variants, loop, priority, scope and the triggers
 
 Status: `new` = generated with ElevenLabs; `planned` = no files yet (plays its synth `fallback` for the local player, else nothing); `synth` = code fallback only. A fallback names a cue in `src/audio/config.ts` `CUES`.
 
-Totals: 304 sound ids (281 new, 4 existing, 19 planned), 476 files (×2 formats), 385 triggers.
+Totals: 304 sound ids (300 new, 4 existing), 495 files (×2 formats), 385 triggers.
 
 ## UI and economy
 
@@ -312,22 +312,22 @@ Totals: 304 sound ids (281 new, 4 existing, 19 planned), 476 files (×2 formats)
 | `sfx_portal_ladder` | sfx/player | 1 |  | 70 | boot |  | world.portal.ladder | new |
 | `sfx_portal_hatch` | sfx/player | 1 |  | 70 | boot |  | world.portal.hatch | new |
 | `sfx_portal_boat` | sfx/player | 1 |  | 70 | boot |  | world.portal.boat | new |
-| `sfx_portal_trail` | sfx/player | 1 |  | 70 | boot |  | world.portal.trail | planned |
-| `sfx_gate_squeeze` | sfx/player | 1 |  | 70 | boot |  | world.gate.pass | planned |
-| `sfx_locked_rattle` | sfx/player | 1 |  | 70 | boot |  | world.locked | planned |
-| `sfx_node_deplete_rack` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.rack | planned |
-| `sfx_node_deplete_table` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.table | planned |
-| `sfx_node_deplete_lobbyist` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.lobbyist | planned |
-| `sfx_node_ready` | sfx/world | 1 |  | 30 | boot | yes | skill.node.respawn | planned |
-| `sfx_item_boost_end` | sfx/player | 1 |  | 70 | boot |  | item.boost_end | planned |
-| `sfx_emit_flag` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_flagpole | planned |
-| `sfx_emit_podium` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_press_podium | planned |
-| `sfx_emit_water` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.water | planned |
-| `sfx_boss_sludge_sizzle` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.sizzle | planned |
-| `sfx_boss_crowd_chant_loop` | sfx/boss | 1 | yes | 90 | boss:wrongnamer_chief | yes | boss.heckle.chant | planned |
-| `sfx_boss_clock_tick_loop` | sfx/boss | 1 | yes | 90 | boss:wrongnamer_chief |  | boss.heckle.clock | planned |
-| `sfx_boss_captain_zoom_loop` | sfx/boss | 1 | yes | 90 | boss:captain_motion | yes | boss.captain.zoom | planned |
-| `ui_pending` | ui/ui | 1 |  | 20 | boot |  | ui.pending | planned |
-| `ui_item_place` | ui/ui | 1 |  | 20 | boot |  | ui.item_place | planned |
-| `ui_friend_login` | ui/ui | 1 |  | 20 | boot |  | ui.friend_login | planned |
-| `ui_friend_logout` | ui/ui | 1 |  | 20 | boot |  | ui.friend_logout | planned |
+| `sfx_portal_trail` | sfx/player | 1 |  | 70 | boot |  | world.portal.trail | new |
+| `sfx_gate_squeeze` | sfx/player | 1 |  | 70 | boot |  | world.gate.pass | new |
+| `sfx_locked_rattle` | sfx/player | 1 |  | 70 | boot |  | world.locked | new |
+| `sfx_node_deplete_rack` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.rack | new |
+| `sfx_node_deplete_table` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.table | new |
+| `sfx_node_deplete_lobbyist` | sfx/world | 1 |  | 30 | boot | yes | skill.node.deplete.lobbyist | new |
+| `sfx_node_ready` | sfx/world | 1 |  | 30 | boot | yes | skill.node.respawn | new |
+| `sfx_item_boost_end` | sfx/player | 1 |  | 70 | boot |  | item.boost_end | new |
+| `sfx_emit_flag` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_flagpole | new |
+| `sfx_emit_podium` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.obj_press_podium | new |
+| `sfx_emit_water` | ambience/emitter | 1 | yes | 40 | zone:zone_treasury | yes | amb.emit.water | new |
+| `sfx_boss_sludge_sizzle` | sfx/boss | 1 |  | 90 | boss:sludge_mother | yes | boss.sludge.sizzle | new |
+| `sfx_boss_crowd_chant_loop` | sfx/boss | 1 | yes | 90 | boss:wrongnamer_chief | yes | boss.heckle.chant | new |
+| `sfx_boss_clock_tick_loop` | sfx/boss | 1 | yes | 90 | boss:wrongnamer_chief |  | boss.heckle.clock | new |
+| `sfx_boss_captain_zoom_loop` | sfx/boss | 1 | yes | 90 | boss:captain_motion | yes | boss.captain.zoom | new |
+| `ui_pending` | ui/ui | 1 |  | 20 | boot |  | ui.pending | new |
+| `ui_item_place` | ui/ui | 1 |  | 20 | boot |  | ui.item_place | new |
+| `ui_friend_login` | ui/ui | 1 |  | 20 | boot |  | ui.friend_login | new |
+| `ui_friend_logout` | ui/ui | 1 |  | 20 | boot |  | ui.friend_logout | new |
