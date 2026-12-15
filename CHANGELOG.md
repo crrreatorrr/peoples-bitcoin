@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Audio: generation backlog, batch 2 (2026-12-14)
+
+- The last 19 SFX: the sludge sizzle; crowd chant, clock tick and Captain zoom boss loops; pending,
+  item place and friend login/logout UI sounds; node ready, boost end, trail portal, gate squeeze,
+  locked rattle and node depletion for the rack, table and lobbyist; flag, podium and water
+  emitters. Every manifest entry now has its files.
+
 ## Unreleased — Audio: generation backlog, batch 1 (2026-12-14)
 
 - 40 SFX: wizard hurt and death; bureau idle, aggro, attack, hurt and death; dummy hurt and death;

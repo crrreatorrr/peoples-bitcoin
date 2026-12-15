@@ -473,10 +473,11 @@ describe('the facade replays guarded', () => {
 type RuntimeOf = NonNullable<ReturnType<typeof createRuntimeWith>>;
 
 /** The real runtime (fake files that never arrive) with its instance and deps captured. */
-async function captured(opts: { log?: boolean } = {}) {
+async function captured(opts: { log?: boolean; manifest?: SoundManifest } = {}) {
   const ctx = new FakeAudioContext();
   const urls: Record<string, string> = {};
-  for (const s of MANIFEST.sounds) for (const f of s.files) urls[f] = `fake:${f}`;
+  for (const s of (opts.manifest ?? MANIFEST).sounds)
+    for (const f of s.files) urls[f] = `fake:${f}`;
   let rt: RuntimeOf | null = null;
   let deps: RuntimeDeps | null = null;
   const audio = createAudioSystem({
@@ -488,6 +489,7 @@ async function captured(opts: { log?: boolean } = {}) {
       Promise.resolve((d: RuntimeDeps) => {
         deps = d;
         rt = createRuntimeWith(d, {
+          ...(opts.manifest ? { manifest: opts.manifest } : {}),
           loaderOptions: { urls, fetch: () => new Promise<never>(() => undefined) },
           setInterval: () => 0,
           clearInterval: () => undefined,
@@ -594,10 +596,14 @@ describe('runtime: heavy impacts and the voice sidechain', () => {
 
   it('a missing (planned) sound warns once per id in DEV, never console.error', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { rt } = await captured();
-    const planned = MANIFEST.sounds.find(
-      (x) => x.status === 'planned' && !x.id.startsWith('stg_'),
-    )!;
+    // Every shipped sound has files now, so turn a real one back into a planned one.
+    const planned = { ...MANIFEST.sounds.find((x) => x.id === 'sfx_node_ready')! };
+    Object.assign(planned, { status: 'planned', files: [] });
+    const manifest = {
+      ...MANIFEST,
+      sounds: MANIFEST.sounds.map((x) => (x.id === planned.id ? planned : x)),
+    };
+    const { rt } = await captured({ manifest });
     const play = (rt as unknown as { play(c: { trigger: string }): void }).play;
     play.call(rt, { trigger: planned.triggers[0] });
     play.call(rt, { trigger: planned.triggers[0] });

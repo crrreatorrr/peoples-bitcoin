@@ -9047,7 +9047,10 @@
       "id": "sfx_portal_trail",
       "bus": "sfx",
       "group": "player",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_portal_trail.ogg",
+        "audio/sfx/sfx_portal_trail.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 70,
@@ -9059,14 +9062,35 @@
       "triggers": [
         "world.portal.trail"
       ],
-      "status": "planned",
-      "notes": "Zone change through a trail (zoneChanged + the last interact target)."
+      "status": "new",
+      "notes": "Zone change through a trail (zoneChanged + the last interact target).",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 2,
+        "takes": [
+          {
+            "file": "sfx_portal_trail",
+            "generation_id": "WY7BCCRwu0MsOvfo6Wvf",
+            "prompt": "Brisk footsteps brushing through bushes and leaves, then a twig snap, setting off down a trail, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.3,
+              "prompt_influence": 0.45,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_gate_squeeze",
       "bus": "sfx",
       "group": "player",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_gate_squeeze.ogg",
+        "audio/sfx/sfx_gate_squeeze.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 70,
@@ -9078,14 +9102,35 @@
       "triggers": [
         "world.gate.pass"
       ],
-      "status": "planned",
-      "notes": "Squeezing past a barricade: wood creak and cloth scrape."
+      "status": "new",
+      "notes": "Squeezing past a barricade: wood creak and cloth scrape.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_gate_squeeze",
+            "generation_id": "Iz2SH6B4qZ3Oh9XOI4LD",
+            "prompt": "Squeezing past a wooden barricade: short wood creak and a cloth scrape, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_locked_rattle",
       "bus": "sfx",
       "group": "player",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_locked_rattle.ogg",
+        "audio/sfx/sfx_locked_rattle.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 70,
@@ -9097,14 +9142,35 @@
       "triggers": [
         "world.locked"
       ],
-      "status": "planned",
-      "notes": "Locked door or portal: short handle rattle and dull clunk."
+      "status": "new",
+      "notes": "Locked door or portal: short handle rattle and dull clunk.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_locked_rattle",
+            "generation_id": "ixKVrOHqrPtYmn1CBk0Y",
+            "prompt": "Locked door handle rattled twice, then a dull wooden clunk, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.7,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_node_deplete_rack",
       "bus": "sfx",
       "group": "world",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_node_deplete_rack.ogg",
+        "audio/sfx/sfx_node_deplete_rack.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 30,
@@ -9116,14 +9182,35 @@
       "triggers": [
         "skill.node.deplete.rack"
       ],
-      "status": "planned",
-      "notes": "Gathering node (rack) runs dry."
+      "status": "new",
+      "notes": "Gathering node (rack) runs dry.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_node_deplete_rack",
+            "generation_id": "bv4unnifNVXHYH9n97IH",
+            "prompt": "Last item pulled off a metal shelf rack, hollow rattle and a small empty clank, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_node_deplete_table",
       "bus": "sfx",
       "group": "world",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_node_deplete_table.ogg",
+        "audio/sfx/sfx_node_deplete_table.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 30,
@@ -9135,14 +9222,35 @@
       "triggers": [
         "skill.node.deplete.table"
       ],
-      "status": "planned",
-      "notes": "Gathering node (table) runs dry."
+      "status": "new",
+      "notes": "Gathering node (table) runs dry.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_node_deplete_table",
+            "generation_id": "v2NZxbL2XJDcUOj91nJk",
+            "prompt": "Last papers swept off a wooden desk, paper whoosh and a hollow wooden tap, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_node_deplete_lobbyist",
       "bus": "sfx",
       "group": "world",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_node_deplete_lobbyist.ogg",
+        "audio/sfx/sfx_node_deplete_lobbyist.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 30,
@@ -9154,14 +9262,35 @@
       "triggers": [
         "skill.node.deplete.lobbyist"
       ],
-      "status": "planned",
-      "notes": "Gathering node (lobbyist) runs dry."
+      "status": "new",
+      "notes": "Gathering node (lobbyist) runs dry.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_node_deplete_lobbyist",
+            "generation_id": "1zLmD7t9s9Bu5569HsaC",
+            "prompt": "Briefcase snapping shut with a double latch click and a short disappointed wordless hmph, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_node_ready",
       "bus": "sfx",
       "group": "world",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_node_ready.ogg",
+        "audio/sfx/sfx_node_ready.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 30,
@@ -9173,14 +9302,35 @@
       "triggers": [
         "skill.node.respawn"
       ],
-      "status": "planned",
-      "notes": "A depleted gathering node is ready again: small bright ping."
+      "status": "new",
+      "notes": "A depleted gathering node is ready again: small bright ping.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_node_ready",
+            "generation_id": "rDC4lXoGDnvMFgYC7Y9I",
+            "prompt": "Small bright single bell ping with a soft sparkle tail, something refilled, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_item_boost_end",
       "bus": "sfx",
       "group": "player",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_item_boost_end.ogg",
+        "audio/sfx/sfx_item_boost_end.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 70,
@@ -9192,14 +9342,35 @@
       "triggers": [
         "item.boost_end"
       ],
-      "status": "planned",
-      "notes": "A food or drink boost wears off: soft descending fizzle."
+      "status": "new",
+      "notes": "A food or drink boost wears off: soft descending fizzle.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "sfx_item_boost_end",
+            "generation_id": "3Y4yC4MJrGJZn5SZgIKE",
+            "prompt": "Soft descending fizzle, a power-up wearing off, gentle bubbly drop in pitch, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 0.8,
+              "prompt_influence": 0.55,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_emit_flag",
       "bus": "ambience",
       "group": "emitter",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_emit_flag.ogg",
+        "audio/sfx/sfx_emit_flag.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 40,
@@ -9211,7 +9382,7 @@
       "triggers": [
         "amb.emit.obj_flagpole"
       ],
-      "status": "planned",
+      "status": "new",
       "panner": {
         "model": "equalpower",
         "refDistance": 1.5,
@@ -9221,13 +9392,34 @@
       "alsoScopes": [
         "zone:zone_academy"
       ],
-      "notes": "Flag flapping and rope clinking on a pole, seamless loop."
+      "notes": "Flag flapping and rope clinking on a pole, seamless loop.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 13,
+        "takes": [
+          {
+            "file": "sfx_emit_flag",
+            "generation_id": "cDrSGN3EPSsi5vdhtFAx",
+            "prompt": "Cloth flag flapping steadily in a light breeze with a metal rope clip clinking against a pole, close-mic, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 8,
+              "prompt_influence": 0.35,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_emit_podium",
       "bus": "ambience",
       "group": "emitter",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_emit_podium.ogg",
+        "audio/sfx/sfx_emit_podium.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 40,
@@ -9239,20 +9431,41 @@
       "triggers": [
         "amb.emit.obj_press_podium"
       ],
-      "status": "planned",
+      "status": "new",
       "panner": {
         "model": "equalpower",
         "refDistance": 1.5,
         "maxDistance": 10,
         "rolloffFactor": 1.2
       },
-      "notes": "Press podium: soft mic hum and distant camera clicks, seamless loop."
+      "notes": "Press podium: soft mic hum and distant camera clicks, seamless loop.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 13,
+        "takes": [
+          {
+            "file": "sfx_emit_podium",
+            "generation_id": "sRlf6AdYm4JarjmKtCps",
+            "prompt": "Low steady microphone hum from a press podium with occasional distant camera shutter clicks, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 8,
+              "prompt_influence": 0.35,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_emit_water",
       "bus": "ambience",
       "group": "emitter",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_emit_water.ogg",
+        "audio/sfx/sfx_emit_water.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 40,
@@ -9264,7 +9477,7 @@
       "triggers": [
         "amb.emit.water"
       ],
-      "status": "planned",
+      "status": "new",
       "panner": {
         "model": "equalpower",
         "refDistance": 1.5,
@@ -9275,13 +9488,34 @@
         "zone:zone_outside",
         "zone:zone_academy"
       ],
-      "notes": "Gentle lapping water at the centroid of a water-tile cluster (≤ 4 per zone), seamless loop."
+      "notes": "Gentle lapping water at the centroid of a water-tile cluster (≤ 4 per zone), seamless loop.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 17,
+        "takes": [
+          {
+            "file": "sfx_emit_water",
+            "generation_id": "BJbkjxXRnR5ejm1jiHv5",
+            "prompt": "Gentle water lapping against a stone edge, small calm ripples, close-mic, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 10,
+              "prompt_influence": 0.3,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_sludge_sizzle",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_sludge_sizzle.ogg",
+        "audio/sfx/sfx_boss_sludge_sizzle.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 90,
@@ -9293,14 +9527,35 @@
       "triggers": [
         "boss.sludge.sizzle"
       ],
-      "status": "planned",
-      "notes": "Acid sizzle on the marked tiles during the 1.8 s sludge telegraph."
+      "status": "new",
+      "notes": "Acid sizzle on the marked tiles during the 1.8 s sludge telegraph.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 3,
+        "takes": [
+          {
+            "file": "sfx_boss_sludge_sizzle",
+            "generation_id": "ZXEqRLzVXeq627UAMLjf",
+            "prompt": "Bubbling acid sizzle building on the ground, hissing and popping, warning before a splash, stylized cartoon game sound, clean, punchy",
+            "settings": {
+              "duration_seconds": 1.8,
+              "prompt_influence": 0.5,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_crowd_chant_loop",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_crowd_chant_loop.ogg",
+        "audio/sfx/sfx_boss_crowd_chant_loop.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 90,
@@ -9312,14 +9567,35 @@
       "triggers": [
         "boss.heckle.chant"
       ],
-      "status": "planned",
-      "notes": "Wordless crowd chant loop during the heckle answer window (never real words)."
+      "status": "new",
+      "notes": "Wordless crowd chant loop during the heckle answer window (never real words).",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 10,
+        "takes": [
+          {
+            "file": "sfx_boss_crowd_chant_loop",
+            "generation_id": "7xTrjkfXQNHlRiHk9E8e",
+            "prompt": "Small crowd chanting a wordless rhythmic oh-oh-oh with steady handclaps, no words, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 6,
+              "prompt_influence": 0.4,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_clock_tick_loop",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_clock_tick_loop.ogg",
+        "audio/sfx/sfx_boss_clock_tick_loop.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 90,
@@ -9331,14 +9607,35 @@
       "triggers": [
         "boss.heckle.clock"
       ],
-      "status": "planned",
-      "notes": "Game-show clock tick loop for the 4.8 s heckle answer window."
+      "status": "new",
+      "notes": "Game-show clock tick loop for the 4.8 s heckle answer window.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 7,
+        "takes": [
+          {
+            "file": "sfx_boss_clock_tick_loop",
+            "generation_id": "tPt5tLVe6cAHotv7Xslo",
+            "prompt": "Game-show countdown clock ticking at a steady fast pace with a soft woodblock accent, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 4,
+              "prompt_influence": 0.6,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "sfx_boss_captain_zoom_loop",
       "bus": "sfx",
       "group": "boss",
-      "files": [],
+      "files": [
+        "audio/sfx/sfx_boss_captain_zoom_loop.ogg",
+        "audio/sfx/sfx_boss_captain_zoom_loop.m4a"
+      ],
       "variants": 1,
       "loop": true,
       "priority": 90,
@@ -9350,14 +9647,35 @@
       "triggers": [
         "boss.captain.zoom"
       ],
-      "status": "planned",
-      "notes": "Cartoon zooming run loop that follows Captain Motion while he flees."
+      "status": "new",
+      "notes": "Cartoon zooming run loop that follows Captain Motion while he flees.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 5,
+        "takes": [
+          {
+            "file": "sfx_boss_captain_zoom_loop",
+            "generation_id": "yyG94K0Mkev0GwkFyL8v",
+            "prompt": "Cartoon running zoom: rapid feet patter blur with a whooshing wind streak, steady, stylized cartoon game sound, clean, seamless loop, no intro fade, no ending",
+            "settings": {
+              "duration_seconds": 3,
+              "prompt_influence": 0.45,
+              "loop": true
+            }
+          }
+        ]
+      }
     },
     {
       "id": "ui_pending",
       "bus": "ui",
       "group": "ui",
-      "files": [],
+      "files": [
+        "audio/ui/ui_pending.ogg",
+        "audio/ui/ui_pending.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 20,
@@ -9369,14 +9687,35 @@
       "triggers": [
         "ui.pending"
       ],
-      "status": "planned",
-      "notes": "Waiting on the server: soft ticking blip."
+      "status": "new",
+      "notes": "Waiting on the server: soft ticking blip.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_pending",
+            "generation_id": "WzxbLWSiobdvVpLTL9Nl",
+            "prompt": "Very soft tiny double tick, quiet waiting blip, extremely short, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "ui_item_place",
       "bus": "ui",
       "group": "ui",
-      "files": [],
+      "files": [
+        "audio/ui/ui_item_place.ogg",
+        "audio/ui/ui_item_place.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 20,
@@ -9388,14 +9727,35 @@
       "triggers": [
         "ui.item_place"
       ],
-      "status": "planned",
-      "notes": "Inventory item set down after a drag: soft cloth tap."
+      "status": "new",
+      "notes": "Inventory item set down after a drag: soft cloth tap.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_item_place",
+            "generation_id": "XoxPgKSCudFKADXaHdDx",
+            "prompt": "Soft cloth tap of a small item set down on felt, extremely short, close-mic, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.5,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "ui_friend_login",
       "bus": "ui",
       "group": "ui",
-      "files": [],
+      "files": [
+        "audio/ui/ui_friend_login.ogg",
+        "audio/ui/ui_friend_login.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 20,
@@ -9407,14 +9767,35 @@
       "triggers": [
         "ui.friend_login"
       ],
-      "status": "planned",
-      "notes": "A friend comes online: small rising two-note pluck."
+      "status": "new",
+      "notes": "A friend comes online: small rising two-note pluck.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_friend_login",
+            "generation_id": "cwGqHo3sxTvzqtHHbGtb",
+            "prompt": "Small gentle rising two-note pluck, warm and friendly, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "ui_friend_logout",
       "bus": "ui",
       "group": "ui",
-      "files": [],
+      "files": [
+        "audio/ui/ui_friend_logout.ogg",
+        "audio/ui/ui_friend_logout.m4a"
+      ],
       "variants": 1,
       "loop": false,
       "priority": 20,
@@ -9426,8 +9807,26 @@
       "triggers": [
         "ui.friend_logout"
       ],
-      "status": "planned",
-      "notes": "A friend goes offline: small falling two-note pluck."
+      "status": "new",
+      "notes": "A friend goes offline: small falling two-note pluck.",
+      "source": {
+        "generator": "elevenlabs",
+        "model": "eleven_text_to_sound_v3",
+        "flow_id": "7wiL1z6qg52tXV486tdA",
+        "credits": 1,
+        "takes": [
+          {
+            "file": "ui_friend_logout",
+            "generation_id": "SaTeoa5S6BN4WwMV8ynP",
+            "prompt": "Small gentle falling two-note pluck, soft and calm, short, stylized cartoon game sound, clean",
+            "settings": {
+              "duration_seconds": 0.6,
+              "prompt_influence": 0.6,
+              "loop": false
+            }
+          }
+        ]
+      }
     },
     {
       "id": "ui_click",
