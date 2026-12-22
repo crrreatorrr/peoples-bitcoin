@@ -324,6 +324,14 @@ export interface WorldHost {
   viewOf(uid: string): GameState | undefined;
 }
 
+/**
+ * Puts pre-serialized entities into an encoded frame. A replacer function, not a string: entities
+ * carry player text, and `$'`, `` $` `` and `$&` in a replacement string are patterns.
+ */
+function withEntities(frame: string, texts: string[]): string {
+  return frame.replace('"ent":[]', () => `"ent":[${texts.join(',')}]`);
+}
+
 export function createWorldHost(opts: HostOptions): WorldHost {
   const { io, worldNo, matchId } = opts;
   const prof = opts.profile;
@@ -1351,9 +1359,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         const obj = objectChanges(view.zone, s.aoi, false);
         if (obj.length > 0) delta.obj = obj;
         const body = timed('encode', () =>
-          texts.length > 0
-            ? encode(delta).replace('"ent":[]', `"ent":[${texts.join(',')}]`)
-            : encode(delta),
+          texts.length > 0 ? withEntities(encode(delta), texts) : encode(delta),
         );
         outbox.push({ op: OP.DELTA, data: body, to: [s.uid] });
         continue;
@@ -1393,9 +1399,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         s.aoi.zoneKey = key;
         s.needSnapshot = false;
         // Entities go in pre-serialized, so each one is stringified once per tick, not per player.
-        const body = encode(snap).replace(
-          '"ent":[]',
-          `"ent":[${visible.map((e) => e.text).join(',')}]`,
+        const body = withEntities(
+          encode(snap),
+          visible.map((e) => e.text),
         );
         outbox.push({ op: OP.SNAPSHOT, data: body, to: [s.uid] });
         continue;
@@ -1437,10 +1443,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       if (self) delta.self = self;
       const obj = objectChanges(view.zone, s.aoi, false);
       if (obj.length > 0) delta.obj = obj;
-      const body =
-        texts.length > 0
-          ? encode(delta).replace('"ent":[]', `"ent":[${texts.join(',')}]`)
-          : encode(delta);
+      const body = texts.length > 0 ? withEntities(encode(delta), texts) : encode(delta);
       outbox.push({ op: OP.DELTA, data: body, to: [s.uid] });
     }
   }
