@@ -1,15 +1,15 @@
 import type { FeedbackAccess, FeedbackSubmission } from './feedback';
 /** Game ids stored on the server and used in `/hub#from=<game>` and `play/<game>`. */
-export declare const GAME_IDS: readonly ["hpos10i", "nobu", "peoples-bitcoin", "sproto", "sproto-fighter", "sproto-arcade", "sproto-shooter", "sproto-coop-battle", "sproto-open-world", "sproto-racer"];
+export declare const GAME_IDS: readonly ["hpos10i", "nobu", "peoples-bitcoin", "sproto", "sproto-fighter", "sproto-arcade", "sproto-coop-battle", "sproto-open-world", "sproto-racer"];
 export type GameId = (typeof GAME_IDS)[number];
 /** Earn-once relics. The primary key on the server is (user, relic). */
 export declare const RELIC_IDS: readonly ["hpos10i_core", "genesis_shard", "cones_tip", "tinubu_crown", "tidebreaker_belt", "breakwater_coin", "marina_anchor", "dragon_scale"];
 export type RelicId = (typeof RELIC_IDS)[number];
 /**
  * The four Relics that make the Four Lights. The Tidebreaker Belt (Sproto Fighter), the Breakwater
- * Coin (Sproto Arcade), the Marina Anchor (Sproto Coop Battle) and the Dragon Scale (Sproto Shooter)
- * are Relics too, but they do not count toward the Four Lights, the Hall of Champions or the Four
- * Lights pet.
+ * Coin (Sproto Arcade), the Marina Anchor (Sproto Coop Battle) and the Dragon Scale (no game grants
+ * it now; accounts that earned it keep it) are Relics too, but they do not count toward the Four
+ * Lights, the Hall of Champions or the Four Lights pet.
  */
 export declare const FOUR_LIGHTS_RELIC_IDS: readonly ["hpos10i_core", "genesis_shard", "cones_tip", "tinubu_crown"];
 /** Each game's Relic. Partial: a game id with no entry cannot grant a Relic. */
@@ -189,7 +189,16 @@ export interface HubSdk {
     /** Sell `packs` back to `shopId` at the server sell price per pack. The caller mints `key` once. */
     sellItem(shopId: string, itemId: string, packs: number, key: string): Promise<SellResult>;
     getTicketBalance(): Promise<TicketBalanceResult>;
+    /**
+     * Close the session and go back to the hub (`#from=<game>`). Does nothing standalone. From 0.16.0
+     * it also goes back when the session ended mid-visit (its refresh was refused).
+     */
     exit(reason?: string): void;
+    /**
+     * Run `callback` at the start of `exit()`, while the session is still open (0.16.0). A progress
+     * store attached to this SDK uses it to send its last save. Returns an unsubscribe function.
+     */
+    onBeforeExit?(callback: () => void): () => void;
     /** The live game session, or null standalone. Optional so older doubles still typecheck. */
     getSession?(): HubSessionInfo | null;
     /** Refresh via /v2/account/session/refresh when within 5 min of expiry; null when standalone. */
@@ -221,7 +230,7 @@ export interface HubSdk {
      */
     feedbackAccess?(): Promise<FeedbackAccess>;
     /**
-     * Send one feedback note (`feedback.submit`) and get its id, e.g. `SHOOTER-0042`. Errors throw
+     * Send one feedback note (`feedback.submit`) and get its id, e.g. `COOP-0042`. Errors throw
      * `HubSdkError` (`standalone`, `sign_in_required`, `rate_limited`, `empty`, `bad_image`).
      */
     submitFeedback?(input: FeedbackSubmission): Promise<{

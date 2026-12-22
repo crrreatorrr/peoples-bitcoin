@@ -2,6 +2,26 @@
 
 Client for a game page that was opened from the hub. The hub puts a one-time ticket in the URL fragment (`#t=`). `redeemTicket` strips that fragment immediately and exchanges it for a Nakama session using the server key only. Later calls use that session. With no ticket and no saved session, every method no-ops, so the game still runs on its own.
 
+Version 0.16.1 closes three gaps in 0.16.0 and corrects the feedback window. It is backward compatible and needs no server change and no game code change. No game vendored 0.16.0, so every game goes straight to 0.16.1; read both lists.
+- **A silent IndexedDB.** Some browsers neither open nor refuse the database when site data is blocked. `init` and every reward then waited forever. After 2 s without an answer the SDK keeps the rows in memory, as it does for a refusal, and goes back to IndexedDB when the late answer arrives.
+- **An empty 200.** An earn, event, exchange, spend or sell answered with an empty body no longer counts as delivered. It rejects as `rpc_failed` (status 502, `retryable`), stays queued, and is sent again under the same key.
+- **Progress store.** With storage full or absent, the unsynced mark is kept in memory, so the last save on exit is still sent.
+- **Feedback window.** The reason Send is off stays when an option is picked, and sits above the options, in view in a small window. While typing a note the hint names the keys that send it (Ctrl+Enter, or ⌘ Enter on a Mac); plain Enter starts a new line.
+
+Version 0.16.0 stops lost rewards, saves and visits. It is backward compatible and needs no server change and no game code change; game tests that use the mock may need edits (last item). Re-vendor every game.
+- **Rewards without IndexedDB.** When IndexedDB cannot open or refuses a write (blocked site data, a full disk), an earn, event, exchange, spend or sell used to reject without being sent. It is now kept in memory and sent, under the same idempotency key. A row held only in memory is retried by a later `init` in the same page and is lost when the page closes. A storage failure after the server answered no longer rejects the call.
+- **Tickets.** When the answer to a redeem never arrives or is temporary (network, timeout, 5xx, 408, 429), `init` and `redeemTicket` still reject, and put `#t=` back in the address, so a retry or a reload can redeem it. A page closed while the request is in flight still loses its ticket. A used ticket no longer ends a visit that is still open: `init` resumes the session this tab holds, on `ticket_used`, or when the refused ticket is the one that opened that session (Nakama answers every refused ticket with the same 401).
+- **`exit()`** also goes back to the hub when the session ended mid-visit. The new optional `onBeforeExit(callback)` runs callbacks while the session is still open; a progress store attached to the SDK itself uses it to send its last save, so a game no longer has to call `flushKeepalive()` before `exit()`. Calling both sends one save.
+- **Progress store.** After a `flushKeepalive()` on a page that lives on (back/forward cache) the next save is based on the new version, so it is not refused as a conflict with this page's own save. A refused or failed keepalive save makes `sync()` `'offline'` (or `'error'`) and is merged and sent again.
+- **Realtime heartbeat.** A connection that died without closing is now noticed. After 10 s without a message the client sends Nakama's `ping`; with nothing back it drops the socket and reconnects as after any other loss. `createRealtime({ heartbeat: { intervalMs } })` changes the interval and `heartbeat: false` turns it off.
+- **Relics.** `otherRelics` is filled on a ticket launch too, not only after a reload. An event another player left queued in this browser, delivered on their own token, no longer shows its Relic in this player's profile.
+- **Feedback.** An unsent note is kept with its author and goes out only while that player is signed in. Unsent notes of 0.15.0 and older name nobody and are left in place: not sent, not deleted. A custom `FeedbackTransport` can add `author()`; without it the `username` from `access` is used.
+- **The mock refuses what the hub refuses.** Earns need a reason the hub knows (`unknown_reason`), fit its maximum (`amount_over_rule`) and are paid whole or not at all (`session_ticket_cap`, `daily_ticket_cap`); `srv_` reasons answer `server_reason`. Saves carry a `version`, and `ifVersion` is checked (`save_conflict`). A refused ticket leaves the address. A game test that earned with an invented reason or a large amount on the mock must use a real one.
+
+Version 0.15.0 reads the hub's new answer for an unexpected server failure. The hub no longer answers it with an HTTP 500, which carried the stack trace of the server code to the client (SRV-017). It answers 2xx `{ "error": "rpc_failed", "message": "internal", "status": 500 }` instead. 0.15.0 turns that body into the same `HubSdkError` an HTTP 500 gave: code `rpc_failed`, `status` 500, `retryable`. Older SDKs read it as code `rpc_failed` with no `status`; their outbox still keeps the write queued, and the feedback window still retries, but `retryable` is false there. Re-vendoring is optional, and a game needs no code change.
+
+Version 0.14.0 drops the `sproto-shooter` game id and `HubEvent.ShooterWaveClear` (`shooter.wave_clear`). Sproto Shooter has left the hub: the server no longer opens a session for it, so no game can grant the Dragon Scale. `dragon_scale` stays in `RELIC_IDS`, so accounts that own it still read it in `relics`. A game that names neither the id nor the event re-vendors with no code change.
+
 Version 0.13.0 stops silent save and award loss. It is backward compatible: new fields and options are optional, and a game that re-vendors without changing code keeps working. It needs this hub release's server for compare-and-set; against an older server every save behaves as in 0.12.0. Re-vendor every game.
 - **Session refresh for game RPCs.** Every game RPC (`writeSave`, `loadSave`, `submitScore`, `getLeaderboard`, `earnTickets`, `reportEvent`, `exchange`, `spendTickets`, `sellItem`, `getTicketBalance`, `feedbackAccess`, `submitFeedback`, and the outbox drain) refreshes the access token first when it expires within 5 minutes, and on a 401 refreshes once and retries once. A timer also refreshes it 10 minutes before expiry, so a page-exit keepalive save never carries a dead token. All paths share the one in-flight refresh. When the refresh is refused after the token has expired, the session has ended: the call rejects with `session_closed`, `getSession()` turns null, and later `loadSave` / `writeSave` reject with `session_closed` instead of resolving as a standalone no-op. Games show "This visit ended; re-enter from the hub to keep saving". Before, a session silently stopped saving and paying after its 2 h token.
 - **Save compare-and-set.** `loadSave()` and `writeSave()` answers carry `version` (the stored save's version; absent when there is no save or on an older server). `writeSave(data, { ifVersion })` asks the server to refuse the write with `save_conflict` when the save changed since that version was read (`''`: when there was no save). The error's `details` hold the server's current `data`, `updatedAt` and `version`; `conflictSave(error)` reads them as a `SaveResult`. Without `ifVersion` the body and behaviour are as in 0.12.0.
@@ -194,7 +214,7 @@ const outcome = await hub.reportEvent(
 hub.exit('match_end'); // releases pointer lock and goes to /hub/#from=sproto
 ```
 
-Against Nakama, earn, relic events, exchange, shop purchases, and shop sales are written to IndexedDB (`hub-outbox`, store `writes`) before they are sent. The record keeps the `key` you passed, plus the body, RPC name, session token, and game id. That key is not replaced on a retry. The call rejects if the response is lost, and the record stays queued. It is deleted only after the RPC resolves. `init` drains every queued record, including in a tab with no saved session, using the stored token and key. Nakama returns the stored result when that same key and body are repeated. `getTicketBalance` is a read and is not queued.
+Against Nakama, earn, relic events, exchange, shop purchases, and shop sales are written to IndexedDB (`hub-outbox-scoped`, store `writes`) before they are sent, or kept in memory when IndexedDB cannot be used (0.16.0). The record keeps the `key` you passed, plus the body, RPC name, session token, and game id. That key is not replaced on a retry. The call rejects if the response is lost, and the record stays queued. It is deleted only after the RPC resolves. `init` drains every queued record, including in a tab with no saved session, using the stored token and key. Nakama returns the stored result when that same key and body are repeated. `getTicketBalance` is a read and is not queued.
 
 A different operation id is a new request. The relic itself is still earn-once: the server's primary key is `(player, relic)`, so a second boss event cannot grant Tinubu's Crown again.
 
@@ -227,11 +247,12 @@ spendTickets(shopId: string, itemId: string, packs: number, key: string): Promis
 sellItem(shopId: string, itemId: string, packs: number, key: string): Promise<{ shop_id: string; item_id: string; packs: number; units: number; credited: number; balance: number }>
 getTicketBalance(): Promise<{ balance: number; sessionCapLeft: number; dailyCapLeft: number; serverTime: number }>
 exit(reason?: string): void
+onBeforeExit?(callback: () => void): () => void
 ```
 
-Game ids: `hpos10i`, `nobu`, `peoples-bitcoin`, `sproto`, `sproto-fighter`, `sproto-arcade`, `sproto-shooter`, `sproto-coop-battle`, `sproto-open-world`, `sproto-racer`.
+Game ids: `hpos10i`, `nobu`, `peoples-bitcoin`, `sproto`, `sproto-fighter`, `sproto-arcade`, `sproto-coop-battle`, `sproto-open-world`, `sproto-racer`.
 
-`sproto-shooter` grants only the Dragon Scale and `sproto-coop-battle` only the Marina Anchor from `reportEvent` (table below). `shooter.boss_clear` and `coop.boss_clear` are server-only: the server refuses them from a client with `server_reason`. Coop Battle's id has no trailing dot; that dot belongs only to the GitHub repo name. Vendoring copies `dist/hub-sdk.iife.js` and writes each source sha256 into `VENDOR.md`. The pin file `SOURCE.pin.json` is the checksum to compare after a re-sync. Games that already vendor an older SDK keep working until they re-sync; they do not have to change to accept this version.
+`sproto-coop-battle` grants only the Marina Anchor from `reportEvent` (table below). `coop.boss_clear` is server-only: the server refuses it from a client with `server_reason`. Coop Battle's id has no trailing dot; that dot belongs only to the GitHub repo name. Vendoring copies `dist/hub-sdk.iife.js` and writes each source sha256 into `VENDOR.md`. The pin file `SOURCE.pin.json` is the checksum to compare after a re-sync. Games that already vendor an older SDK keep working until they re-sync; they do not have to change to accept this version.
 
 | Event | Grants |
 | --- | --- |
@@ -241,10 +262,9 @@ Game ids: `hpos10i`, `nobu`, `peoples-bitcoin`, `sproto`, `sproto-fighter`, `spr
 | `pb.quest_complete` with quest `quest_tutorial` | `genesis_shard` |
 | `nobu.boss_defeated` with boss `cone` | `cones_tip` |
 | `sproto.boss_defeated` with boss `tinubu` | `tinubu_crown` |
-| `fighter.story_level_complete` with world `1` (Halloween 2008 story victory) | `tidebreaker_belt` |
+| `fighter.story_level_complete` with world `1` (first story fight, Yannix) | `tidebreaker_belt` |
 | `arcade.boss_defeated` with boss `bront` | `breakwater_coin` |
 | `coop.stage_clear` with stage `1` (Sproto Coop Battle) | `marina_anchor` |
-| `shooter.wave_clear` with wave `1` (Sproto Shooter, Wave Mode) | `dragon_scale` |
 
 God-mode flags inside `data` do not block a grant. The hub lights Tinubu's Crown from the server profile when the player returns.
 
@@ -286,6 +306,7 @@ if (rt) {
 - Sharded worlds place players on the server: `rt.joinViaRpc('hub.join', {})` calls the RPC, reads `{ matchId }` and joins it. `rt.listMatches({ query: '+label.kind:pb_world +label.open:T' })` and `joinMatchByQuery` are there for listings.
 - Chat: `const ch = await rt.joinChat({ room: 'hub.1' })`, `ch.send({ text, color, effect })`, `ch.history({ limit: 30 })` (newest first), `ch.onMessage`. Rooms a session may join are decided by the server.
 - Reconnect: an unexpected close goes `reconnecting` with jittered exponential backoff (cap it with `reconnect.maxAttempts` or `reconnect.giveUpAfterMs`; then `closed`), calls `getToken()` again, re-joins every open match (success fires `onRejoin`, failure closes it with `rejoin_failed`), re-joins chat channels and re-adds matchmaker tickets (the original ticket string keeps working for `removeMatchmaker`). Pending requests reject with `rt_disconnected`. The state turns `open` again only after the re-joins (0.12.0). While reconnecting `match.send` returns false unless sent with `{ queue: true }`.
+- Heartbeat (0.16.0): after `heartbeat.intervalMs` (default 10000) without a message the client sends `ping`. No answer within `requestTimeoutMs` counts as a lost connection (close code 4000) and reconnects. A socket that receives messages sends no pings.
 - Errors are `HubSdkError` with codes such as `timeout` (connect or REST read, 0.12.0), `rt_closed`, `rt_timeout`, `rt_disconnected`, `no_session`, `match_not_found`, `match_rejected:<reason>`, `room_not_allowed`, `wrong_scope`, `chat_rate_limited`, `chat_muted`, `chat_duplicate`, `chat_rejected`. A server hook's `Error: <code> at …` message becomes `<code>`.
 - `friends` methods reject with `not_implemented` for now.
 

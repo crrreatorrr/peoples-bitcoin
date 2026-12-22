@@ -28,5 +28,7 @@ export declare function base64UrlToBytes(value: string): Uint8Array;
 export declare function mintMockTicket(options: MintTicketOptions): Promise<string>;
 export declare function verifyMockTicket(token: string): Promise<TicketClaims | null>;
 export declare function readTicketParam(hash: string): string | null;
+/** Puts `ticket` back into a fragment, next to whatever else it holds. */
+export declare function withTicketParam(hash: string, ticket: string): string;
 export declare function stripTicketParam(hash: string): string;
 export {};

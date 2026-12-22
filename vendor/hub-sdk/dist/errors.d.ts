@@ -23,5 +23,15 @@ export declare class HubSdkError extends Error {
 }
 /** Error-body fields that are not `error`/`message`, for `HubSdkError.details`. */
 export declare function errorDetails(body: unknown): HubSdkErrorDetails | undefined;
+/**
+ * The HTTP status a 2xx `{ error: 'rpc_failed', status }` body stands for (0.15.0). The hub answers
+ * an unexpected server failure with that body instead of an HTTP 500, so the client gets no stack
+ * trace (SRV-017); reading `status` back gives the same `HubSdkError` an HTTP 500 gave: code
+ * `rpc_failed`, `status` 500, `retryable`. Any other body has no status.
+ */
+export declare function bodyStatus(body: {
+    error?: unknown;
+    status?: unknown;
+}): number | undefined;
 /** The error a request gets when it has no answer after `ms` (0.12.0). Retryable. */
 export declare function timeoutError(what: string, ms: number): HubSdkError;

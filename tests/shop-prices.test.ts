@@ -166,7 +166,7 @@ describe('Gameplay v3 shop prices', () => {
       writeHash: () => {},
     });
     await sdk.init('peoples-bitcoin');
-    const earned = await sdk.earnTickets(20, 'qa', '018f3b2e-7c4a-7b11-8d2e-6a5b4c3d2e10');
+    const earned = await sdk.earnTickets(20, 'pb_quest', '018f3b2e-7c4a-7b11-8d2e-6a5b4c3d2e10');
     expect(earned.balance).toBe(20);
 
     let caught: unknown;

@@ -1,4 +1,4 @@
-import { HubSdkError, errorDetails, timeoutError } from './errors';
+import { HubSdkError, bodyStatus, errorDetails, timeoutError } from './errors';
 import { base64UrlToBytes } from './ticket';
 /**
  * Local compose origin. Credentials are not embedded: the app passes `serverKey`
@@ -156,13 +156,16 @@ export function createNakamaClient(options) {
                 }
                 throw new HubSdkError('rpc_failed', text || `HTTP ${response.status}`, response.status, undefined, undefined, undefined, details);
             }
+            // A proxy or a dying server can answer 200 with nothing: that is no proof the write was applied.
+            if (!text && opts.needsAnswer)
+                throw new HubSdkError('rpc_failed', 'The hub sent an empty answer', 502);
             const parsed = (text ? JSON.parse(text) : {});
             if (parsed.error) {
                 const num = (value) => (typeof value === 'number' ? value : undefined);
                 const sessionCapLeft = num(parsed.sessionCapLeft);
                 const dailyCapLeft = num(parsed.dailyCapLeft);
                 const capLeft = num(parsed.capLeft) ?? sessionCapLeft ?? dailyCapLeft;
-                throw new HubSdkError(parsed.error, parsed.message || parsed.error, undefined, capLeft, sessionCapLeft, dailyCapLeft, errorDetails(parsed));
+                throw new HubSdkError(parsed.error, parsed.message || parsed.error, bodyStatus(parsed), capLeft, sessionCapLeft, dailyCapLeft, errorDetails(parsed));
             }
             return parsed;
         },

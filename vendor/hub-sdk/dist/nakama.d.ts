@@ -15,6 +15,11 @@ export interface NakamaRpcOptions {
      * Defaults to the client's `requestTimeoutMs`. 0 means no timeout (feedback uploads).
      */
     timeoutMs?: number;
+    /**
+     * Treat a 200 with an empty body as a failed request (0.16.1): `rpc_failed`, status 502, retryable.
+     * The outbox sets it, so a reward is not dropped as delivered on an answer the hub never gives.
+     */
+    needsAnswer?: boolean;
 }
 /** Default per-request timeout for Nakama HTTP calls (0.12.0). */
 export declare const DEFAULT_REQUEST_TIMEOUT_MS = 15000;

@@ -18,6 +18,19 @@ const BOARD_MODE = {
 function isNobuVariant(value) {
     return Object.prototype.hasOwnProperty.call(NOBU_TRIAL_FLOOR_MS, value);
 }
+/**
+ * Reasons `tickets.earn` accepts and the most one earn may pay: the hub's `game.event_rule` rows with
+ * a `max_amount` (server/modules/src/schema.ts 0007 and 0031, games/sproto_arcade.ts). 0 means the
+ * reason exists but pays nothing: those wins are paid by story bosses or by the server.
+ */
+const MOCK_EARN_RULES = {
+    hpos10i: { level_end: 20 },
+    nobu: { level_end: 20 },
+    'peoples-bitcoin': { pb_bank: 200, pb_drop: 200, pb_lobby: 200, pb_sell: 200, pb_quest: 158 },
+    sproto: { win: 0, duel_win: 0 },
+    'sproto-fighter': { fighter_win: 0 },
+    'sproto-arcade': { arcade_clear: 20 },
+};
 function dayKey(now) {
     return new Date(now).toISOString().slice(0, 10);
 }
@@ -129,20 +142,31 @@ function createMockHubSdk(env) {
     function rejectCap(code, left) {
         throw new HubSdkError(code, code, undefined, left);
     }
-    function applyCredit(session, amount, whole) {
+    /** Pays all of `amount` or refuses it, as `game.take_ticket_credit` does. Returns the new balance. */
+    function applyCredit(session, amount) {
         const rooms = creditRooms(session);
-        if (whole && amount > rooms.sessionRoom)
+        if (amount > rooms.sessionRoom)
             rejectCap('session_ticket_cap', rooms.sessionRoom);
-        if (whole && amount > rooms.dailyRoom)
+        if (amount > rooms.dailyRoom)
             rejectCap('daily_ticket_cap', rooms.dailyRoom);
-        const applied = whole ? amount : Math.min(amount, rooms.dailyRoom);
-        if (applied > 0) {
-            writeNumber(resolved.local, earnKey(session.game), readNumber(resolved.local, earnKey(session.game)) + applied);
-            writeNumber(resolved.session, sessionCreditKey(session.sid), readNumber(resolved.session, sessionCreditKey(session.sid)) + applied);
-        }
-        const balance = readNumber(resolved.local, ticketsKey(session.game)) + applied;
+        writeNumber(resolved.local, earnKey(session.game), readNumber(resolved.local, earnKey(session.game)) + amount);
+        writeNumber(resolved.session, sessionCreditKey(session.sid), readNumber(resolved.session, sessionCreditKey(session.sid)) + amount);
+        const balance = readNumber(resolved.local, ticketsKey(session.game)) + amount;
         writeNumber(resolved.local, ticketsKey(session.game), balance);
-        return { applied, balance };
+        return balance;
+    }
+    /** The stored cloud save. A save from an older mock has no version; it reads as `mock-0`. */
+    function readSave(session) {
+        const raw = resolved.local.getItem(`hub:save:${session.playerId}:${session.game}`);
+        if (raw === null)
+            return { ...EMPTY_SAVE };
+        try {
+            const stored = JSON.parse(raw);
+            return { data: stored.data, updatedAt: stored.updatedAt, version: stored.version ?? 'mock-0' };
+        }
+        catch {
+            return { ...EMPTY_SAVE };
+        }
     }
     function profile(session) {
         return {
@@ -207,6 +231,20 @@ function createMockHubSdk(env) {
         resolved.local.setItem(storageKey, JSON.stringify({ rpc, hash, response }));
         return response;
     }
+    const beforeExit = new Set();
+    async function redeem(game, token) {
+        const claims = await verifyMockTicket(token);
+        if (!claims)
+            throw new HubSdkError('ticket_invalid', 'Ticket signature or payload is not valid');
+        if (claims.exp * 1000 <= resolved.now())
+            throw new HubSdkError('ticket_expired', 'Ticket expired');
+        if (claims.game !== game)
+            throw new HubSdkError('ticket_game', 'Ticket is for a different game');
+        if (spentSet().has(claims.jti))
+            throw new HubSdkError('ticket_used', 'Ticket was already redeemed');
+        markSpent(claims.jti);
+        return openSession(claims);
+    }
     return {
         async redeemTicket({ game: gameId }) {
             const game = canonicalGameId(gameId);
@@ -216,17 +254,7 @@ function createMockHubSdk(env) {
             resolved.writeHash(stripTicketParam(resolved.readHash()));
             if (!token)
                 throw new HubSdkError('ticket_invalid', 'Missing ticket');
-            const claims = await verifyMockTicket(token);
-            if (!claims)
-                throw new HubSdkError('ticket_invalid', 'Ticket signature or payload is not valid');
-            if (claims.exp * 1000 <= resolved.now())
-                throw new HubSdkError('ticket_expired', 'Ticket expired');
-            if (claims.game !== game)
-                throw new HubSdkError('ticket_game', 'Ticket is for a different game');
-            if (spentSet().has(claims.jti))
-                throw new HubSdkError('ticket_used', 'Ticket was already redeemed');
-            markSpent(claims.jti);
-            const session = openSession(claims);
+            const session = await redeem(game, token);
             return { token: `mock.${session.playerId}`, refreshToken: `mock-refresh.${session.playerId}` };
         },
         async init(gameId) {
@@ -234,19 +262,19 @@ function createMockHubSdk(env) {
             if (!game)
                 throw new HubSdkError('bad_game', `Unknown game "${gameId}"`);
             const token = readTicketParam(resolved.readHash());
+            let refused = null;
             if (token) {
-                const claims = await verifyMockTicket(token);
-                if (!claims)
-                    throw new HubSdkError('ticket_invalid', 'Ticket signature or payload is not valid');
-                if (claims.exp * 1000 <= resolved.now())
-                    throw new HubSdkError('ticket_expired', 'Ticket expired');
-                if (claims.game !== game)
-                    throw new HubSdkError('ticket_game', 'Ticket is for a different game');
-                if (spentSet().has(claims.jti))
-                    throw new HubSdkError('ticket_used', 'Ticket was already redeemed');
-                markSpent(claims.jti);
+                // Like the live SDK: the fragment is emptied whatever the answer is.
                 resolved.writeHash(stripTicketParam(resolved.readHash()));
-                return profile(openSession(claims));
+                try {
+                    return profile(await redeem(game, token));
+                }
+                catch (error) {
+                    // A used ticket resumes the session this tab already holds, as in the live SDK (0.16.0).
+                    if (!(error instanceof HubSdkError) || error.code !== 'ticket_used')
+                        throw error;
+                    refused = error;
+                }
             }
             const saved = resolved.session.getItem(sessionKey(game));
             if (saved) {
@@ -261,6 +289,8 @@ function createMockHubSdk(env) {
                     resolved.session.removeItem(sessionKey(game));
                 }
             }
+            if (refused)
+                throw refused;
             active = null;
             return standaloneProfile();
         },
@@ -347,24 +377,19 @@ function createMockHubSdk(env) {
             return { boardId, variant, order, rows: [row], me: row };
         },
         async loadSave() {
-            if (!active)
-                return { ...EMPTY_SAVE };
-            const raw = resolved.local.getItem(`hub:save:${active.playerId}:${active.game}`);
-            if (raw === null)
-                return { ...EMPTY_SAVE };
-            try {
-                const stored = JSON.parse(raw);
-                return { data: stored.data, updatedAt: stored.updatedAt };
-            }
-            catch {
-                return { ...EMPTY_SAVE };
-            }
+            return active ? readSave(active) : { ...EMPTY_SAVE };
         },
-        async writeSave(data) {
+        async writeSave(data, opts) {
             const text = encodeSave(data);
             if (!active)
                 return { ...EMPTY_SAVE };
-            const stored = { data: JSON.parse(text), updatedAt: bucketNow() };
+            const current = readSave(active);
+            const version = current.version ?? '';
+            // Compare-and-set, as save.put does it: the refusal carries the current copy.
+            if (typeof opts?.ifVersion === 'string' && opts.ifVersion !== version) {
+                throw new HubSdkError('save_conflict', 'The cloud save changed since it was read', undefined, undefined, undefined, undefined, { ...current, version });
+            }
+            const stored = { data: JSON.parse(text), updatedAt: bucketNow(), version: `mock-${Number(version.slice(5)) + 1}` };
             resolved.local.setItem(`hub:save:${active.playerId}:${active.game}`, JSON.stringify(stored));
             return stored;
         },
@@ -397,9 +422,18 @@ function createMockHubSdk(env) {
                 return { ...NO_SESSION_EARN };
             const session = active;
             const whole = Math.floor(amount);
+            if (whole < 1 || whole > 1_000_000)
+                throw new HubSdkError('bad_amount', 'Ticket amount must be a positive whole number');
+            if (reason.startsWith('srv_'))
+                throw new HubSdkError('server_reason', 'This reason is granted by the server');
             return withIdem(session.playerId, key, 'tickets.earn', stable({ amount: whole, reason }), () => {
-                const credited = applyCredit(session, whole, false);
-                return { balance: credited.balance, capped: credited.applied < whole };
+                const rules = MOCK_EARN_RULES[session.game] ?? {};
+                const most = Object.prototype.hasOwnProperty.call(rules, reason) ? rules[reason] : undefined;
+                if (most === undefined)
+                    throw new HubSdkError('unknown_reason', `The hub has no Ticket rule for "${reason}"`);
+                if (whole > most)
+                    throw new HubSdkError('amount_over_rule', `"${reason}" pays at most ${most} Tickets at once`);
+                return { balance: applyCredit(session, whole), capped: false };
             });
         },
         async exchange(tickets, key) {
@@ -478,8 +512,8 @@ function createMockHubSdk(env) {
                 const credited = row.sellPrice * whole;
                 if (credited <= 0)
                     throw new HubSdkError('zero_value', 'This item cannot be sold');
-                const next = applyCredit(session, credited, true);
-                return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, credited, balance: next.balance };
+                const balance = applyCredit(session, credited);
+                return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, credited, balance };
             });
         },
         async getTicketBalance() {
@@ -494,10 +528,24 @@ function createMockHubSdk(env) {
                 serverTime,
             };
         },
+        onBeforeExit(callback) {
+            beforeExit.add(callback);
+            return () => {
+                beforeExit.delete(callback);
+            };
+        },
         exit(_reason) {
             if (!active)
                 return;
             const game = active.game;
+            for (const callback of [...beforeExit]) {
+                try {
+                    callback();
+                }
+                catch (error) {
+                    console.warn('hub-sdk: a before-exit callback failed', error);
+                }
+            }
             resolved.session.removeItem(sessionKey(game));
             active = null;
             resolved.clearBeforeUnload();
