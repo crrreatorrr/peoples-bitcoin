@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+/** Client-only: the renderer reads it and no world does, so new art must not lock players out. */
+const CLIENT_ONLY = ['src/config/assets.manifest.json'];
 const ROOTS = ['src/sim', 'src/server', 'src/config', 'src/data', 'src/net/protocol.ts'];
 
 function files(path) {
@@ -23,7 +25,9 @@ export function simHash(root = process.cwd()) {
   for (const r of ROOTS) {
     for (const f of files(join(root, r))) {
       if (!/\.(ts|json)$/.test(f)) continue;
-      hash.update(relative(root, f).split('\\').join('/'));
+      const name = relative(root, f).split('\\').join('/');
+      if (CLIENT_ONLY.includes(name)) continue;
+      hash.update(name);
       hash.update('\0');
       hash.update(readFileSync(f));
       hash.update('\0');
