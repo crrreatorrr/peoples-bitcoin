@@ -38,7 +38,7 @@ export type ProgressOwner = {
 };
 /** Cloud state for an account: `local` (device or pending), `syncing`, `synced`, `offline` (will retry), `error` (will not). */
 export type ProgressSync = 'local' | 'syncing' | 'synced' | 'offline' | 'error';
-export type ProgressCloud = Pick<HubSdk, 'loadSave' | 'writeSave'>;
+export type ProgressCloud = Pick<HubSdk, 'loadSave' | 'writeSave' | 'onBeforeExit'>;
 export interface ProgressStoreOptions<T> {
     /** Storage key of the device copy. An account's copy is `${key}@${playerId}`. */
     key: string;
@@ -95,6 +95,8 @@ export interface ProgressStore<T> {
      * From 0.13.0 it sends the version of the cloud save this copy last synced with, so the server
      * refuses it (`save_conflict`, reported to `onError`) instead of overwriting a newer save from
      * another device; the next visit then merges both.
+     * From 0.16.0 a store attached to the SDK itself also does this at the start of `sdk.exit()`,
+     * and a page that lives on (back/forward cache) records the new version, or merges after a refusal.
      */
     flushKeepalive(): boolean;
 }

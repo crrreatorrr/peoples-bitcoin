@@ -1,4 +1,4 @@
-import { HubSdkError, errorDetails, timeoutError } from '../errors';
+import { HubSdkError, bodyStatus, errorDetails, timeoutError } from '../errors';
 import { createFriendsStub } from './friends';
 import { bytesToBase64, base64ToBytes, channelJoinBody, chatMessageFromWire, encodePayload, errorFromEnvelope, labelFromWire, matchmakerUserFromWire, opCodeFromWire, presenceFromWire, presenceToWire, timeFromWire, utf8Decode, } from './protocol';
 class Emitter {
@@ -30,6 +30,8 @@ class Emitter {
 /** Most sends one match keeps for the re-join; older ones are dropped first. */
 const MATCH_QUEUE_MAX = 256;
 const OPEN = 1;
+/** After an unanswered ping: a page that was frozen gets this long to deliver what already arrived. */
+const HEARTBEAT_GRACE_MS = 1000;
 function samePresence(a, b) {
     return a.userId === b.userId && a.sessionId === b.sessionId;
 }
@@ -89,6 +91,7 @@ export function createRealtime(options) {
         maxDelayMs: options.reconnect?.maxDelayMs ?? 15_000,
         giveUpAfterMs: options.reconnect?.giveUpAfterMs ?? Infinity,
     };
+    const heartbeatMs = options.heartbeat === false ? 0 : options.heartbeat?.intervalMs ?? 10_000;
     let state = 'idle';
     let self = null;
     let socket = null;
@@ -99,6 +102,9 @@ export function createRealtime(options) {
     let connecting = null;
     /** True while a reconnect re-joins matches and channels: requests may go out, state is not 'open' yet. */
     let restoring = false;
+    let heartbeatTimer = null;
+    /** Something arrived on the socket since the last heartbeat check. */
+    let heard = false;
     /** When the current outage began (first 'reconnecting'), for `reconnect.giveUpAfterMs`. */
     let downSince = 0;
     /**
@@ -185,6 +191,52 @@ export function createRealtime(options) {
                 reject(error instanceof HubSdkError ? error : new HubSdkError('rt_closed', String(error)));
             }
         });
+    }
+    function stopHeartbeat() {
+        if (heartbeatTimer !== null)
+            timers.clearTimeout(heartbeatTimer);
+        heartbeatTimer = null;
+    }
+    /**
+     * Nakama pings the socket too, but a browser does not show those pings to the page, and the
+     * server's own close cannot reach a client that lost its network. One timer per check, and a ping
+     * only after a silent interval, so a busy match sends none.
+     */
+    function heartbeat(ws) {
+        stopHeartbeat();
+        if (!heartbeatMs)
+            return;
+        const after = (ms, run) => {
+            heartbeatTimer = timers.setTimeout(() => {
+                heartbeatTimer = null;
+                if (socket === ws)
+                    run();
+            }, ms);
+            // Do not hold a Node test process open.
+            heartbeatTimer.unref?.();
+        };
+        const orElse = (run) => () => (heard ? heartbeat(ws) : run());
+        heard = false;
+        after(heartbeatMs, orElse(() => {
+            try {
+                // Not a tracked request: the pong (or an error from a server without ping) only counts as heard.
+                rawSend({ cid: 'hb', ping: {} });
+            }
+            catch {
+                // Closing already: its close event, or this check, ends it.
+            }
+            after(requestTimeoutMs, orElse(() => {
+                after(HEARTBEAT_GRACE_MS, orElse(() => {
+                    handleClose(ws, 4000, 'heartbeat timeout');
+                    try {
+                        ws.close(4000, 'heartbeat timeout');
+                    }
+                    catch {
+                        // Already closed.
+                    }
+                }));
+            }));
+        }));
     }
     function rejectPending(code) {
         for (const [id, p] of pending) {
@@ -402,6 +454,7 @@ export function createRealtime(options) {
             ws.onmessage = (event) => {
                 if (socket !== ws)
                     return;
+                heard = true;
                 let env;
                 try {
                     env = JSON.parse(typeof event.data === 'string' ? event.data : String(event.data));
@@ -515,6 +568,8 @@ export function createRealtime(options) {
         }
         attempt = 0;
         downSince = 0;
+        if (socket)
+            heartbeat(socket);
         setState('open');
     }
     function scheduleReconnect(code, reason) {
@@ -556,6 +611,7 @@ export function createRealtime(options) {
         if (socket !== ws)
             return;
         socket = null;
+        stopHeartbeat();
         rejectPending('rt_disconnected');
         if (!wanted) {
             setState('closed', { code, reason });
@@ -789,6 +845,7 @@ export function createRealtime(options) {
             }
             const ws = socket;
             socket = null;
+            stopHeartbeat();
             rejectPending('rt_closed');
             for (const entry of [...matches.values()])
                 closeMatch(entry, 'left');
@@ -923,7 +980,7 @@ export function createRealtime(options) {
             const parsed = (raw ? JSON.parse(raw) : {});
             if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string') {
                 // Extra fields (retryAt, caps) ride on `details` (0.12.0).
-                throw new HubSdkError(parsed.error, parsed.message || parsed.error, undefined, undefined, undefined, undefined, errorDetails(parsed));
+                throw new HubSdkError(parsed.error, parsed.message || parsed.error, bodyStatus(parsed), undefined, undefined, undefined, errorDetails(parsed));
             }
             return parsed;
         },

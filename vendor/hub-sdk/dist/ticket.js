@@ -75,6 +75,12 @@ export function readTicketParam(hash) {
         return null;
     return new URLSearchParams(raw).get('t');
 }
+/** Puts `ticket` back into a fragment, next to whatever else it holds. */
+export function withTicketParam(hash, ticket) {
+    const params = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+    params.set('t', ticket);
+    return `#${params.toString()}`;
+}
 export function stripTicketParam(hash) {
     const raw = hash.startsWith('#') ? hash.slice(1) : hash;
     const params = new URLSearchParams(raw);

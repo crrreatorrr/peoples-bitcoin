@@ -47,6 +47,12 @@ export interface FeedbackTransport {
     submit(input: FeedbackSubmission): Promise<{
         id: string;
     }>;
+    /**
+     * A stable id of the player `submit` sends as, or null when unknown (0.16.0). A note that could
+     * not be sent is kept with it and goes out only while the same player is signed in. Without this
+     * method the `username` from `access` is used.
+     */
+    author?(): string | null;
 }
 /** What the game knows about "right now". Every field is optional. */
 export interface FeedbackContext {
@@ -80,7 +86,7 @@ export interface FeedbackTheme {
     css: string;
 }
 export interface FeedbackOptions {
-    /** Display name in the window title, e.g. "Sproto Shooter". */
+    /** Display name in the window title, e.g. "Sproto Coop Battle". */
     title: string;
     transport: FeedbackTransport;
     /** Game version or build id. */
@@ -135,6 +141,17 @@ export interface FeedbackHandle {
 export declare function feedbackTransportFromSdk(sdk: HubSdk): FeedbackTransport;
 /** Fit `meta` under the server cap by dropping the bulkiest optional parts first. */
 export declare function fitFeedbackMeta(meta: Record<string, unknown>, max?: number): Record<string, unknown>;
+/** Notes waiting for the hub, kept per player. Exported for tests; `installFeedback` owns the only one. */
+export declare function createFeedbackQueue(storage: NonNullable<FeedbackOptions['storage']> | null, transport: FeedbackTransport): {
+    author: (access: FeedbackAccess | null) => string | null;
+    /** False when the note could not be kept: no storage, or nobody to keep it for. */
+    add(note: FeedbackSubmission, by: string | null): boolean;
+    /**
+     * Send the signed-in player's notes, oldest first; other players' notes stay. The player is
+     * asked for again before each note, unless `access` was answered just now.
+     */
+    flush(access?: FeedbackAccess): Promise<void>;
+};
 /**
  * Install the feedback shortcut and window. Call once at startup. Returns a no-op handle
  * outside a browser.

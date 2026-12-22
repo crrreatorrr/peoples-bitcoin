@@ -6,7 +6,6 @@ export const GAME_IDS = [
     'sproto',
     'sproto-fighter',
     'sproto-arcade',
-    'sproto-shooter',
     'sproto-coop-battle',
     'sproto-open-world',
     'sproto-racer',
@@ -24,9 +23,9 @@ export const RELIC_IDS = [
 ];
 /**
  * The four Relics that make the Four Lights. The Tidebreaker Belt (Sproto Fighter), the Breakwater
- * Coin (Sproto Arcade), the Marina Anchor (Sproto Coop Battle) and the Dragon Scale (Sproto Shooter)
- * are Relics too, but they do not count toward the Four Lights, the Hall of Champions or the Four
- * Lights pet.
+ * Coin (Sproto Arcade), the Marina Anchor (Sproto Coop Battle) and the Dragon Scale (no game grants
+ * it now; accounts that earned it keep it) are Relics too, but they do not count toward the Four
+ * Lights, the Hall of Champions or the Four Lights pet.
  */
 export const FOUR_LIGHTS_RELIC_IDS = ['hpos10i_core', 'genesis_shard', 'cones_tip', 'tinubu_crown'];
 /** Each game's Relic. Partial: a game id with no entry cannot grant a Relic. */
@@ -38,7 +37,6 @@ export const RELIC_BY_GAME = {
     'sproto-fighter': 'tidebreaker_belt',
     'sproto-arcade': 'breakwater_coin',
     'sproto-coop-battle': 'marina_anchor',
-    'sproto-shooter': 'dragon_scale',
 };
 /**
  * Nakama leaderboard ids. Sort direction matches the architecture:

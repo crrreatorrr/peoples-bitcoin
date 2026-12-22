@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk 0.13.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
+/*! @metaverse/hub-sdk 0.16.1 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
 "use strict";
 var HubSDK = (() => {
   var __defProp = Object.defineProperty;
@@ -1766,7 +1766,6 @@ var HubSDK = (() => {
     "sproto",
     "sproto-fighter",
     "sproto-arcade",
-    "sproto-shooter",
     "sproto-coop-battle",
     "sproto-open-world",
     "sproto-racer"
@@ -1789,8 +1788,7 @@ var HubSDK = (() => {
     sproto: "tinubu_crown",
     "sproto-fighter": "tidebreaker_belt",
     "sproto-arcade": "breakwater_coin",
-    "sproto-coop-battle": "marina_anchor",
-    "sproto-shooter": "dragon_scale"
+    "sproto-coop-battle": "marina_anchor"
   };
   var BoardId = {
     Hpos10iActTime: "hpos10i_act_time",
@@ -1847,8 +1845,7 @@ var HubSDK = (() => {
     SprotoBossDefeated: "sproto.boss_defeated",
     FighterStoryLevelComplete: "fighter.story_level_complete",
     ArcadeBossDefeated: "arcade.boss_defeated",
-    CoopStageClear: "coop.stage_clear",
-    ShooterWaveClear: "shooter.wave_clear"
+    CoopStageClear: "coop.stage_clear"
   };
   function record(data) {
     return data;
@@ -1883,10 +1880,6 @@ var HubSDK = (() => {
     }
     if (eventId === HubEvent.CoopStageClear && game === "sproto-coop-battle") {
       if (payload.stage === 1) return own;
-      return void 0;
-    }
-    if (eventId === HubEvent.ShooterWaveClear && game === "sproto-shooter") {
-      if (payload.wave === 1) return own;
       return void 0;
     }
     return void 0;
@@ -1941,6 +1934,11 @@ var HubSDK = (() => {
       out[key] = value;
     }
     return Object.keys(out).length ? out : void 0;
+  }
+  function bodyStatus(body) {
+    if (body.error !== "rpc_failed") return void 0;
+    const status = body.status;
+    return typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? status : void 0;
   }
   function timeoutError(what, ms) {
     return new HubSdkError("timeout", `${what} timed out after ${ms} ms`, void 0, void 0, void 0, void 0, { timeoutMs: ms });
@@ -2108,6 +2106,11 @@ var HubSDK = (() => {
     if (!raw) return null;
     return new URLSearchParams(raw).get("t");
   }
+  function withTicketParam(hash, ticket) {
+    const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
+    params.set("t", ticket);
+    return `#${params.toString()}`;
+  }
   function stripTicketParam(hash) {
     const raw = hash.startsWith("#") ? hash.slice(1) : hash;
     const params = new URLSearchParams(raw);
@@ -2146,6 +2149,9 @@ var HubSDK = (() => {
     let epoch = 0;
     let revision = 0;
     let cloudVersion;
+    let keepaliveBody = null;
+    let offBeforeExit = null;
+    const heldDirty = /* @__PURE__ */ new Set();
     const listeners = /* @__PURE__ */ new Set();
     const slotKey = (o) => o.kind === "device" ? key : o.kind === "account" ? `${key}@${o.playerId}` : null;
     const dirtyKey = (o) => o.kind === "account" ? `${key}@${o.playerId}:unsynced` : null;
@@ -2188,18 +2194,22 @@ var HubSDK = (() => {
     }
     function setDirty(o, dirty) {
       const k = dirtyKey(o);
-      if (!k || !storage) return;
+      if (!k) return;
+      heldDirty.delete(k);
       try {
+        if (!storage) throw new Error("no storage");
         if (dirty) storage.setItem(k, "1");
         else storage.removeItem(k);
       } catch {
+        if (dirty) heldDirty.add(k);
       }
     }
     function isDirty(o) {
       const k = dirtyKey(o);
-      if (!k || !storage) return false;
+      if (!k) return false;
+      if (heldDirty.has(k)) return true;
       try {
-        return storage.getItem(k) === "1";
+        return storage?.getItem(k) === "1";
       } catch {
         return false;
       }
@@ -2271,18 +2281,7 @@ var HubSDK = (() => {
           retryMs = retryBase;
         } catch (error) {
           if (at !== epoch) return;
-          options.onError?.(error);
-          if (isFinal(error)) {
-            status = "error";
-          } else {
-            status = "offline";
-            if (retryTimer) clearTimeout(retryTimer);
-            retryTimer = setTimeout(() => {
-              retryTimer = null;
-              void push();
-            }, retryMs);
-            retryMs = Math.min(MAX_RETRY_MS, retryMs * 2);
-          }
+          failed(error);
         } finally {
           pushing = null;
           if (at === epoch) emit();
@@ -2290,12 +2289,66 @@ var HubSDK = (() => {
       })();
       return pushing;
     }
+    function failed(error) {
+      options.onError?.(error);
+      if (isFinal(error)) {
+        status = "error";
+        return;
+      }
+      status = "offline";
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void push();
+      }, retryMs);
+      retryMs = Math.min(MAX_RETRY_MS, retryMs * 2);
+    }
     function moveTo(next) {
       epoch += 1;
       cloudVersion = void 0;
+      keepaliveBody = null;
+      offBeforeExit?.();
+      offBeforeExit = null;
       clearTimers();
       retryMs = retryBase;
       owner = next;
+    }
+    function flushKeepalive() {
+      if (owner.kind !== "account" || !cloud?.writeSave || !isDirty(owner)) return false;
+      if (pushTimer) {
+        clearTimeout(pushTimer);
+        pushTimer = null;
+      }
+      value = model.merge(value, readSlot(owner));
+      const body = toCloud(value);
+      let text;
+      try {
+        text = encodeSave(body);
+      } catch (error) {
+        options.onError?.(error);
+        return false;
+      }
+      if (keepaliveBody === text) return true;
+      keepaliveBody = text;
+      const at = epoch;
+      const base = cloudVersion;
+      void cloud.writeSave(body, { keepalive: true, ifVersion: base ?? "" }).then(
+        (saved) => {
+          if (at !== epoch) return;
+          if (keepaliveBody === text) keepaliveBody = null;
+          if (saved?.version && cloudVersion === base) cloudVersion = saved.version;
+        },
+        (error) => {
+          if (at !== epoch) {
+            options.onError?.(error);
+            return;
+          }
+          if (keepaliveBody === text) keepaliveBody = null;
+          failed(error);
+          emit();
+        }
+      );
+      return true;
     }
     return {
       get: () => value,
@@ -2342,6 +2395,7 @@ var HubSDK = (() => {
         const next = { kind: "account", playerId };
         moveTo(next);
         cloud = api;
+        offBeforeExit = api.onBeforeExit?.(() => void flushKeepalive()) ?? null;
         value = readSlot(next);
         if (earned) {
           value = model.merge(value, earned);
@@ -2365,23 +2419,7 @@ var HubSDK = (() => {
         status = "local";
         emit();
       },
-      flushKeepalive() {
-        if (owner.kind !== "account" || !cloud?.writeSave || !isDirty(owner)) return false;
-        if (pushTimer) {
-          clearTimeout(pushTimer);
-          pushTimer = null;
-        }
-        value = model.merge(value, readSlot(owner));
-        const body = toCloud(value);
-        try {
-          encodeSave(body);
-        } catch (error) {
-          options.onError?.(error);
-          return false;
-        }
-        void cloud.writeSave(body, { keepalive: true, ifVersion: cloudVersion ?? "" }).catch((error) => options.onError?.(error));
-        return true;
-      },
+      flushKeepalive,
       flush() {
         if (owner.kind !== "account" || !cloud) return Promise.resolve();
         if (pushTimer) {
@@ -2684,13 +2722,14 @@ var HubSDK = (() => {
           }
           throw new HubSdkError("rpc_failed", text || `HTTP ${response.status}`, response.status, void 0, void 0, void 0, details);
         }
+        if (!text && opts.needsAnswer) throw new HubSdkError("rpc_failed", "The hub sent an empty answer", 502);
         const parsed = text ? JSON.parse(text) : {};
         if (parsed.error) {
           const num = (value) => typeof value === "number" ? value : void 0;
           const sessionCapLeft = num(parsed.sessionCapLeft);
           const dailyCapLeft = num(parsed.dailyCapLeft);
           const capLeft = num(parsed.capLeft) ?? sessionCapLeft ?? dailyCapLeft;
-          throw new HubSdkError(parsed.error, parsed.message || parsed.error, void 0, capLeft, sessionCapLeft, dailyCapLeft, errorDetails(parsed));
+          throw new HubSdkError(parsed.error, parsed.message || parsed.error, bodyStatus(parsed), capLeft, sessionCapLeft, dailyCapLeft, errorDetails(parsed));
         }
         return parsed;
       }
@@ -2738,8 +2777,45 @@ var HubSDK = (() => {
   function cloneBody(body) {
     return JSON.parse(JSON.stringify(body));
   }
+  var STORAGE_SILENT_MS = 2e3;
+  var silentOps = 0;
+  function answered(work) {
+    return new Promise((resolve, reject) => {
+      let late = false;
+      const timer = setTimeout(() => {
+        late = true;
+        silentOps += 1;
+        reject(new Error("indexedDB did not answer"));
+      }, STORAGE_SILENT_MS);
+      const settle = () => {
+        clearTimeout(timer);
+        if (late) silentOps = Math.max(0, silentOps - 1);
+      };
+      work.then(
+        (value) => {
+          settle();
+          resolve(value);
+        },
+        (error) => {
+          settle();
+          reject(error);
+        }
+      );
+    });
+  }
   function useIndexedDb() {
-    return typeof indexedDB !== "undefined";
+    if (silentOps > 0) return false;
+    try {
+      return typeof indexedDB !== "undefined";
+    } catch {
+      return false;
+    }
+  }
+  var warnedStorage = false;
+  function warnStorage(error) {
+    if (warnedStorage) return;
+    warnedStorage = true;
+    console.warn("hub-sdk: IndexedDB is not usable; unsent rewards are kept in memory until this page closes", error);
   }
   var outboxDbs = /* @__PURE__ */ new Map();
   function openOutbox(name) {
@@ -2785,7 +2861,10 @@ var HubSDK = (() => {
       tx.onabort = () => reject(tx.error ?? new Error("indexedDB transaction aborted"));
     });
   }
-  async function withStore(name, mode, run) {
+  function withStore(name, mode, run) {
+    return answered(storeOperation(name, mode, run));
+  }
+  async function storeOperation(name, mode, run) {
     let db = await openOutbox(name);
     let tx;
     try {
@@ -2816,27 +2895,42 @@ var HubSDK = (() => {
     return JSON.stringify([tokenUser(record2.token) ?? "", record2.gameId, record2.key]);
   }
   async function readWrite(id) {
-    if (!useIndexedDb()) return memoryWrites.get(id) ?? null;
-    return withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.get(id))).then((row) => row ?? null);
+    const held = memoryWrites.get(id);
+    if (held || !useIndexedDb()) return held ?? null;
+    try {
+      return await withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.get(id))) ?? null;
+    } catch (error) {
+      warnStorage(error);
+      return null;
+    }
   }
   async function listWrites() {
     if (!useIndexedDb()) return [...memoryWrites.values()];
-    return withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.getAll()));
+    const rows = await withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.getAll()));
+    return [...rows.filter((row) => !memoryWrites.has(row.id ?? rowId(row))), ...memoryWrites.values()];
   }
   async function putWrite(record2) {
     const row = record2.id ? record2 : { ...record2, id: rowId(record2) };
-    if (!useIndexedDb()) {
-      memoryWrites.set(row.id, row);
-      return;
+    if (useIndexedDb()) {
+      try {
+        await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
+          store.put(row);
+        });
+        memoryWrites.delete(row.id);
+        return;
+      } catch (error) {
+        warnStorage(error);
+      }
     }
-    await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
-      store.put(row);
-    });
+    memoryWrites.set(row.id, row);
   }
   async function remember(record2) {
     const id = rowId(record2);
     const existing = await readWrite(id);
-    if (existing) return existing;
+    if (existing) {
+      if (memoryWrites.has(id)) await putWrite(existing);
+      return existing;
+    }
     const stored = { ...record2, id, body: cloneBody(record2.body) };
     await putWrite(stored);
     return stored;
@@ -2853,7 +2947,9 @@ var HubSDK = (() => {
     for (const row of rows) {
       if (!row || typeof row.key !== "string" || typeof row.token !== "string" || typeof row.rpc !== "string") continue;
       try {
-        await remember({ rpc: row.rpc, body: row.body ?? {}, key: row.key, token: row.token, gameId: typeof row.gameId === "string" ? row.gameId : "" });
+        const moved = { rpc: row.rpc, body: row.body ?? {}, key: row.key, token: row.token, gameId: typeof row.gameId === "string" ? row.gameId : "" };
+        await remember(moved);
+        if (memoryWrites.has(rowId(moved))) continue;
         await withStore(HUB_OUTBOX_DB, "readwrite", (store) => {
           store.delete(row.key);
         });
@@ -2877,6 +2973,9 @@ var HubSDK = (() => {
     if (error.status !== void 0) return error.status >= 400 && error.status < 500;
     return error.code === "auth_failed" || error.code === "bad_token" || error.code === "unauthorized";
   }
+  function redeemUnanswered(error) {
+    return !(error instanceof HubSdkError) || error.retryable;
+  }
   var RETRY_CODES = /* @__PURE__ */ new Set(["rate_limited", "too_soon", "timeout", "maintenance", "missing_ticket_key", "missing_recovery_pepper"]);
   function finalRefusal(error) {
     if (!(error instanceof HubSdkError)) return false;
@@ -2885,13 +2984,15 @@ var HubSDK = (() => {
   }
   async function forget(row) {
     const id = row.id ?? rowId(row);
-    if (!useIndexedDb()) {
-      memoryWrites.delete(id);
-      return;
+    memoryWrites.delete(id);
+    if (!useIndexedDb()) return;
+    try {
+      await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
+        store.delete(id);
+      });
+    } catch (error) {
+      warnStorage(error);
     }
-    await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
-      store.delete(id);
-    });
   }
   function createLiveHubSdk(env, client) {
     const resolved = resolveHubEnv(env);
@@ -2915,6 +3016,8 @@ var HubSDK = (() => {
           refreshToken: typeof parsed.refreshToken === "string" ? parsed.refreshToken : void 0,
           effects: flatEffects(parsed.effects),
           relics: asRelics(parsed.relics),
+          otherRelics: otherRelicIds(parsed.otherRelics),
+          ticket: typeof parsed.ticket === "string" ? parsed.ticket : void 0,
           ticketsCapLeft: typeof parsed.ticketsCapLeft === "number" ? parsed.ticketsCapLeft : 0
         };
       } catch {
@@ -2927,6 +3030,7 @@ var HubSDK = (() => {
       resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
       active = session;
       ended = null;
+      endedGame = null;
       scheduleRenew(session);
     }
     function sessionInfo(session) {
@@ -3013,13 +3117,13 @@ var HubSDK = (() => {
     async function transmit(row) {
       let response;
       try {
-        response = await client.rpc(row.rpc, { ...row.body, key: row.key }, { token: row.token });
+        response = await client.rpc(row.rpc, { ...row.body, key: row.key }, { token: row.token, needsAnswer: true });
       } catch (error) {
-        if (finalRefusal(error)) await forget(row).catch(() => void 0);
+        if (finalRefusal(error)) await forget(row);
         throw error;
       }
       await forget(row);
-      if (active && row.gameId === active.game && row.rpc === "session.event") noteGrant(active, response);
+      if (active && row.gameId === active.game && row.rpc === "session.event" && tokenUser(row.token) === tokenUser(active.token)) noteGrant(active, response);
       return response;
     }
     async function rebind(row) {
@@ -3057,6 +3161,8 @@ var HubSDK = (() => {
       return cached && cached.token !== staleToken ? cached : null;
     }
     let ended = null;
+    let endedGame = null;
+    const beforeExit = /* @__PURE__ */ new Set();
     const REFRESH_AHEAD_MS = 3e5;
     const RENEW_TIMER_AHEAD_MS = 6e5;
     let renewTimer = null;
@@ -3097,6 +3203,7 @@ var HubSDK = (() => {
         if (active === session) {
           dropActive();
           ended = closed;
+          endedGame = session.game;
         }
         throw closed;
       }
@@ -3137,7 +3244,7 @@ var HubSDK = (() => {
         rows = await listWrites();
       } catch (error) {
         console.warn("hub-sdk: could not read the outbox; queued writes wait for the next init", error);
-        return;
+        rows = [...memoryWrites.values()];
       }
       let deadToken = null;
       let timedOut = false;
@@ -3166,9 +3273,10 @@ var HubSDK = (() => {
         }
       }
     }
-    async function rememberAuth(game, auth) {
+    async function rememberAuth(game, auth, ticket) {
       const vars = sessionVarsFromToken(auth.token);
       let relics = [];
+      let otherRelics = [];
       let effects = {};
       let ticketsCapLeft = 0;
       let playerId = auth.userId;
@@ -3177,6 +3285,7 @@ var HubSDK = (() => {
       try {
         const profile = await client.rpc("profile.get", {}, { token: auth.token });
         relics = asRelics(profile.relics);
+        otherRelics = otherRelicIds(profile.relics);
         effects = flatEffects(profile.effects);
         readInventory(profile);
         if (typeof profile.ticketsCapLeft === "number") ticketsCapLeft = profile.ticketsCapLeft;
@@ -3195,16 +3304,32 @@ var HubSDK = (() => {
         refreshToken: auth.refreshToken || void 0,
         effects,
         relics,
-        ticketsCapLeft
+        otherRelics,
+        ticketsCapLeft,
+        ticket
       });
       return serverTime;
     }
     async function redeemCustom(game, ticket) {
       const authenticateCustom = client.authenticateCustom;
       if (!authenticateCustom) throw new HubSdkError("auth_failed", "Custom authentication is unavailable");
-      const auth = await authenticateCustom(`t:${ticket}`, false, { game });
-      const serverTime = await rememberAuth(game, auth);
+      let auth;
+      try {
+        auth = await authenticateCustom(`t:${ticket}`, false, { game });
+      } catch (error) {
+        if (redeemUnanswered(error) && !readTicketParam(resolved.readHash())) {
+          resolved.writeHash(withTicketParam(resolved.readHash(), ticket));
+        }
+        throw error;
+      }
+      const serverTime = await rememberAuth(game, auth, ticket);
       return { token: auth.token, refreshToken: auth.refreshToken, serverTime };
+    }
+    function resumesSession(game, ticket, error) {
+      if (redeemUnanswered(error)) return false;
+      const cached = readCached(game);
+      if (!cached) return false;
+      return error.code === "ticket_used" || cached.ticket === ticket;
     }
     return {
       async redeemTicket({ game: gameId }) {
@@ -3223,12 +3348,19 @@ var HubSDK = (() => {
         shownItems = void 0;
         shownGates = void 0;
         ended = null;
+        endedGame = null;
+        let refused = null;
         if (token) {
           resolved.writeHash(stripTicketParam(resolved.readHash()));
-          const redeemed = await redeemCustom(game, token);
-          serverTime = redeemed.serverTime;
-          if (!active) throw new HubSdkError("ticket_invalid", "Redeem did not return a session");
-        } else {
+          try {
+            serverTime = (await redeemCustom(game, token)).serverTime;
+          } catch (error) {
+            if (!resumesSession(game, token, error)) throw error;
+            refused = error;
+          }
+          if (!refused && !active) throw new HubSdkError("ticket_invalid", "Redeem did not return a session");
+        }
+        if (!token || refused) {
           const cached = readCached(game);
           if (!cached) {
             active = null;
@@ -3286,6 +3418,7 @@ var HubSDK = (() => {
             }
           }
         }
+        if (refused && !active) throw refused;
         await drain(game);
         return withInventory(active ? profileOf(active, serverTime) : standalone(serverTime));
       },
@@ -3439,16 +3572,32 @@ var HubSDK = (() => {
           serverTime: clockMs(body.serverTime)
         };
       },
+      onBeforeExit(callback) {
+        beforeExit.add(callback);
+        return () => {
+          beforeExit.delete(callback);
+        };
+      },
       exit(reason) {
-        if (!active) return;
-        const game = active.game;
-        const token = active.token;
+        const game = active?.game ?? endedGame;
+        if (!game) return;
+        if (active) {
+          for (const callback of [...beforeExit]) {
+            try {
+              callback();
+            } catch (error) {
+              console.warn("hub-sdk: a before-exit callback failed", error);
+            }
+          }
+        }
+        const token = active?.token;
         resolved.session.removeItem(sessionKey(game));
         active = null;
+        endedGame = null;
         clearRenew();
         resolved.clearBeforeUnload();
         resolved.releasePointer();
-        void client.rpc("session.close", { reason: reason ?? "" }, { token, keepalive: true }).catch(() => void 0);
+        if (token) void client.rpc("session.close", { reason: reason ?? "" }, { token, keepalive: true }).catch(() => void 0);
         const base = resolved.hubUrl.replace(/\/$/, "");
         resolved.assign(`${base}/#from=${game}`);
       }
@@ -3466,6 +3615,14 @@ var HubSDK = (() => {
   function isNobuVariant(value) {
     return Object.prototype.hasOwnProperty.call(NOBU_TRIAL_FLOOR_MS, value);
   }
+  var MOCK_EARN_RULES = {
+    hpos10i: { level_end: 20 },
+    nobu: { level_end: 20 },
+    "peoples-bitcoin": { pb_bank: 200, pb_drop: 200, pb_lobby: 200, pb_sell: 200, pb_quest: 158 },
+    sproto: { win: 0, duel_win: 0 },
+    "sproto-fighter": { fighter_win: 0 },
+    "sproto-arcade": { arcade_clear: 20 }
+  };
   function dayKey(now) {
     return new Date(now).toISOString().slice(0, 10);
   }
@@ -3560,22 +3717,29 @@ var HubSDK = (() => {
     function rejectCap(code, left) {
       throw new HubSdkError(code, code, void 0, left);
     }
-    function applyCredit(session, amount, whole) {
+    function applyCredit(session, amount) {
       const rooms = creditRooms(session);
-      if (whole && amount > rooms.sessionRoom) rejectCap("session_ticket_cap", rooms.sessionRoom);
-      if (whole && amount > rooms.dailyRoom) rejectCap("daily_ticket_cap", rooms.dailyRoom);
-      const applied = whole ? amount : Math.min(amount, rooms.dailyRoom);
-      if (applied > 0) {
-        writeNumber(resolved.local, earnKey(session.game), readNumber(resolved.local, earnKey(session.game)) + applied);
-        writeNumber(
-          resolved.session,
-          sessionCreditKey(session.sid),
-          readNumber(resolved.session, sessionCreditKey(session.sid)) + applied
-        );
-      }
-      const balance = readNumber(resolved.local, ticketsKey(session.game)) + applied;
+      if (amount > rooms.sessionRoom) rejectCap("session_ticket_cap", rooms.sessionRoom);
+      if (amount > rooms.dailyRoom) rejectCap("daily_ticket_cap", rooms.dailyRoom);
+      writeNumber(resolved.local, earnKey(session.game), readNumber(resolved.local, earnKey(session.game)) + amount);
+      writeNumber(
+        resolved.session,
+        sessionCreditKey(session.sid),
+        readNumber(resolved.session, sessionCreditKey(session.sid)) + amount
+      );
+      const balance = readNumber(resolved.local, ticketsKey(session.game)) + amount;
       writeNumber(resolved.local, ticketsKey(session.game), balance);
-      return { applied, balance };
+      return balance;
+    }
+    function readSave(session) {
+      const raw = resolved.local.getItem(`hub:save:${session.playerId}:${session.game}`);
+      if (raw === null) return { ...EMPTY_SAVE };
+      try {
+        const stored = JSON.parse(raw);
+        return { data: stored.data, updatedAt: stored.updatedAt, version: stored.version ?? "mock-0" };
+      } catch {
+        return { ...EMPTY_SAVE };
+      }
     }
     function profile(session) {
       return {
@@ -3637,6 +3801,16 @@ var HubSDK = (() => {
       resolved.local.setItem(storageKey, JSON.stringify({ rpc, hash, response }));
       return response;
     }
+    const beforeExit = /* @__PURE__ */ new Set();
+    async function redeem(game, token) {
+      const claims = await verifyMockTicket(token);
+      if (!claims) throw new HubSdkError("ticket_invalid", "Ticket signature or payload is not valid");
+      if (claims.exp * 1e3 <= resolved.now()) throw new HubSdkError("ticket_expired", "Ticket expired");
+      if (claims.game !== game) throw new HubSdkError("ticket_game", "Ticket is for a different game");
+      if (spentSet().has(claims.jti)) throw new HubSdkError("ticket_used", "Ticket was already redeemed");
+      markSpent(claims.jti);
+      return openSession(claims);
+    }
     return {
       async redeemTicket({ game: gameId }) {
         const game = canonicalGameId(gameId);
@@ -3644,28 +3818,22 @@ var HubSDK = (() => {
         const token = readTicketParam(resolved.readHash());
         resolved.writeHash(stripTicketParam(resolved.readHash()));
         if (!token) throw new HubSdkError("ticket_invalid", "Missing ticket");
-        const claims = await verifyMockTicket(token);
-        if (!claims) throw new HubSdkError("ticket_invalid", "Ticket signature or payload is not valid");
-        if (claims.exp * 1e3 <= resolved.now()) throw new HubSdkError("ticket_expired", "Ticket expired");
-        if (claims.game !== game) throw new HubSdkError("ticket_game", "Ticket is for a different game");
-        if (spentSet().has(claims.jti)) throw new HubSdkError("ticket_used", "Ticket was already redeemed");
-        markSpent(claims.jti);
-        const session = openSession(claims);
+        const session = await redeem(game, token);
         return { token: `mock.${session.playerId}`, refreshToken: `mock-refresh.${session.playerId}` };
       },
       async init(gameId) {
         const game = canonicalGameId(gameId);
         if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
         const token = readTicketParam(resolved.readHash());
+        let refused = null;
         if (token) {
-          const claims = await verifyMockTicket(token);
-          if (!claims) throw new HubSdkError("ticket_invalid", "Ticket signature or payload is not valid");
-          if (claims.exp * 1e3 <= resolved.now()) throw new HubSdkError("ticket_expired", "Ticket expired");
-          if (claims.game !== game) throw new HubSdkError("ticket_game", "Ticket is for a different game");
-          if (spentSet().has(claims.jti)) throw new HubSdkError("ticket_used", "Ticket was already redeemed");
-          markSpent(claims.jti);
           resolved.writeHash(stripTicketParam(resolved.readHash()));
-          return profile(openSession(claims));
+          try {
+            return profile(await redeem(game, token));
+          } catch (error) {
+            if (!(error instanceof HubSdkError) || error.code !== "ticket_used") throw error;
+            refused = error;
+          }
         }
         const saved = resolved.session.getItem(sessionKey(game));
         if (saved) {
@@ -3679,6 +3847,7 @@ var HubSDK = (() => {
             resolved.session.removeItem(sessionKey(game));
           }
         }
+        if (refused) throw refused;
         active = null;
         return standaloneProfile();
       },
@@ -3743,20 +3912,17 @@ var HubSDK = (() => {
         return { boardId, variant, order, rows: [row], me: row };
       },
       async loadSave() {
-        if (!active) return { ...EMPTY_SAVE };
-        const raw = resolved.local.getItem(`hub:save:${active.playerId}:${active.game}`);
-        if (raw === null) return { ...EMPTY_SAVE };
-        try {
-          const stored = JSON.parse(raw);
-          return { data: stored.data, updatedAt: stored.updatedAt };
-        } catch {
-          return { ...EMPTY_SAVE };
-        }
+        return active ? readSave(active) : { ...EMPTY_SAVE };
       },
-      async writeSave(data) {
+      async writeSave(data, opts) {
         const text = encodeSave(data);
         if (!active) return { ...EMPTY_SAVE };
-        const stored = { data: JSON.parse(text), updatedAt: bucketNow() };
+        const current = readSave(active);
+        const version = current.version ?? "";
+        if (typeof opts?.ifVersion === "string" && opts.ifVersion !== version) {
+          throw new HubSdkError("save_conflict", "The cloud save changed since it was read", void 0, void 0, void 0, void 0, { ...current, version });
+        }
+        const stored = { data: JSON.parse(text), updatedAt: bucketNow(), version: `mock-${Number(version.slice(5)) + 1}` };
         resolved.local.setItem(`hub:save:${active.playerId}:${active.game}`, JSON.stringify(stored));
         return stored;
       },
@@ -3780,9 +3946,14 @@ var HubSDK = (() => {
         if (!active) return { ...NO_SESSION_EARN };
         const session = active;
         const whole = Math.floor(amount);
+        if (whole < 1 || whole > 1e6) throw new HubSdkError("bad_amount", "Ticket amount must be a positive whole number");
+        if (reason.startsWith("srv_")) throw new HubSdkError("server_reason", "This reason is granted by the server");
         return withIdem(session.playerId, key, "tickets.earn", stable2({ amount: whole, reason }), () => {
-          const credited = applyCredit(session, whole, false);
-          return { balance: credited.balance, capped: credited.applied < whole };
+          const rules = MOCK_EARN_RULES[session.game] ?? {};
+          const most = Object.prototype.hasOwnProperty.call(rules, reason) ? rules[reason] : void 0;
+          if (most === void 0) throw new HubSdkError("unknown_reason", `The hub has no Ticket rule for "${reason}"`);
+          if (whole > most) throw new HubSdkError("amount_over_rule", `"${reason}" pays at most ${most} Tickets at once`);
+          return { balance: applyCredit(session, whole), capped: false };
         });
       },
       async exchange(tickets, key) {
@@ -3847,8 +4018,8 @@ var HubSDK = (() => {
           if (!row) throw new HubSdkError("unknown_item", "Unknown item");
           const credited = row.sellPrice * whole;
           if (credited <= 0) throw new HubSdkError("zero_value", "This item cannot be sold");
-          const next = applyCredit(session, credited, true);
-          return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, credited, balance: next.balance };
+          const balance = applyCredit(session, credited);
+          return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, credited, balance };
         });
       },
       async getTicketBalance() {
@@ -3862,9 +4033,22 @@ var HubSDK = (() => {
           serverTime
         };
       },
+      onBeforeExit(callback) {
+        beforeExit.add(callback);
+        return () => {
+          beforeExit.delete(callback);
+        };
+      },
       exit(_reason) {
         if (!active) return;
         const game = active.game;
+        for (const callback of [...beforeExit]) {
+          try {
+            callback();
+          } catch (error) {
+            console.warn("hub-sdk: a before-exit callback failed", error);
+          }
+        }
         resolved.session.removeItem(sessionKey(game));
         active = null;
         resolved.clearBeforeUnload();
@@ -4024,6 +4208,7 @@ var HubSDK = (() => {
   };
   var MATCH_QUEUE_MAX = 256;
   var OPEN = 1;
+  var HEARTBEAT_GRACE_MS = 1e3;
   function samePresence(a, b) {
     return a.userId === b.userId && a.sessionId === b.sessionId;
   }
@@ -4075,6 +4260,7 @@ var HubSDK = (() => {
       maxDelayMs: options.reconnect?.maxDelayMs ?? 15e3,
       giveUpAfterMs: options.reconnect?.giveUpAfterMs ?? Infinity
     };
+    const heartbeatMs = options.heartbeat === false ? 0 : options.heartbeat?.intervalMs ?? 1e4;
     let state = "idle";
     let self = null;
     let socket = null;
@@ -4084,6 +4270,8 @@ var HubSDK = (() => {
     let reconnectTimer = null;
     let connecting = null;
     let restoring = false;
+    let heartbeatTimer = null;
+    let heard = false;
     let downSince = 0;
     let generation = 0;
     let abortConnect = null;
@@ -4155,6 +4343,38 @@ var HubSDK = (() => {
           reject(error instanceof HubSdkError ? error : new HubSdkError("rt_closed", String(error)));
         }
       });
+    }
+    function stopHeartbeat() {
+      if (heartbeatTimer !== null) timers.clearTimeout(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    function heartbeat(ws) {
+      stopHeartbeat();
+      if (!heartbeatMs) return;
+      const after = (ms, run) => {
+        heartbeatTimer = timers.setTimeout(() => {
+          heartbeatTimer = null;
+          if (socket === ws) run();
+        }, ms);
+        heartbeatTimer.unref?.();
+      };
+      const orElse = (run) => () => heard ? heartbeat(ws) : run();
+      heard = false;
+      after(heartbeatMs, orElse(() => {
+        try {
+          rawSend({ cid: "hb", ping: {} });
+        } catch {
+        }
+        after(requestTimeoutMs, orElse(() => {
+          after(HEARTBEAT_GRACE_MS, orElse(() => {
+            handleClose(ws, 4e3, "heartbeat timeout");
+            try {
+              ws.close(4e3, "heartbeat timeout");
+            } catch {
+            }
+          }));
+        }));
+      }));
     }
     function rejectPending(code) {
       for (const [id, p] of pending) {
@@ -4342,6 +4562,7 @@ var HubSDK = (() => {
         };
         ws.onmessage = (event) => {
           if (socket !== ws) return;
+          heard = true;
           let env;
           try {
             env = JSON.parse(typeof event.data === "string" ? event.data : String(event.data));
@@ -4424,6 +4645,7 @@ var HubSDK = (() => {
       }
       attempt = 0;
       downSince = 0;
+      if (socket) heartbeat(socket);
       setState("open");
     }
     function scheduleReconnect(code, reason) {
@@ -4456,6 +4678,7 @@ var HubSDK = (() => {
     function handleClose(ws, code, reason) {
       if (socket !== ws) return;
       socket = null;
+      stopHeartbeat();
       rejectPending("rt_disconnected");
       if (!wanted) {
         setState("closed", { code, reason });
@@ -4670,6 +4893,7 @@ var HubSDK = (() => {
         }
         const ws = socket;
         socket = null;
+        stopHeartbeat();
         rejectPending("rt_closed");
         for (const entry of [...matches.values()]) closeMatch(entry, "left");
         for (const entry of [...channels.values()]) {
@@ -4790,7 +5014,7 @@ var HubSDK = (() => {
         const raw = env.rpc?.payload ?? "";
         const parsed = raw ? JSON.parse(raw) : {};
         if (parsed && typeof parsed === "object" && typeof parsed.error === "string") {
-          throw new HubSdkError(parsed.error, parsed.message || parsed.error, void 0, void 0, void 0, void 0, errorDetails(parsed));
+          throw new HubSdkError(parsed.error, parsed.message || parsed.error, bodyStatus(parsed), void 0, void 0, void 0, errorDetails(parsed));
         }
         return parsed;
       },
@@ -5617,7 +5841,7 @@ var HubSDK = (() => {
   var FEEDBACK_NOTE_MAX = 2e3;
   var FEEDBACK_IMAGE_MAX = 19e4;
   var FEEDBACK_META_MAX = 15e3;
-  var QUEUE_KEY = "hub:feedback:queue";
+  var QUEUE_KEY = "hub:feedback:notes";
   var QUEUE_MAX = 4;
   var BREADCRUMB_MAX = 24;
   var ERROR_MAX = 10;
@@ -5643,7 +5867,8 @@ var HubSDK = (() => {
       async submit(input) {
         if (!sdk.submitFeedback) throw new HubSdkError("standalone", "Feedback needs a hub session");
         return sdk.submitFeedback(input);
-      }
+      },
+      author: () => sdk.getSession?.()?.playerId ?? null
     };
   }
   function clip(value, max) {
@@ -5684,6 +5909,72 @@ var HubSDK = (() => {
     if (error instanceof HubSdkError) return error.code === "rpc_failed" && (error.status === void 0 || error.status >= 500);
     return error instanceof TypeError;
   }
+  function createFeedbackQueue(storage, transport) {
+    function read() {
+      if (!storage) return [];
+      try {
+        const raw = storage.getItem(QUEUE_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list.filter((item) => item && typeof item.author === "string" && item.author && item.note) : [];
+      } catch {
+        return [];
+      }
+    }
+    function write(list) {
+      if (!storage) return false;
+      const kept = list.slice(-QUEUE_MAX);
+      try {
+        if (kept.length) storage.setItem(QUEUE_KEY, JSON.stringify(kept));
+        else storage.removeItem(QUEUE_KEY);
+        return true;
+      } catch {
+        try {
+          storage.setItem(QUEUE_KEY, JSON.stringify(kept.map((item) => ({ ...item, note: { ...item.note, image: "" } }))));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    }
+    function author(access) {
+      return (transport.author ? transport.author() : access?.ok ? access.username : null) || null;
+    }
+    let flushing = false;
+    return {
+      author,
+      /** False when the note could not be kept: no storage, or nobody to keep it for. */
+      add(note, by) {
+        if (!by) return false;
+        return write([...read(), { id: `${Date.now()}-${Math.random()}`, author: by, note }]);
+      },
+      /**
+       * Send the signed-in player's notes, oldest first; other players' notes stay. The player is
+       * asked for again before each note, unless `access` was answered just now.
+       */
+      async flush(access) {
+        if (flushing) return;
+        flushing = true;
+        try {
+          let known = access;
+          while (read().length) {
+            const current = known ?? await transport.access().catch(() => null);
+            known = void 0;
+            const me = current?.ok ? author(current) : null;
+            const next = me ? read().find((item) => item.author === me) : void 0;
+            if (!next) return;
+            try {
+              await transport.submit(next.note);
+            } catch (error) {
+              if (retryable(error)) return;
+            }
+            if (!write(read().filter((item) => item.id !== next.id))) return;
+          }
+        } finally {
+          flushing = false;
+        }
+      }
+    };
+  }
   function css(theme) {
     return `
 :host { all: initial; }
@@ -5723,6 +6014,7 @@ textarea::placeholder { color: ${theme.muted}; }
 @media (prefers-reduced-motion: no-preference) { .panel { animation: fb-in 90ms ease-out; } @keyframes fb-in { from { opacity: 0; transform: translateY(6px); } } }
 ${theme.css}`;
   }
+  var HINT_KEYS = "1–7 pick · Enter send · Esc close";
   function captureCanvases(list, maxWidth, page = false) {
     const vw = Math.max(1, window.innerWidth);
     const vh = Math.max(1, window.innerHeight);
@@ -5821,6 +6113,7 @@ ${theme.css}`;
     } catch {
       storage = null;
     }
+    const queue = createFeedbackQueue(storage ?? null, options.transport);
     const breadcrumbs = [];
     const errors = [];
     let access = null;
@@ -5868,52 +6161,10 @@ ${theme.css}`;
       accessPending = options.transport.access().catch((error) => ({ ok: false, reason: error instanceof HubSdkError ? error.code : "offline" })).then((result) => {
         accessPending = null;
         access = result.ok || result.reason !== "offline" ? result : null;
-        if (result.ok) void flushQueue();
+        if (result.ok) void queue.flush(result);
         return result;
       });
       return accessPending;
-    }
-    function readQueue() {
-      if (!storage) return [];
-      try {
-        const raw = storage.getItem(QUEUE_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        return Array.isArray(list) ? list : [];
-      } catch {
-        return [];
-      }
-    }
-    function writeQueue(list) {
-      if (!storage) return;
-      try {
-        if (list.length) storage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-QUEUE_MAX)));
-        else storage.removeItem(QUEUE_KEY);
-      } catch {
-        try {
-          storage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-QUEUE_MAX).map((item) => ({ ...item, image: "" }))));
-        } catch {
-        }
-      }
-    }
-    let flushing = false;
-    async function flushQueue() {
-      if (flushing) return;
-      flushing = true;
-      try {
-        let list = readQueue();
-        while (list.length) {
-          const next = list[0];
-          try {
-            await options.transport.submit(next);
-          } catch (error) {
-            if (retryable(error)) return;
-          }
-          list = readQueue().slice(1);
-          writeQueue(list);
-        }
-      } finally {
-        flushing = false;
-      }
     }
     function mount() {
       const parent = document.fullscreenElement ?? document.body;
@@ -6018,12 +6269,12 @@ ${theme.css}`;
       return { meta: fitFeedbackMeta(meta), clientTime: now.toISOString() };
     }
     function send(submission) {
+      const author = queue.author(access);
       options.transport.submit(submission).then(
         (result) => toast(`Feedback sent · ${result.id}`),
         (error) => {
           if (retryable(error)) {
-            writeQueue([...readQueue(), submission]);
-            toast("Feedback saved. It will send when the hub is reachable.");
+            toast(queue.add(submission, author) ? "Feedback saved. It will send when the hub is reachable." : refusal("offline"));
           } else {
             const code = error instanceof HubSdkError ? error.code : "";
             if (code === "sign_in_required" || code === "standalone") access = { ok: false, reason: code };
@@ -6056,6 +6307,10 @@ ${theme.css}`;
       const head = el("div", "head");
       head.append(el("div", "title", source === "crash" ? "Report a problem" : "Feedback"), el("div", "sub", running ? `${options.title} · game keeps running` : `${options.title} · paused`));
       panel.append(head);
+      const message = el("div", "msg");
+      message.setAttribute("aria-live", "polite");
+      panel.append(message);
+      let allowed = access?.ok === true;
       const selected = /* @__PURE__ */ new Set();
       if (source === "crash") selected.add("broke");
       const chips = el("div", "chips");
@@ -6077,7 +6332,7 @@ ${theme.css}`;
         if (selected.has(category.id)) selected.delete(category.id);
         else selected.add(category.id);
         chip.setAttribute("aria-pressed", String(selected.has(category.id)));
-        message.textContent = "";
+        if (allowed) message.textContent = "";
       }
       const note = el("textarea");
       note.maxLength = FEEDBACK_NOTE_MAX;
@@ -6155,9 +6410,6 @@ ${theme.css}`;
         panel.append(wrap, bar);
         repaint();
       }
-      const message = el("div", "msg");
-      message.setAttribute("aria-live", "polite");
-      panel.append(message);
       const foot = el("div", "foot");
       const actions = el("div", "actions");
       const cancel = el("button", "btn", "Close");
@@ -6165,12 +6417,19 @@ ${theme.css}`;
       const submit = el("button", "btn primary", "Send");
       submit.type = "button";
       actions.append(cancel, submit);
-      foot.append(el("div", "hint", "1–7 pick · Enter send · Esc close"), actions);
+      const hint = el("div", "hint", HINT_KEYS);
+      const sendInNote = /Mac/i.test(navigator.userAgent) ? "⌘ Enter" : "Ctrl+Enter";
+      note.addEventListener("focus", () => {
+        hint.textContent = `${sendInNote} send · Esc close`;
+      });
+      note.addEventListener("blur", () => {
+        hint.textContent = HINT_KEYS;
+      });
+      foot.append(hint, actions);
       panel.append(foot);
       backdrop.append(panel);
       parent.append(backdrop);
       panel.focus({ preventScroll: true });
-      let allowed = access?.ok === true;
       if (!allowed) {
         submit.disabled = true;
         message.textContent = "Checking your hub sign-in…";
@@ -6206,6 +6465,7 @@ ${theme.css}`;
         if (!selected.size && !text) {
           message.textContent = "Pick an option or write a note.";
           message.classList.add("bad");
+          message.scrollIntoView({ block: "nearest" });
           return;
         }
         const image = preview ? encode(preview, FEEDBACK_IMAGE_MAX) : "";
@@ -6351,7 +6611,7 @@ ${theme.css}`;
         if (result.ok && !panelOpen && !disposed) toast("Something went wrong.", { label: "Send report", run: () => begin("crash") }, 9e3);
       });
     };
-    const onOnline = () => void flushQueue();
+    const onOnline = () => void queue.flush();
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKey, true);
     window.addEventListener("keypress", onKey, true);

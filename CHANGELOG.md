@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — hub-sdk 0.16.1 (2026-12-22)
+
+- hub-sdk 0.16.1 from hub main at `b67ac08` (metaverse-hub #257), up from 0.13.0. A sign-in that got
+  no answer works after a reload, a dead online connection is noticed and reconnects, and the
+  feedback window says why Send is off. No game code or sim change.
+
 ## Unreleased — Shooting pays for its Rounds (2026-12-22)
 
 - Spam Bots, Sludgelings, Comment Trolls, Hecklers and Sockpuppets always drop Rounds (15, 20, 25,

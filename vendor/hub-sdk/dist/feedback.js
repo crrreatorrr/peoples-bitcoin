@@ -19,7 +19,13 @@ export const FEEDBACK_CATEGORIES = [
 export const FEEDBACK_NOTE_MAX = 2000;
 export const FEEDBACK_IMAGE_MAX = 190_000;
 export const FEEDBACK_META_MAX = 15_000;
-const QUEUE_KEY = 'hub:feedback:queue';
+/**
+ * Unsent notes, each with its author (0.16.0). Not the key older SDKs use: a game on one of those,
+ * on the same origin, would send these as whoever is signed in there. Older SDKs keep theirs under
+ * 'hub:feedback:queue' without an author. This SDK never sends those, and never deletes them: the
+ * older game still has to.
+ */
+const QUEUE_KEY = 'hub:feedback:notes';
 const QUEUE_MAX = 4;
 const BREADCRUMB_MAX = 24;
 const ERROR_MAX = 10;
@@ -49,6 +55,7 @@ export function feedbackTransportFromSdk(sdk) {
                 throw new HubSdkError('standalone', 'Feedback needs a hub session');
             return sdk.submitFeedback(input);
         },
+        author: () => sdk.getSession?.()?.playerId ?? null,
     };
 }
 function clip(value, max) {
@@ -103,6 +110,89 @@ function retryable(error) {
         return error.code === 'rpc_failed' && (error.status === undefined || error.status >= 500);
     return error instanceof TypeError;
 }
+/** Notes waiting for the hub, kept per player. Exported for tests; `installFeedback` owns the only one. */
+export function createFeedbackQueue(storage, transport) {
+    function read() {
+        if (!storage)
+            return [];
+        try {
+            const raw = storage.getItem(QUEUE_KEY);
+            const list = raw ? JSON.parse(raw) : [];
+            return Array.isArray(list) ? list.filter((item) => item && typeof item.author === 'string' && item.author && item.note) : [];
+        }
+        catch {
+            return [];
+        }
+    }
+    function write(list) {
+        if (!storage)
+            return false;
+        const kept = list.slice(-QUEUE_MAX);
+        try {
+            if (kept.length)
+                storage.setItem(QUEUE_KEY, JSON.stringify(kept));
+            else
+                storage.removeItem(QUEUE_KEY);
+            return true;
+        }
+        catch {
+            // Quota: retry without the screenshots.
+            try {
+                storage.setItem(QUEUE_KEY, JSON.stringify(kept.map((item) => ({ ...item, note: { ...item.note, image: '' } }))));
+                return true;
+            }
+            catch {
+                return false;
+            }
+        }
+    }
+    /** Who `submit` sends as right now. */
+    function author(access) {
+        return (transport.author ? transport.author() : access?.ok ? access.username : null) || null;
+    }
+    let flushing = false;
+    return {
+        author,
+        /** False when the note could not be kept: no storage, or nobody to keep it for. */
+        add(note, by) {
+            if (!by)
+                return false;
+            return write([...read(), { id: `${Date.now()}-${Math.random()}`, author: by, note }]);
+        },
+        /**
+         * Send the signed-in player's notes, oldest first; other players' notes stay. The player is
+         * asked for again before each note, unless `access` was answered just now.
+         */
+        async flush(access) {
+            if (flushing)
+                return;
+            flushing = true;
+            try {
+                let known = access;
+                while (read().length) {
+                    const current = known ?? (await transport.access().catch(() => null));
+                    known = undefined;
+                    const me = current?.ok ? author(current) : null;
+                    const next = me ? read().find((item) => item.author === me) : undefined;
+                    if (!next)
+                        return;
+                    try {
+                        await transport.submit(next.note);
+                    }
+                    catch (error) {
+                        if (retryable(error))
+                            return;
+                    }
+                    if (!write(read().filter((item) => item.id !== next.id)))
+                        return;
+                }
+            }
+            finally {
+                flushing = false;
+            }
+        },
+    };
+}
 function css(theme) {
     return `
 :host { all: initial; }
@@ -142,6 +232,8 @@ textarea::placeholder { color: ${theme.muted}; }
 @media (prefers-reduced-motion: no-preference) { .panel { animation: fb-in 90ms ease-out; } @keyframes fb-in { from { opacity: 0; transform: translateY(6px); } } }
 ${theme.css}`;
 }
+/** Keys the window takes outside its note. */
+const HINT_KEYS = '1–7 pick · Enter send · Esc close';
 /**
  * Composite the page's canvases into one image no wider than `maxWidth`, and count the canvases
  * drawn. With `page`, the image covers the whole viewport and is returned even when no canvas
@@ -264,6 +356,7 @@ export function installFeedback(options) {
     catch {
         storage = null;
     }
+    const queue = createFeedbackQueue(storage ?? null, options.transport);
     const breadcrumbs = [];
     const errors = [];
     let access = null;
@@ -323,66 +416,10 @@ export function installFeedback(options) {
             // "offline" is not remembered: the next press asks again.
             access = result.ok || result.reason !== 'offline' ? result : null;
             if (result.ok)
-                void flushQueue();
+                void queue.flush(result);
             return result;
         });
         return accessPending;
-    }
-    // ---------------------------------------------------------------- queue
-    function readQueue() {
-        if (!storage)
-            return [];
-        try {
-            const raw = storage.getItem(QUEUE_KEY);
-            const list = raw ? JSON.parse(raw) : [];
-            return Array.isArray(list) ? list : [];
-        }
-        catch {
-            return [];
-        }
-    }
-    function writeQueue(list) {
-        if (!storage)
-            return;
-        try {
-            if (list.length)
-                storage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-QUEUE_MAX)));
-            else
-                storage.removeItem(QUEUE_KEY);
-        }
-        catch {
-            // Quota: retry without the screenshots.
-            try {
-                storage.setItem(QUEUE_KEY, JSON.stringify(list.slice(-QUEUE_MAX).map((item) => ({ ...item, image: '' }))));
-            }
-            catch {
-                // Give up on the queue.
-            }
-        }
-    }
-    let flushing = false;
-    async function flushQueue() {
-        if (flushing)
-            return;
-        flushing = true;
-        try {
-            let list = readQueue();
-            while (list.length) {
-                const next = list[0];
-                try {
-                    await options.transport.submit(next);
-                }
-                catch (error) {
-                    if (retryable(error))
-                        return;
-                }
-                list = readQueue().slice(1);
-                writeQueue(list);
-            }
-        }
-        finally {
-            flushing = false;
-        }
     }
     // ---------------------------------------------------------------- DOM
     function mount() {
@@ -499,10 +536,10 @@ export function installFeedback(options) {
         return { meta: fitFeedbackMeta(meta), clientTime: now.toISOString() };
     }
     function send(submission) {
+        const author = queue.author(access);
         options.transport.submit(submission).then((result) => toast(`Feedback sent · ${result.id}`), (error) => {
             if (retryable(error)) {
-                writeQueue([...readQueue(), submission]);
-                toast('Feedback saved. It will send when the hub is reachable.');
+                toast(queue.add(submission, author) ? 'Feedback saved. It will send when the hub is reachable.' : refusal('offline'));
             }
             else {
                 const code = error instanceof HubSdkError ? error.code : '';
@@ -539,6 +576,11 @@ export function installFeedback(options) {
         const head = el('div', 'head');
         head.append(el('div', 'title', source === 'crash' ? 'Report a problem' : 'Feedback'), el('div', 'sub', running ? `${options.title} · game keeps running` : `${options.title} · paused`));
         panel.append(head);
+        // Above the options, so the reason Send is off shows in a small window too.
+        const message = el('div', 'msg');
+        message.setAttribute('aria-live', 'polite');
+        panel.append(message);
+        let allowed = access?.ok === true;
         const selected = new Set();
         if (source === 'crash')
             selected.add('broke');
@@ -564,7 +606,9 @@ export function installFeedback(options) {
             else
                 selected.add(category.id);
             chip.setAttribute('aria-pressed', String(selected.has(category.id)));
-            message.textContent = '';
+            // Before sending is allowed, the message says why it is not.
+            if (allowed)
+                message.textContent = '';
         }
         const note = el('textarea');
         note.maxLength = FEEDBACK_NOTE_MAX;
@@ -650,9 +694,6 @@ export function installFeedback(options) {
             panel.append(wrap, bar);
             repaint();
         }
-        const message = el('div', 'msg');
-        message.setAttribute('aria-live', 'polite');
-        panel.append(message);
         const foot = el('div', 'foot');
         const actions = el('div', 'actions');
         const cancel = el('button', 'btn', 'Close');
@@ -660,12 +701,20 @@ export function installFeedback(options) {
         const submit = el('button', 'btn primary', 'Send');
         submit.type = 'button';
         actions.append(cancel, submit);
-        foot.append(el('div', 'hint', '1–7 pick · Enter send · Esc close'), actions);
+        // In the note, Enter starts a new line and the digits are text.
+        const hint = el('div', 'hint', HINT_KEYS);
+        const sendInNote = /Mac/i.test(navigator.userAgent) ? '⌘ Enter' : 'Ctrl+Enter';
+        note.addEventListener('focus', () => {
+            hint.textContent = `${sendInNote} send · Esc close`;
+        });
+        note.addEventListener('blur', () => {
+            hint.textContent = HINT_KEYS;
+        });
+        foot.append(hint, actions);
         panel.append(foot);
         backdrop.append(panel);
         parent.append(backdrop);
         panel.focus({ preventScroll: true });
-        let allowed = access?.ok === true;
         if (!allowed) {
             submit.disabled = true;
             message.textContent = 'Checking your hub sign-in…';
@@ -708,6 +757,7 @@ export function installFeedback(options) {
             if (!selected.size && !text) {
                 message.textContent = 'Pick an option or write a note.';
                 message.classList.add('bad');
+                message.scrollIntoView({ block: 'nearest' });
                 return;
             }
             const image = preview ? encode(preview, FEEDBACK_IMAGE_MAX) : '';
@@ -897,7 +947,7 @@ export function installFeedback(options) {
                 toast('Something went wrong.', { label: 'Send report', run: () => begin('crash') }, 9000);
         });
     };
-    const onOnline = () => void flushQueue();
+    const onOnline = () => void queue.flush();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKey, true);
     window.addEventListener('keypress', onKey, true);
