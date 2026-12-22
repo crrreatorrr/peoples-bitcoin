@@ -26,3 +26,10 @@
   font: inherit;
   pointer-events: auto;
 }
+/* Narrow phones: smaller, so less of the map and orbs is under it until it is dismissed. */
+@media (max-width: 500px) {
+  .touch-notice {
+    font-size: 12px;
+    padding: 2px 4px 2px 8px;
+  }
+}

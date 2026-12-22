@@ -6,11 +6,12 @@ const { userAgent } = devices['Pixel 7'];
 const phone = { userAgent, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const note = (page: Page) => page.locator('.touch-notice');
 
-async function playOffline(page: Page): Promise<void> {
+async function playOffline(page: Page, press: 'tap' | 'click'): Promise<void> {
   await page.goto('');
   const office = page.locator('.world-select .floor-office');
   await expect(office).toBeEnabled({ timeout: 90_000 });
-  await office.click();
+  await expect(note(page)).toHaveCount(press === 'tap' ? 1 : 0);
+  await office[press]();
   await page.waitForFunction(() => !!window.__game, null, { timeout: 120_000 });
 }
 
@@ -18,7 +19,7 @@ test('a phone gets the note, can play under it, and does not see it again', asyn
   const context = await browser.newContext({ ...phone, baseURL: test.info().project.use.baseURL });
   await guard(context);
   const page = await context.newPage();
-  await playOffline(page);
+  await playOffline(page, 'tap');
   await expect(note(page)).toContainText('Taps work');
 
   // Whole, inside the screen, at the smallest sizes too.
@@ -44,7 +45,10 @@ test('a phone gets the note, can play under it, and does not see it again', asyn
   });
   expect(under).toBe(true);
   const before = await page.evaluate(() => ({ ...window.__game!.state.player.pos }));
-  await page.touchscreen.tap(150, 480);
+  const ground = { x: 70, y: 400 };
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, ground);
+  expect(hit).toBe('CANVAS');
+  await page.touchscreen.tap(ground.x, ground.y);
   await page.evaluate(() => window.__game!.advance(1800));
   await expect
     .poll(() => page.evaluate(() => ({ ...window.__game!.state.player.pos })))
@@ -61,7 +65,7 @@ test('a phone gets the note, can play under it, and does not see it again', asyn
 
 test('with a mouse and keyboard the note never shows', async ({ page, context }) => {
   await guard(context);
-  await playOffline(page);
+  await playOffline(page, 'click');
   expect(await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)).toBe(true);
   await expect(note(page)).toHaveCount(0);
 });
