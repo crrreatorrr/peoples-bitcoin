@@ -147,7 +147,8 @@ Settings → Reset progress and the Add / Del friend and ignore buttons need the
 (they ask with a browser dialog), as does typing in chat.
 
 Progress autosaves to `localStorage` every 10 ticks and when the tab is hidden or closed.
-Settings → Reset progress starts over.
+Settings → Reset progress starts over. If a save can't be read, it is copied before anything is saved
+over it, and Settings → Restore older save appears when an older readable one got further.
 
 ## Godmode (owner)
 
@@ -200,6 +201,7 @@ Online controls (RuneScape-style):
 - **Chat tabs:** All, Game, Public, Private, Trade. Click the active Public, Private or Trade tab to
   cycle its filter (On, Friends, Off); the server enforces it. Profanity is masked by default.
 - **Private messages:** `/m name text`; `/r text` or **Tab** answers the last one. Cross-world PMs work.
+  A line that starts with `/` is never said in public chat: if it can't be read, a hint says why.
 - **Quick-chat:** the Quick button. Lines like "My Mining level is 42" are filled in by the server.
 - **Players:** right-click another player for Trade with, Message, Add friend, Ignore.
 - **Friends and ignores:** at the top of the Settings tab (F10), with each friend's world.

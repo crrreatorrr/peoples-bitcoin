@@ -742,8 +742,9 @@ to the hub from it), and for keyboard controls that make sense across the games.
   scheduled in `finally`. A tab lock (`frozen`) still stops the loop on purpose.
 - **A tick that throws.** `LocalDriver.advance` stops at the failing tick: later ticks due in that
   frame wait for the next frame (they are not skipped). The failed tick's 600 ms slot is spent, so
-  it is not rerun at once on half-applied state, but its intents carry over to the next tick. Ticks
-  that ran before it in the same frame keep their events: the driver returns them, `main.ts` handles
+  it is not rerun at once on half-applied state, but the intents it had not reached carry over to the
+  next tick. One it had reached may already have worked, so it never runs twice, and the one that
+  threw is dropped (EDGE-9, 2026-12-21). Ticks that ran before it in the same frame keep their events: the driver returns them, `main.ts` handles
   them, and then rethrows the stored error (`takeFailure()`), which ends that frame.
 - **Pause after three failing frames in a row**, then show a small stone panel, "Something broke",
   with the error and a Reload button. A good frame resets the run, so a one-off error costs one
@@ -1619,3 +1620,54 @@ and the §9 deviations (§8).
   - The `hotspot` GLB is a 1-tile pad, centred on the 2×1 Server Farm space too.
   - Prop idle clips loop from a random phase per copy, so rows of the same prop never move in
     step.
+
+## QA fix pass (2026-12-21)
+
+Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
+
+- **Sim version:** the asset manifest is no longer part of the sim hash. Only the renderer reads it,
+  and new art must not lock players out of a world (NET-2).
+- **What doesn't fit:** a farm keeps it, quest rewards go to the bank, and everything else falls at
+  your feet (SIM-2, CON-3).
+- **Starter tools:** while a tutorial step is open, its tutor lends a copy of a lost tool. The copy is
+  worth 0, so there is nothing to farm (CON-4).
+- **Quest talks:** a quest's first talk only briefs; the hand-in needs a second talk (CON-2). Triggers
+  can name a zone, or gear that must be worn together. Worn gear counts when the step opens, at the
+  player's next action (CON-5, CON-6).
+- **The Chief's shout** accepts either right name, $BITCOIN or Tickets (CON-1).
+- **Chat filter:** a slur cut up with spaces is matched on whole words or spelled-out letters, never
+  across parts of two words. Phrases in `innocent` (chatfilter.json) are let through (NET-11).
+- **Sprotos:** the enemy you attack, then whatever attacks you, then the fight it is in, then follow.
+  A target more than 12 tiles from the player is dropped (SIM-3). Anything a Sproto or a splash hits
+  fights back (SIM-4, SIM-5).
+- **Combat and Summoning XP** count damage dealt, not overkill (SIM-7). Rally always adds at least 1
+  (SIM-6). On a gun that fires every tick, Rapid equals Accurate (SIM-12).
+- **Saves** keep item recharges, drink boosts and a teleport in progress as optional v7 fields, with no
+  version bump, so a world on an older sim still accepts the character (SIM-9).
+- **Unreadable saves** are never overwritten before a copy exists. A readable backup replaces an
+  unreadable save, and the two swap places (SIM-8).
+- **Touch:** no touch controls yet (owner). Touch-only devices get a short note that can be dismissed;
+  taps keep working (EDGE-4).
+- **One world per character:** the online row is a lease. Only its own world clears it; another world
+  takes it once it is 90 s stale. A world that cannot refresh the row stops playing the character
+  10 s before that (NET-3).
+- **Failed logout saves** stay in memory and are retried. The account stays claimed by that world
+  until the save is written or refused as stale (NET-6).
+- **Unanswered hub sales and buys** are stored with their key and repeated until the hub answers
+  (NET-13).
+- **Changing worlds in a fight** counts as a lost connection: 10 s in the world first (NET-20). The
+  hop cooldown in TODO S10 is still open.
+- **Nameplates:** a shortened username never takes the name of the account that has it; it shows as a
+  Citizen (NET-8). Friends and ignores are found by the player clicked, then by nameplate, then by
+  username (NET-7).
+- **Flood strikes:** at most one per loop, and each wears off after 5 minutes (NET-9).
+- **Slash lines are commands.** A chat line that starts with `/` is never said in public. If it can't
+  be read, a hint shows and the text stays in the box (PLAY-2).
+- **Model wait:** the game starts after 8 s even if a zone's models are still loading, with
+  placeholders until they land (EDGE-8).
+- **Lost graphics context:** offline play is held until the picture returns; online play goes on under
+  a message (EDGE-3).
+- **Lost exchange:** choosing another amount settles the lost one first. If that one went through, the
+  new amount is not started and the player chooses again (NET-14).
+- **Narrow windows:** at 500 px or less the chat box covers the foot of the side panel while someone
+  speaks or the player types (EDGE-1).
