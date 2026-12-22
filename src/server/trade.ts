@@ -46,6 +46,8 @@ interface Trade {
 export class TradeBook {
   private readonly trades = new Map<string, Trade>();
   private readonly requests = new Map<string, { to: string; tick: number }>();
+  /** Tick at which the target was last told, by "from>to" (kept after a decline). */
+  private readonly told = new Map<string, number>();
 
   inTrade(uid: string): boolean {
     return this.trades.has(uid);
@@ -80,6 +82,10 @@ export class TradeBook {
     }
     this.requests.set(from.uid, { to: to.uid, tick: env.tick });
     refuse('Sending trade offer...');
+    // Asking over and over must not fill the other player's chat (NET-10).
+    const pair = `${from.uid}>${to.uid}`;
+    if (env.tick - (this.told.get(pair) ?? -Infinity) < TRADE.requestCooldownTicks) return;
+    this.told.set(pair, env.tick);
     env.notice(to.uid, `${from.name} wishes to trade with you.`);
     env.send(to.uid, {
       stage: 'request',
@@ -218,6 +224,8 @@ export class TradeBook {
     for (const [from, r] of this.requests) {
       if (env.tick - r.tick > TRADE.requestExpiryTicks) this.requests.delete(from);
     }
+    for (const [pair, tick] of this.told)
+      if (env.tick - tick >= TRADE.requestCooldownTicks) this.told.delete(pair);
     for (const t of new Set(this.trades.values())) {
       const a = env.member(t.a);
       const b = env.member(t.b);
@@ -225,7 +233,10 @@ export class TradeBook {
         this.close(env, t, 'left', a ? t.b : t.a);
         continue;
       }
-      if (a.view.zone !== b.view.zone || busy(a.view) || busy(b.view)) {
+      const apart =
+        a.view.zone !== b.view.zone ||
+        chebyshev(a.view.player.pos, b.view.player.pos) > TRADE.requestRange;
+      if (apart || busy(a.view) || busy(b.view)) {
         this.close(env, t, 'interrupted', null);
       }
     }
@@ -260,11 +271,18 @@ export class TradeBook {
       env.log('warn', `trade ${t.a}/${t.b}: offered items missing`);
       return this.close(env, t, 'failed', null);
     }
+    // The players themselves, not their views: a save refused as stale takes its player out of the
+    // world, and the other one must still give the goods back (NET-3).
+    const pa = a.view.player;
+    const pb = b.view.player;
     const before = { a: snapshot(a.view), b: snapshot(b.view) };
     const ok = move(env, a.view, b.view, t.offers[t.a], t.offers[t.b]);
+    // Over either way: a player dropped by the save has no trade left to cancel.
+    this.trades.delete(t.a);
+    this.trades.delete(t.b);
     if (!ok || !env.persistPair(t.a, t.b)) {
-      a.view.player.inventory = before.a;
-      b.view.player.inventory = before.b;
+      pa.inventory = before.a;
+      pb.inventory = before.b;
       env.log('warn', `trade ${t.a}/${t.b}: ${ok ? 'save failed' : 'no room'}; rolled back`);
       return this.close(env, t, 'failed', null);
     }

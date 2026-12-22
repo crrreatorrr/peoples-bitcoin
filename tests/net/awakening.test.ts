@@ -3,7 +3,8 @@ import { AWAKENING, CHAT_NET } from '../../src/config/balance';
 import script from '../../src/data/awakening.json';
 import { ACTS, actAt, AwakeningDirector, awakeningNames } from '../../src/net/awakening';
 import { LoopbackTransport } from '../../src/net/loopbackTransport';
-import { OP } from '../../src/net/protocol';
+import { OP, PROTOCOL_VERSION } from '../../src/net/protocol';
+import { SIM_VERSION } from '../../src/net/simVersion';
 import { checkText, reservedName } from '../../src/server/chatfilter';
 import { buildGrids, isWalkable } from '../../src/sim/grid';
 import { content } from '../helpers';
@@ -138,6 +139,8 @@ describe('awakening on the loopback', () => {
       }
     });
     await transport.join();
+    // A client that never says HELLO is sent away (NET-21).
+    transport.send(OP.HELLO, { proto: PROTOCOL_VERSION, sim: SIM_VERSION });
     // The whole arc at pace 4, in host loops (3 per tick).
     for (let i = 0; i < ((end + 100) / 4) * 3; i++) transport.pump();
     await transport.leave();

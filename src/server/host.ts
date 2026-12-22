@@ -7,11 +7,24 @@
  * Clients only send intents, chat, trade and social operations. Each is
  * validated (protocol.ts), capped, and applied on the next 600 ms sim tick.
  */
-import { NET, SOCIAL, START_ZONE_ID } from '../config/balance';
+import {
+  CHAT_NET,
+  COMBAT,
+  DEATH,
+  GROUND_ITEMS,
+  LOOT,
+  NET,
+  SOCIAL,
+  START_ZONE_ID,
+  TICK_MS,
+} from '../config/balance';
 import type { Content } from '../sim/content';
 import { loadContent } from '../sim/content';
 import { buildGrids, type Grid } from '../sim/grid';
 import { formatNumber } from '../sim/format';
+import { addItem, canAdd, countItem, removeItem } from '../sim/inventory';
+import { mailbox } from '../sim/combat';
+import { progressQuests } from '../sim/quests';
 import {
   ackStreamBatch,
   dropStreamBatch,
@@ -30,6 +43,7 @@ import {
   type GameState,
   type Intent,
   type SimContext,
+  type ShopOrder,
   type SimEvent,
   type WalletPort,
   type WalletResult,
@@ -232,14 +246,47 @@ export interface HostOptions {
   profile?: Record<string, number>;
 }
 
-interface Session {
+/** A character this world is responsible for: a player's session, or one kept for its save. */
+interface Kept {
   uid: string;
+  /** Storage version this copy is based on. */
+  version: string | undefined;
+  /** `at` of this world's last online row: until it goes stale, no other world takes the character. */
+  leaseAt: number;
+  /** The last refresh of the online row failed: try again soon. */
+  leaseLate: boolean;
+  /** World tick of the last save (or of the load). */
+  savedTick: number;
+  /** First of this copy's writes with an unknown outcome: any later one may be the stored one. */
+  unsettled: number | null;
+}
+
+/**
+ * A character that left the world but could not be saved (NET-6). Nobody can see, attack or trade
+ * with it. It stays claimed by this world until its save is written or refused as stale.
+ */
+interface Held extends Kept {
+  data: Record<string, unknown>;
+  nextTry: number;
+}
+
+type SaveResult =
+  | 'saved'
+  /** Someone else wrote this character: this world's copy has been dropped. */
+  | 'stale'
+  /** Not written. */
+  | 'failed'
+  /** The write failed and storage could not be asked whether it went through. */
+  | 'unknown';
+
+interface Session extends Kept {
   name: string;
   sid: string;
   presence: Presence | null;
   view: GameState;
-  version: string | undefined;
   helloed: boolean;
+  /** Told to go: logged out at the end of this loop. */
+  kicked: boolean;
   intents: Intent[];
   ack: number;
   strikes: number;
@@ -270,6 +317,17 @@ interface Session {
    * instead of writing all 100 characters in one tick.
    */
   slot: number;
+  /** The hub username; the nameplate (`name`) can be a shortened or neutral one. */
+  username: string;
+  /** Tick of the last strike (strikes wear off) and its loop (one per loop). */
+  strikeTick: number;
+  struckLoop: number;
+  /** Something outside the sim changed this player: send the cold keys at the next broadcast. */
+  touched: boolean;
+  /** Limits what friend, filter and HELLO messages may ask of storage. */
+  social: { tokens: number; loop: number; push: boolean; row: boolean };
+  /** Loop by which the client must have said HELLO. */
+  helloBy: number;
 }
 
 let cachedContent: Content | null = null;
@@ -280,6 +338,9 @@ let cachedGrids: Map<string, Grid> | null = null;
  * reason, or refuses the amount's shape). The amount stays owed and goes again next session.
  */
 const PARK_CODES: ReadonlySet<string> = new Set(['unknown_reason', 'bad_amount']);
+
+/** Hub answers that do not say whether a sale or buy happened. Any other error means it did not. */
+const NO_ANSWER: ReadonlySet<string> = new Set(['rpc_failed', 'empty_result', 'bad_json_cell']);
 
 const DAY_MS = 86_400_000;
 
@@ -296,6 +357,24 @@ function citizenName(uid: string, probe: number): string {
   let h = 0;
   for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
   return `Citizen ${((h + probe) % 9000) + 1000}`;
+}
+
+/** An online row older than this counts as offline, and another world may take it over. */
+const STALE_MS = NET.onlineRefreshEveryTicks * NET.onlineStaleRefreshes * TICK_MS;
+/** A world that could not refresh a row for this long stops playing the character. */
+const LEASE_MS = STALE_MS - NET.leaseMarginTicks * TICK_MS;
+
+/** What the host itself keeps beside the character in the save. Older worlds ignore it. */
+interface HostNote {
+  /** Id of the write, to recognize one that was stored although it reported an error. */
+  write: string;
+  /** Wall time (ms) at which a chat mute ends, so leaving and coming back does not clear it. */
+  mutedUntil?: number;
+}
+
+function hostNote(data: unknown): Partial<HostNote> {
+  const note = (data as { host?: unknown } | null | undefined)?.host;
+  return note && typeof note === 'object' ? (note as Partial<HostNote>) : {};
 }
 
 /** Content and grids are built on first use, never at bundle load (Contract C12). */
@@ -319,6 +398,7 @@ export interface WorldHost {
   signal(data: string): string;
   shutdown(): LoopResult;
   label(): string;
+  /** Characters this world holds: players, and those kept for their save. 0 = safe to close. */
   size(): number;
   /** The live view for a user (tests). */
   viewOf(uid: string): GameState | undefined;
@@ -349,7 +429,27 @@ export function createWorldHost(opts: HostOptions): WorldHost {
    * Accepted joins not yet joined: the hub sid and the loop of the accept. They hold a place in
    * the world (PB-010) until join, a kick signal or NET.pendingJoinLoops.
    */
-  const pending = new Map<string, { sid: string; loop: number }>();
+  const pending = new Map<string, { sid: string; loop: number; at: number }>();
+  /** Characters that left while storage was failing, until their save is settled (NET-6). */
+  const held = new Map<string, Held>();
+  /** This world's copy of a character, played or kept. */
+  const recordOf = (uid: string): Kept | undefined => sessions.get(uid) ?? held.get(uid);
+  /**
+   * Traders whose swap save has no known outcome. It was rolled back here, but storage may hold
+   * the swap, so neither may act, and both are always written together, until one write settles it.
+   */
+  const partners = new Map<string, string>();
+  let writes = 0;
+  /** Is this stored row a write of this copy that had seemed to fail? */
+  const ownWrite = (r: Kept, data: unknown) => {
+    const id = hostNote(data).write;
+    return (
+      r.unsettled !== null &&
+      typeof id === 'string' &&
+      id.startsWith(`${matchId}:`) &&
+      Number(id.slice(matchId.length + 1)) >= r.unsettled
+    );
+  };
   /** Joined players plus accepted joins still to arrive. */
   const occupancy = () => {
     let n = sessions.size;
@@ -393,16 +493,26 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     outbox.push({ op, data: encode(body), to: uid === null ? null : [uid] });
   };
   const kick = (s: Session, reason: KickReason) => {
+    s.kicked = true;
     send(s.uid, OP.KICK, { reason });
     kicks.push(s.uid);
     io.log('warn', `kick ${s.uid} ${reason}`);
   };
   const who = (s: Session): Who => ({ userId: s.uid, sid: s.sid });
   const live = () => [...sessions.values()];
+  /**
+   * A player by nameplate, or by full username (hub usernames are longer than nameplates) unless
+   * it is one the nameplate hides.
+   */
   const byName = (name: string) => {
     const n = name.toLowerCase();
-    return live().find((s) => s.name.toLowerCase() === n);
+    return (
+      live().find((s) => s.name.toLowerCase() === n) ??
+      live().find((s) => listName(s).toLowerCase() === n)
+    );
   };
+  /** The name that finds this player again, from any world: the username, if it may be shown. */
+  const listName = (s: Session) => (showable(s.username, s.uid) ? s.username : s.name);
 
   const wallet: WalletPort = {
     spend: (pid, shopId, itemId, packs) => shopCall(pid, 'buy', shopId, itemId, packs),
@@ -410,11 +520,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   };
   const ctx: SimContext = { content, grids, wallet };
   /**
-   * Players whose hub wallet sale or buy went through this tick. The hub has already committed it,
-   * so the character is saved right after the sim tick, not at the next periodic save: a world that
-   * dies in between must not keep both the item and the Tickets (PB-ON-002).
+   * Characters to save right after the sim tick, not at the next periodic save. Mostly players
+   * whose hub wallet sale or buy went through this tick: the hub has already committed it, and a
+   * world that dies in between must not keep both the item and the Tickets (PB-ON-002).
    */
-  const shopSaves = new Set<string>();
+  const saveSoon = new Set<string>();
 
   function shopCall(
     pid: string,
@@ -425,6 +535,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   ): WalletResult {
     const s = sessions.get(pid);
     if (!s) return { ok: false, error: 'no_session' };
+    // One at a time: the hub still owes an answer for the last one.
+    if (hasOrder(s)) return { ok: false, error: 'rpc_failed' };
     const key = `pbw:${s.sid}:${matchTag}:${kind}:${world.tick}:${s.shopSeq++}`;
     try {
       const r =
@@ -433,6 +545,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           : io.sellItem(who(s), shopId, itemId, packs, key);
       if (typeof r.error === 'string') {
         io.log('warn', `${kind} ${s.uid} ${itemId}x${packs}: ${r.error}`);
+        if (NO_ANSWER.has(r.error)) return openOrder(s, kind, { key, shopId, itemId, packs });
         // The hub session is over: send the player back, as an earn answered this way does.
         if (r.error === 'session_closed') expire(s);
         return { ok: false, error: r.error };
@@ -440,65 +553,282 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       const balance = typeof r.balance === 'number' ? r.balance : s.view.player.currencies.tickets;
       s.view.hubSession.serverBalance = balance;
       if (kind === 'sell' && typeof r.credited === 'number') useRoom(s, r.credited);
-      shopSaves.add(s.uid);
+      saveSoon.add(s.uid);
       return { ok: true, balance };
     } catch (err) {
       io.log('error', `${kind} ${s.uid}: ${String(err)}`);
-      return { ok: false, error: 'rpc_failed' };
+      return openOrder(s, kind, { key, shopId, itemId, packs });
     }
+  }
+
+  const hasOrder = (s: Session) =>
+    s.view.player.ledger.sale !== null || s.view.player.ledger.purchase !== null;
+
+  /**
+   * The hub gave no answer, so it may have done the sale or buy. The order is kept in the save and
+   * sent again under the same key until it answers (`settleOrders`). The units of a sale stay in
+   * the bag, held (src/sim/saleHold.ts), so they cannot be sold twice (NET-13).
+   */
+  function openOrder(s: Session, kind: 'buy' | 'sell', order: ShopOrder): WalletResult {
+    const { ledger, inventory } = s.view.player;
+    if (kind === 'buy') ledger.purchase = order;
+    else {
+      const slot = Math.max(
+        0,
+        inventory.findIndex((i) => i?.itemId === order.itemId),
+      );
+      ledger.sale = { ...order, slot };
+    }
+    saveSoon.add(s.uid);
+    send(s.uid, OP.CHAT_OUT, {
+      ch: 'system',
+      text: `The hub did not confirm your ${kind === 'buy' ? 'purchase' : 'sale'}. It goes through as soon as the hub answers.`,
+    });
+    return { ok: false, error: 'rpc_failed' };
+  }
+
+  /** Asks the hub again about an unanswered sale or buy. The same key never pays or costs twice. */
+  function settleOrders(s: Session): void {
+    const player = s.view.player;
+    const { sale, purchase } = player.ledger;
+    const order = sale ?? purchase;
+    if (!order || s.expired || s.sid === '' || partners.has(s.uid)) return;
+    const { key, shopId, itemId, packs } = order;
+    const item = content.items.get(itemId);
+    const row = content.ticketPrices.find((r) => r.shopId === shopId && r.itemId === itemId);
+    const known = row ? row.packSize * packs : null;
+    // The retry may be what buys it, so there must be room first.
+    if (!sale && (!item || !canAdd(player.inventory, item, item.stackable ? 1 : (known ?? 1))))
+      return;
+    let r: EconomyResult;
+    try {
+      r = sale
+        ? io.sellItem(who(s), shopId, itemId, packs, key)
+        : io.spendTickets(who(s), shopId, itemId, packs, key);
+    } catch (err) {
+      io.log('warn', `order ${s.uid} ${key}: ${String(err)}`);
+      return;
+    }
+    const code = typeof r.error === 'string' ? r.error : null;
+    if (code !== null && NO_ANSWER.has(code)) return;
+    if (code === 'session_closed') return expire(s); // the next session asks again
+    if (sale) player.ledger.sale = null;
+    else player.ledger.purchase = null;
+    saveSoon.add(s.uid);
+    s.touched = true;
+    const what = sale ? 'sale' : 'purchase';
+    const say = (text: string) => send(s.uid, OP.CHAT_OUT, { ch: 'system', text });
+    if (code !== null) {
+      // Refused, so it had never happened.
+      io.log('warn', `order ${s.uid} ${key}: ${code}`);
+      return say(`Your ${what} did not go through.`);
+    }
+    const units = known ?? (typeof r.units === 'number' ? r.units : packs);
+    if (sale)
+      removeItem(player.inventory, itemId, Math.min(units, countItem(player.inventory, itemId)));
+    else addItem(player.inventory, item!, units);
+    refreshBalance(s); // the answer holds the balance of back then
+    const events = mailbox(s.view);
+    if (sale) progressQuests(s.view, ctx, { type: 'sell' }, events);
+    else {
+      progressQuests(s.view, ctx, { type: 'buy', item: itemId }, events);
+      progressQuests(s.view, ctx, { type: 'obtain', item: itemId }, events);
+    }
+    say(`Your ${what} went through: ${formatNumber(units)} × ${item?.name ?? itemId}.`);
   }
 
   // ── Persistence ────────────────────────────────────────────────────────────
-  function saveRows(list: Session[]): boolean {
-    if (list.length === 0) return true;
-    const rows = list.map((s) => ({
-      userId: s.uid,
-      data: serialize(s.view, io.nowMs()),
-      version: s.version,
-    }));
-    let result: ReturnType<HostIO['saveCharacters']>;
-    try {
-      result = io.saveCharacters(rows);
-    } catch (err) {
-      io.log('error', `save failed: ${String(err)}`);
-      return false;
-    }
-    if (result.ok) {
-      for (const s of list) {
-        const v = result.versions?.[s.uid];
-        if (v !== undefined) s.version = v;
-      }
-      return true;
-    }
-    // Someone else wrote this character: this world's copy is stale. Never overwrite it.
-    for (const uid of result.conflicts ?? []) {
-      const s = sessions.get(uid);
-      if (s) {
-        kick(s, 'superseded');
-        dropSession(s, false);
-      }
-    }
-    io.log('warn', `save refused: ${result.error ?? 'conflict'}`);
-    return false;
+  function rowData(r: Kept, write: string): unknown {
+    const note: HostNote = { write };
+    if (!('view' in r))
+      return { ...(r as Held).data, host: { ...hostNote((r as Held).data), ...note } };
+    const s = r as Session;
+    const muted = s.chat.mutedUntil - world.tick;
+    if (muted > 0) note.mutedUntil = io.nowMs() + muted * TICK_MS;
+    return { ...serialize(s.view, io.nowMs()), host: note };
   }
 
-  function dropSession(s: Session, save: boolean): void {
+  /**
+   * Saves these characters in one write, and settles each one: a stale copy is dropped and the
+   * rest are written without it. With `together` (a trade) it is all of them or none.
+   *
+   * An error does not say that nothing was stored (a timeout after the commit), so storage is
+   * asked. A write of ours that went through after all counts as saved, not as someone else's.
+   */
+  function saveRows(given: Kept[], together = false): Map<string, SaveResult> {
+    const out = new Map<string, SaveResult>();
+    const uids = new Set<string>();
+    for (const r of given) {
+      out.set(r.uid, 'stale'); // dropped meanwhile, unless it turns out below
+      if (recordOf(r.uid) !== r) continue;
+      uids.add(r.uid);
+      const partner = partners.get(r.uid);
+      if (partner !== undefined && recordOf(partner)) uids.add(partner);
+    }
+    let left = [...uids].map((uid) => recordOf(uid)!);
+    // Each further round has dropped a stale copy or learned a version, so this ends.
+    while (left.length > 0) {
+      const no = ++writes;
+      const id = `${matchId}:${no}`;
+      const rows = left.map((r) => ({ userId: r.uid, data: rowData(r, id), version: r.version }));
+      let result: ReturnType<HostIO['saveCharacters']>;
+      try {
+        result = io.saveCharacters(rows);
+      } catch (err) {
+        result = { ok: false, error: String(err) };
+      }
+      const done = (r: Kept, version: string | undefined) => {
+        if (version !== undefined) r.version = version;
+        r.savedTick = world.tick;
+        r.unsettled = null;
+        out.set(r.uid, 'saved');
+      };
+      if (result.ok) {
+        for (const r of left) done(r, result.versions?.[r.uid]);
+        break;
+      }
+      const conflicts = new Set(result.conflicts ?? []);
+      const refused = result.conflicts !== undefined;
+      io.log(
+        refused ? 'warn' : 'error',
+        `save ${refused ? 'refused' : 'failed'}: ${result.error ?? 'conflict'}`,
+      );
+      let now: ReturnType<HostIO['loadCharacters']> | null = null;
+      try {
+        now = io.loadCharacters(left.map((r) => r.uid));
+      } catch (err) {
+        io.log('warn', `save check: ${String(err)}`);
+      }
+      const again: Kept[] = [];
+      const stale: Kept[] = [];
+      let learned = false;
+      for (const r of left) {
+        out.set(r.uid, now || refused ? 'failed' : 'unknown');
+        if (!refused) r.unsettled ??= no; // even if not stored yet, it may still land
+        if (!now) {
+          // Refused on its version: someone else's write, unless one of ours is still open.
+          if (conflicts.has(r.uid) && r.unsettled === null) stale.push(r);
+          else again.push(r);
+          continue;
+        }
+        const row = now[r.uid] ?? null;
+        if ((row?.version ?? undefined) === r.version) again.push(r);
+        else if (hostNote(row?.data).write === id) done(r, row?.version);
+        else if (ownWrite(r, row?.data)) {
+          r.version = row?.version;
+          learned = true;
+          again.push(r);
+        } else stale.push(r);
+      }
+      for (const r of stale) {
+        out.set(r.uid, 'stale');
+        supersede(r);
+      }
+      if (together && again.length < left.length) break;
+      if (!learned && stale.length === 0) break;
+      left = again;
+    }
+    for (const [uid, partner] of [...partners])
+      if (out.get(uid) === 'saved' && out.get(partner) === 'saved') partners.delete(uid);
+    return out;
+  }
+
+  /**
+   * This world's copy of a character is stale: another world has it, or wrote it. The copy goes
+   * without a save. So does what it put on the ground since the save the other copy came from:
+   * that copy still has those items. (What someone already picked up cannot be told apart.)
+   */
+  function supersede(r: Kept): void {
+    const s = sessions.get(r.uid);
+    if (s) {
+      kick(s, 'superseded');
+      removeSession(s);
+    } else io.log('warn', `kept save of ${r.uid} is stale; dropped`);
+    held.delete(r.uid);
+    for (const zone of Object.values(world.zones)) {
+      zone.groundItems = zone.groundItems.filter((g) => {
+        if (g.owner !== r.uid) return true;
+        // A tradeable item that never turns public is a death pile.
+        const pile = (content.items.get(g.itemId)?.value ?? 0) > 0;
+        const since =
+          g.publicAt !== undefined
+            ? g.publicAt - LOOT.privateTicks
+            : g.despawnTick - (pile ? DEATH.pileDespawnTicks : GROUND_ITEMS.despawnTicks);
+        return since <= r.savedTick;
+      });
+    }
+    const partner = partners.get(r.uid);
+    if (partner !== undefined) {
+      partners.delete(r.uid);
+      partners.delete(partner);
+      saveSoon.add(partner);
+    }
+    releaseRow(r);
+  }
+
+  /** Takes a player out of the sim. Their character is the caller's to settle. */
+  function removeSession(s: Session): void {
     trades.cancelFor(tradeEnv(), s.uid, 'left');
-    // Leaving during the death fall (a kick, a logout): the death happens here first, so the pile
-    // stays on this world's ground and the save is the respawn (PB-003, PB-ON-005).
-    if (save && s.view.player.dyingUntil !== null) handleDeath(s.view, ctx, []);
-    if (save) {
-      flushTickets(s);
-      submitXp(s);
-      saveRows([s]);
-    }
-    try {
-      io.writeOnline(s.uid, null);
-    } catch (err) {
-      io.log('warn', `writeOnline: ${String(err)}`);
-    }
     removePlayerFromWorld(world, s.uid);
     sessions.delete(s.uid);
+  }
+
+  /** Out of the world, but not saved yet: kept until storage takes the save or refuses it. */
+  function hold(s: Session): void {
+    const data = JSON.parse(encode(rowData(s, ''))) as Record<string, unknown>;
+    removeSession(s);
+    held.set(s.uid, {
+      uid: s.uid,
+      version: s.version,
+      leaseAt: s.leaseAt,
+      leaseLate: s.leaseLate,
+      savedTick: s.savedTick,
+      unsettled: s.unsettled,
+      data,
+      nextTry: world.tick + NET.saveRetryTicks,
+    });
+    io.log('error', `logout save of ${s.uid} failed; kept to try again (${held.size} kept)`);
+  }
+
+  /**
+   * Logs a player out. True once this world has let the character go: saved, or refused as stale.
+   * False: storage failed, and the character is kept (see `hold`).
+   */
+  function logout(s: Session): boolean {
+    // Leaving during the death fall (a kick, a logout): the death happens here first, so the pile
+    // stays on this world's ground and the save is the respawn (PB-003, PB-ON-005).
+    if (s.view.player.dyingUntil !== null) handleDeath(s.view, ctx, []);
+    trades.cancelFor(tradeEnv(), s.uid, 'left');
+    const mine = () => sessions.get(s.uid) === s;
+    if (lapsed(s) && keepLease(s) === 'unknown') {
+      hold(s);
+      return false;
+    }
+    if (mine()) flushTickets(s);
+    if (mine()) submitXp(s);
+    if (mine() && saveRows([s]).get(s.uid) !== 'saved' && mine()) {
+      hold(s);
+      return false;
+    }
+    if (mine()) {
+      removeSession(s);
+      releaseRow(s);
+    }
+    return true;
+  }
+
+  /** Tries a kept character's save again. True once this world has let it go. */
+  function settleHeld(h: Held): boolean {
+    h.nextTry = world.tick + NET.saveRetryTicks;
+    const old = io.nowMs() - h.leaseAt >= NET.onlineRefreshEveryTicks * TICK_MS;
+    if (old && keepLease(h) === 'unknown' && lapsed(h)) return false;
+    if (held.get(h.uid) !== h) return true;
+    if (saveRows([h]).get(h.uid) === 'saved') {
+      held.delete(h.uid);
+      releaseRow(h);
+      io.log('info', `kept save of ${h.uid} written`);
+    }
+    return held.get(h.uid) !== h;
   }
 
   // ── Tickets: exactly-once stream batches and quest earns ───────────────────
@@ -536,28 +866,29 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   /** Seals batches into the save first, so a retry after a crash reuses the same key and amount. */
   function flushTickets(only?: Session | Session[]): void {
     const given = only === undefined ? live() : Array.isArray(only) ? only : [only];
-    const list = given.filter((s) => !s.expired && s.sid !== '');
+    const list = given.filter(
+      (s) => !s.expired && s.sid !== '' && sessions.get(s.uid) === s && !partners.has(s.uid),
+    );
     // Quest rewards first: each is one whole earn, while stream batches are sized to the room left.
     for (const s of list) sendQuestEarns(s);
-    const sealed: Session[] = [];
+    const sealed: { s: Session; reason: (typeof STREAM_REASONS)[number]; id: string }[] = [];
     for (const s of list) {
       if (s.expired) continue;
-      let any = false;
       for (const reason of STREAM_REASONS) {
-        if (openStreamBatch(s.view, reason, batchKey(s, reason))) any = true;
+        const id = batchKey(s, reason);
+        if (openStreamBatch(s.view, reason, id)) sealed.push({ s, reason, id });
       }
-      if (any) sealed.push(s);
     }
-    if (sealed.length > 0 && !saveRows(sealed)) {
-      for (const s of sealed) {
-        for (const reason of STREAM_REASONS) {
-          const b = s.view.player.ledger.batches[reason];
-          if (b && b.id === batchKey(s, reason)) undoStreamBatch(s.view, reason, b.id);
-        }
-      }
+    if (sealed.length > 0) {
+      const saved = saveRows([...new Set(sealed.map((b) => b.s))]);
+      // Only the seals opened just now: an older one may have been sent already. A stale player
+      // has been dropped, and the Tickets are owed by the copy that replaced this one (NET-4).
+      for (const { s, reason, id } of sealed)
+        if (saved.get(s.uid) !== 'saved' && sessions.get(s.uid) === s)
+          undoStreamBatch(s.view, reason, id);
     }
     for (const s of list) {
-      if (!sessions.has(s.uid)) continue;
+      if (sessions.get(s.uid) !== s) continue;
       for (const reason of STREAM_REASONS) {
         const batch = s.view.player.ledger.batches[reason];
         if (batch) sendBatch(s, reason, batch.id, batch.amount);
@@ -780,6 +1111,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     s.walletWanted = false;
     s.walletAt = world.tick;
     refreshBalance(s);
+    s.touched = true;
   }
 
   // ── Chat, trade and social environments ────────────────────────────────────
@@ -814,12 +1146,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       send: (uid, out: ChatOut) => send(uid, OP.CHAT_OUT, out),
       remotePm: (from, toName, text, quick) => {
         const target = safeResolveUsername(toName);
-        // A PM goes by nameplate: never to an account that shows another name (a Citizen).
-        if (
-          !target ||
-          baseName(target.username, target.userId).toLowerCase() !== toName.toLowerCase()
-        )
-          return 'offline';
+        // Never to an account whose name is hidden behind another one (a Citizen).
+        if (!target || !showable(target.username, target.userId)) return 'offline';
         const entry = safeReadOnline([target.userId])[target.userId];
         if (!entry || !fresh(entry) || entry.matchId === matchId) return 'offline';
         const reply = safeSignal(
@@ -827,7 +1155,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           encode({
             t: 'pm',
             from: from.uid,
-            fromName: from.name,
+            // The name an answer can find from there.
+            fromName: listName(sessions.get(from.uid)!),
             fromWorld: worldNo,
             to: target.userId,
             text,
@@ -854,17 +1183,29 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       persistPair: (a, b) => {
         const sa = sessions.get(a);
         const sb = sessions.get(b);
-        return !!sa && !!sb && saveRows([sa, sb]);
+        if (!sa || !sb) return false;
+        sa.touched = sb.touched = true;
+        const saved = saveRows([sa, sb], true);
+        if (saved.get(a) === 'saved' && saved.get(b) === 'saved') return true;
+        // The caller rolls back. Write that too: one of them may be stored with the swap.
+        for (const uid of [a, b]) if (sessions.has(uid)) saveSoon.add(uid);
+        if (saved.get(a) === 'unknown' && saved.get(b) === 'unknown') {
+          partners.set(a, b);
+          partners.set(b, a);
+        }
+        return false;
       },
       log: (level, msg) => io.log(level, msg),
     };
   }
 
-  const fresh = (e: OnlineEntry) =>
-    io.nowMs() - e.at <= NET.onlineRefreshEveryTicks * NET.onlineStaleRefreshes * 600;
+  const fresh = (e: OnlineEntry) => io.nowMs() - e.at <= STALE_MS;
+  const ours = (e: OnlineEntry) => e.matchId === matchId;
 
-  function onlineEntry(s: Session): OnlineEntry {
-    const social = s.view.player.social;
+  function onlineEntry(r: Kept): OnlineEntry {
+    // A kept character is nobody's friend online, but its row still claims it.
+    if (!('view' in r)) return { world: worldNo, matchId, at: io.nowMs(), pf: 'off' };
+    const social = (r as Session).view.player.social;
     const entry: OnlineEntry = {
       world: worldNo,
       matchId,
@@ -957,8 +1298,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       social.publicFilter = msg.public;
       social.privateFilter = msg.private;
       social.tradeFilter = msg.trade;
-      writeOnlineSafe(s);
-      pushSocial(s);
+      s.social.row = true;
+      s.social.push = true;
       return;
     }
     const name = cleanText(msg.name, SOCIAL.nameMaxLength * 2);
@@ -967,12 +1308,18 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     if (msg.op === 'delFriend' || msg.op === 'delIgnore') {
       const i = list.findIndex((f) => f.name.toLowerCase() === name.toLowerCase());
       if (i >= 0) list.splice(i, 1);
-      pushSocial(s);
+      s.social.push = true;
       return;
     }
     const max = isFriendOp ? SOCIAL.maxFriends : SOCIAL.maxIgnores;
     if (list.length >= max) return note(`Your ${isFriendOp ? 'friends' : 'ignore'} list is full.`);
-    const found = safeResolveUsername(name);
+    // The player clicked on, or the one here who goes by that name; only then the hub's accounts,
+    // where a nameplate can be someone else's username (NET-7).
+    const uid = msg.id?.startsWith('p:') ? msg.id.slice(2) : null;
+    const here = uid === null ? byName(name) : sessions.get(uid);
+    if (uid !== null && !here) return note(`Unable to add ${name} - they have left this world.`);
+    if (!here && !takeSocialToken(s)) return note("You're doing that too quickly.");
+    const found = here ? { userId: here.uid, username: listName(here) } : safeResolveUsername(name);
     if (!found) return note(`Unable to add ${name} - unknown player.`);
     if (found.userId === s.uid) return note("You can't add yourself.");
     if (list.some((f) => f.id === found.userId))
@@ -981,41 +1328,155 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     const j = other.findIndex((f) => f.id === found.userId);
     if (j >= 0) other.splice(j, 1);
     list.push({ id: found.userId, name: found.username });
-    pushSocial(s);
+    s.social.push = true;
+  }
+
+  /** Friend lookups, list pushes and row writes share a small allowance (NET-19). */
+  function takeSocialToken(s: Session): boolean {
+    const b = s.social;
+    const fill = Math.floor((loops - b.loop) / NET.socialRefillLoops);
+    b.tokens = Math.min(NET.socialBurst, b.tokens + fill);
+    b.loop += fill * NET.socialRefillLoops;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
+  }
+
+  /** What social messages asked for since the last loop, once, when the allowance permits. */
+  function socialWork(): void {
+    for (const s of live()) {
+      const b = s.social;
+      if (!s.presence || !(b.push || b.row) || !takeSocialToken(s)) continue;
+      const { push, row } = b;
+      b.push = b.row = false;
+      if (row && keepLease(s) === 'lost') continue;
+      if (push) pushSocial(s);
+    }
+  }
+
+  // ── One world per account ──────────────────────────────────────────────────
+  // The online row is a lease. Its world refreshes it, and no other world takes the character
+  // until that world says it let go ('ok' to a kick signal) or the row is stale and nobody
+  // answers for it. A world that cannot refresh the row stops playing the character first.
+
+  /** Compare-and-set of an online row, or read-then-write on a shell without `claimOnline`. */
+  function setRow(
+    uid: string,
+    entry: OnlineEntry,
+    replace: (current: OnlineEntry) => boolean,
+  ): { ok: boolean; holder: OnlineEntry | null } {
+    if (io.claimOnline) return io.claimOnline(uid, entry, replace);
+    const holder = io.readOnline([uid])[uid] ?? null;
+    if (holder && !replace(holder)) return { ok: false, holder };
+    io.writeOnline(uid, entry);
+    return { ok: true, holder };
   }
 
   /**
-   * Claims this account's online row for this world. A row of this world, or one too old to be
-   * live, may be replaced; another live world's row is returned as the holder.
+   * Claims an account for a join. A live row of another world refuses it; that world is asked to
+   * log the player out, and the client tries again. A stale row is taken over, but its world is
+   * asked too: it may only have been slow, and still keep a newer character than the stored one.
    */
-  function claimOnline(uid: string): { ok: boolean; holder: OnlineEntry | null } {
-    const replace = (e: OnlineEntry) => e.matchId === matchId || !fresh(e);
-    if (!io.claimOnline) {
-      const entry = safeReadOnline([uid])[uid];
-      return entry && !replace(entry) ? { ok: false, holder: entry } : { ok: true, holder: entry };
-    }
-    try {
-      return io.claimOnline(uid, { world: worldNo, matchId, at: io.nowMs() }, replace);
-    } catch (err) {
-      // Fail closed: the client retries already_online.
-      io.log('warn', `claimOnline: ${String(err)}`);
-      return { ok: false, holder: null };
-    }
+  function claimAccount(uid: string): { ok: boolean; at: number } {
+    const at = io.nowMs();
+    const claim = (replace: (e: OnlineEntry) => boolean) => {
+      try {
+        return setRow(uid, { world: worldNo, matchId, at }, replace);
+      } catch (err) {
+        // Fail closed: the client retries already_online.
+        io.log('warn', `claimOnline: ${String(err)}`);
+        return { ok: false, holder: null };
+      }
+    };
+    const first = claim(ours);
+    // No holder: another world claimed the row between our read and write. Leave it.
+    if (first.ok || !first.holder) return { ok: first.ok, at };
+    const holder = first.holder;
+    const reply = safeSignal(holder.matchId, encode({ t: 'kick', uid }));
+    // The old world clears its own row. No answer proves nothing, so the row stays (NET-3).
+    if (fresh(holder) || (reply !== null && reply !== 'ok')) return { ok: false, at };
+    return {
+      ok: claim((e) => ours(e) || (e.matchId === holder.matchId && !fresh(e))).ok,
+      at,
+    };
   }
 
-  function writeOnlineSafe(s: Session): void {
+  /** Too long since the last refresh: another world may take the character any moment. */
+  const lapsed = (r: Kept) => io.nowMs() - r.leaseAt > LEASE_MS;
+
+  /** Is the stored character still the one this copy came from (or a write of this copy)? */
+  function current(r: Kept): boolean {
+    const row = io.loadCharacters([r.uid])[r.uid] ?? null;
+    if ((row?.version ?? undefined) === r.version) return true;
+    if (!ownWrite(r, row?.data)) return false;
+    r.version = row?.version;
+    return true;
+  }
+
+  /**
+   * Refreshes a character's online row, never over another world's. 'lost': another world has (or
+   * had) the character, and this copy has been dropped. 'unknown': storage gave no answer.
+   */
+  function keepLease(r: Kept): 'ok' | 'lost' | 'unknown' {
+    const entry = onlineEntry(r);
+    r.leaseLate = true;
+    let kept: boolean;
     try {
-      io.writeOnline(s.uid, onlineEntry(s));
+      const { ok, holder } = setRow(r.uid, entry, ours);
+      if (!ok && !holder) return 'unknown';
+      // The row was gone, or could have been taken and given back: make sure nobody played on.
+      kept = ok && ((holder !== null && entry.at - r.leaseAt <= STALE_MS) || current(r));
+    } catch (err) {
+      io.log('warn', `online row ${r.uid}: ${String(err)}`);
+      return 'unknown';
+    }
+    if (!kept) {
+      supersede(r);
+      return 'lost';
+    }
+    r.leaseAt = entry.at;
+    r.leaseLate = false;
+    return 'ok';
+  }
+
+  /** Clears the online row of a character this world let go, unless another world has it by now. */
+  function releaseRow(r: { uid: string }): void {
+    try {
+      const row = io.readOnline([r.uid])[r.uid] ?? null;
+      if (!row || !ours(row)) return;
+      // An old row could be claimed right now: make it fresh first, so the delete can't hit that.
+      const old = io.nowMs() - row.at > LEASE_MS;
+      if (old && !setRow(r.uid, { ...row, at: io.nowMs() }, ours).ok) return;
+      io.writeOnline(r.uid, null);
     } catch (err) {
       io.log('warn', `writeOnline: ${String(err)}`);
     }
   }
 
+  /** Before anyone acts: no character this world may have lost to another one plays on. */
+  function guardLeases(): void {
+    for (const s of live()) {
+      if (!lapsed(s) || keepLease(s) !== 'unknown') continue;
+      kick(s, 'connection_lost');
+      if (s.view.player.dyingUntil !== null) handleDeath(s.view, ctx, []);
+      hold(s);
+    }
+  }
+
   // ── Messages ───────────────────────────────────────────────────────────────
+  /**
+   * At most one strike per loop, and they wear off: a stalled connection delivers seconds of
+   * honest clicks at once (NET-9). Far more than that in one loop is no stall.
+   */
   function strike(s: Session, why: string): void {
-    s.strikes += 1;
+    const hard = s.messagesThisLoop > NET.hardMessagesPerLoop;
+    if (s.kicked || (s.struckLoop === loops && !hard)) return;
+    s.struckLoop = loops;
+    const worn = Math.floor((world.tick - s.strikeTick) / NET.strikeDecayTicks);
+    s.strikes = Math.max(0, s.strikes - worn) + 1;
+    s.strikeTick = world.tick;
     io.log('warn', `strike ${s.uid} ${why} (${s.strikes})`);
-    if (s.strikes >= NET.floodStrikesToKick) kick(s, 'flood');
+    if (hard || s.strikes >= NET.floodStrikesToKick) kick(s, 'flood');
   }
 
   function welcome(s: Session): void {
@@ -1043,16 +1504,47 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     return citizenName(uid, 0);
   }
 
-  /** `baseName`, unless another player in this world already shows it: then a free Citizen. */
+  /** May this username itself be shown? Not one that gets a neutral nameplate. */
+  function showable(username: string, uid: string): boolean {
+    const hidden = baseName(username, uid) === citizenName(uid, 0);
+    return !hidden && !reservedName(username) && checkText(username).ok;
+  }
+
+  const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+  /**
+   * `baseName`, unless it is someone else's: then a free Citizen. A nameplate cut or cleaned from
+   * a longer username never takes the name of the account that really has it, here or not.
+   */
   function displayName(username: string, uid: string): string {
-    const taken = (name: string) =>
-      live().some((s) => s.uid !== uid && s.name.toLowerCase() === name.toLowerCase());
+    const taken = (name: string) => live().some((s) => s.uid !== uid && sameName(s.name, name));
     const base = baseName(username, uid);
-    if (!taken(base)) return base;
+    if (sameName(base, username)) {
+      const other = live().find((s) => s.uid !== uid && sameName(s.name, base));
+      // The lookup below failed when they joined: the name goes to its owner after all.
+      if (other && !sameName(other.username, base)) {
+        trades.cancelFor(tradeEnv(), other.uid, 'interrupted');
+        other.name = citizenFor(other.uid, taken);
+        other.view.player.displayName = other.name;
+      }
+    } else if (!FALLBACK_NAME.test(base)) {
+      const owner = safeResolveUsername(base);
+      if (owner && owner.userId !== uid) return citizenFor(uid, taken);
+    }
+    return taken(base) ? citizenFor(uid, taken) : base;
+  }
+
+  function citizenFor(uid: string, taken: (name: string) => boolean): string {
     for (let i = 1; ; i++) {
       const name = citizenName(uid, i);
       if (!taken(name)) return name;
     }
+  }
+
+  /** A kick still queued goes by user id: it must not hit the player's next connection. */
+  function dropQueuedKick(uid: string): void {
+    kicks = kicks.filter((k) => k !== uid);
+    outbox = outbox.filter((m) => m.op !== OP.KICK || m.to?.[0] !== uid);
   }
 
   /** Kicks a presence that has no session (its character could not be loaded, or another world took it). */
@@ -1068,7 +1560,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       // A reconnect (or a second tab): the newest connection wins. No KICK here: sends go by user
       // id, which the shell already maps to the new presence, so it would hit the winner. The old
       // connection's messages are ignored from now on (see `message`).
+      if (!existing.kicked) dropQueuedKick(existing.uid);
       existing.presence = p;
+      existing.helloBy = loops + NET.helloLoops;
       existing.graceUntil = null;
       existing.helloed = false;
       existing.aoi = newAoi();
@@ -1082,6 +1576,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     const claim = pending.get(p.userId);
     pending.delete(p.userId);
+    const kept = held.get(p.userId);
     // No accepted join to match: another world's kick signal revoked it after the accept.
     if (!claim) return refuseJoin(p.userId, 'already_online');
     const sid = claim.sid;
@@ -1092,6 +1587,14 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       io.log('error', `load ${p.userId}: ${String(err)}`);
       refuseJoin(p.userId);
       return;
+    }
+    if (kept) {
+      // Back before the logout save was written: what this world kept is newer than the store,
+      // unless someone else has written since.
+      if (loaded?.version === kept.version || ownWrite(kept, loaded?.data)) {
+        kept.version = loaded?.version;
+        loaded = { data: kept.data, version: kept.version ?? '' };
+      } else supersede(kept);
     }
     const restored = loaded ? deserializePlayer(loaded.data, content) : null;
     if (loaded && !restored) {
@@ -1118,8 +1621,13 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       sid,
       presence: p,
       view,
-      version: loaded?.version,
+      version: held.has(p.userId) ? kept?.version : loaded?.version,
+      leaseAt: claim.at,
+      leaseLate: false,
+      savedTick: world.tick,
+      unsettled: held.has(p.userId) ? (kept?.unsettled ?? null) : null,
       helloed: false,
+      kicked: false,
       intents: [],
       ack: 0,
       strikes: 0,
@@ -1137,13 +1645,29 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       walletAt: -Infinity,
       walletWanted: false,
       slot: nextSlot++,
+      username: p.username,
+      strikeTick: 0,
+      struckLoop: -1,
+      touched: false,
+      social: { tokens: NET.socialBurst, loop: loops, push: false, row: false },
+      helloBy: loops + NET.helloLoops,
     };
+    const mutedMs = (hostNote(loaded?.data).mutedUntil ?? 0) - io.nowMs();
+    if (mutedMs > 0)
+      s.chat.mutedUntil =
+        world.tick + Math.min(CHAT_NET.muteStrikeTicks, Math.ceil(mutedMs / TICK_MS));
+    dropQueuedKick(s.uid);
     sessions.set(s.uid, s);
+    if (held.delete(s.uid)) {
+      s.savedTick = kept!.savedTick;
+      saveSoon.add(s.uid);
+    }
     refreshBalance(s);
     reopenCappedQuests(s);
     loadHubProfile(s);
-    writeOnlineSafe(s);
+    if (keepLease(s) === 'lost') return;
     welcome(s);
+    settleOrders(s);
     reportQuests(s, world.tick);
     io.log('info', `join ${s.uid} as ${name} (world ${worldNo}, ${sessions.size} online)`);
   }
@@ -1157,7 +1681,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     }
     s.helloed = true;
     s.needSnapshot = true;
-    pushSocial(s);
+    s.social.push = true;
   }
 
   function onIntents(s: Session, body: unknown): void {
@@ -1183,13 +1707,14 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   function onTrade(s: Session, body: unknown): void {
     const parsed = TradeInSchema.safeParse(body);
     if (!parsed.success) return strike(s, 'bad trade');
+    if (partners.has(s.uid)) return;
     const env = tradeEnv();
     const me = env.member(s.uid);
     if (!me) return;
     const m = parsed.data;
     if (m.op === 'request') {
       const uid = m.to.startsWith('p:') ? m.to.slice(2) : m.to;
-      trades.request(env, me, uid);
+      if (!partners.has(uid)) trades.request(env, me, uid);
     } else if (m.op === 'offer') trades.offer(env, me, m.slot, m.qty);
     else if (m.op === 'remove') trades.remove(env, me, m.index, m.qty);
     else if (m.op === 'accept') trades.accept(env, me);
@@ -1198,9 +1723,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
 
   // ── The 600 ms sim tick and what it sends ──────────────────────────────────
   function simTick(): void {
+    guardLeases();
     const intents: Record<string, Intent[]> = {};
     const tEnv = tradeEnv();
     for (const s of sessions.values()) {
+      if (partners.has(s.uid)) s.intents = [];
       if (s.intents.length === 0) continue;
       // Doing anything else closes the trade window (RuneScape).
       if (trades.inTrade(s.uid)) trades.decline(tEnv, s.uid);
@@ -1208,11 +1735,11 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       s.intents = [];
     }
     const events = timed('sim', () => runWorldTick(world, ctx, intents));
-    if (shopSaves.size > 0) {
-      const traded = [...shopSaves].flatMap((uid) => sessions.get(uid) ?? []);
-      shopSaves.clear();
+    if (saveSoon.size > 0) {
+      const list = [...saveSoon].flatMap((uid) => sessions.get(uid) ?? []);
+      saveSoon.clear();
       // A failed save is tried again next tick (a refused one has dropped the session).
-      if (!saveRows(traded)) for (const s of traded) if (sessions.has(s.uid)) shopSaves.add(s.uid);
+      for (const [uid, r] of saveRows(list)) if (r !== 'saved' && r !== 'stale') saveSoon.add(uid);
     }
     const acted = new Set(Object.keys(intents));
     trades.tick(tradeEnv());
@@ -1231,10 +1758,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     for (const s of live()) {
       if (s.graceUntil !== null && world.tick >= s.graceUntil) {
         io.log('info', `logout ${s.uid}`);
-        dropSession(s, true);
+        logout(s);
       }
     }
+    for (const h of [...held.values()]) if (world.tick >= h.nextTry) settleHeld(h);
     for (const s of live()) if (s.walletWanted && !s.expired) onWallet(s);
+    for (const s of live()) if (due(s, NET.orderRetryTicks) && hasOrder(s)) settleOrders(s);
     const flushing = live().filter((s) => due(s, NET.ticketFlushEveryTicks));
     if (flushing.length > 0) flushTickets(flushing);
     for (const s of live())
@@ -1245,7 +1774,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       for (const s of saving) submitXp(s);
       saveRows(saving);
     }
-    for (const s of live()) if (due(s, NET.onlineRefreshEveryTicks)) writeOnlineSafe(s);
+    const lateTurn = world.tick % NET.leaseRetryTicks === 0;
+    for (const s of live())
+      if (due(s, NET.onlineRefreshEveryTicks) || (s.leaseLate && lateTurn)) keepLease(s);
     if (world.tick % NET.onlineRefreshEveryTicks === 0) {
       const all = live();
       const ids = [...new Set(all.flatMap((s) => s.view.player.social.friends.map((f) => f.id)))];
@@ -1303,6 +1834,8 @@ export function createWorldHost(opts: HostOptions): WorldHost {
 
     for (const s of sessions.values()) {
       if (!s.presence || !s.helloed) continue;
+      const touched = s.touched;
+      s.touched = false;
       const key = world.playerZone[s.uid];
       const view = s.view;
       const own = (events[s.uid] ?? []).filter((e) => e.type !== 'zoneChanged');
@@ -1353,6 +1886,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
           p.action !== null ||
           p.interface !== null ||
           p.dialogue !== null ||
+          touched ||
           world.tick % COLD_CHECK_EVERY === 0;
         const self = timed('self', () => selfPatch(p, s.aoi, false, busy));
         if (self) delta.self = self;
@@ -1438,6 +1972,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         p.action !== null ||
         p.interface !== null ||
         p.dialogue !== null ||
+        touched ||
         world.tick % COLD_CHECK_EVERY === 0;
       const self = timed('self', () => selfPatch(p, s.aoi, false, busy));
       if (self) delta.self = self;
@@ -1449,13 +1984,10 @@ export function createWorldHost(opts: HostOptions): WorldHost {
   }
 
   function takeLoop(): LoopResult {
-    const result: LoopResult = { messages: outbox, kick: kicks };
+    for (const s of live()) if (s.kicked) logout(s);
+    const result: LoopResult = { messages: outbox, kick: [...new Set(kicks)] };
     outbox = [];
     kicks = [];
-    for (const uid of result.kick) {
-      const s = sessions.get(uid);
-      if (s) dropSession(s, true);
-    }
     const label = host.label();
     if (label !== lastLabel) {
       lastLabel = label;
@@ -1464,32 +1996,74 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     return result;
   }
 
+  /** The connection is gone; the character stays in the world for the logout grace. */
+  function disconnect(s: Session): void {
+    s.presence = null;
+    s.helloed = false;
+    s.graceUntil = world.tick + NET.logoutGraceTicks;
+    trades.cancelFor(tradeEnv(), s.uid, 'left');
+  }
+
+  /** Is an enemy fighting this player (or their Sproto) right now? */
+  function inFight(s: Session): boolean {
+    return s.view.zone.enemies.some(
+      (e) =>
+        e.respawnAt === null &&
+        (e.target === s.view.selfId || e.target === s.view.sprotoId) &&
+        world.tick - e.lastCombatTick <= COMBAT.singleWayTicks,
+    );
+  }
+
+  /**
+   * Another world asks for a character. True only if this world has let it go: saved, or refused
+   * as stale, or it was not here.
+   */
+  function letGo(uid: string): boolean {
+    pending.delete(uid);
+    const s = sessions.get(uid);
+    if (s) {
+      if (s.view.player.dyingUntil === null && inFight(s)) {
+        // Changing worlds is no way out of a fight: like any lost connection, the character stays
+        // for the logout grace, then leaves. Asking again does not make that longer (NET-20).
+        if (s.presence) {
+          send(uid, OP.KICK, { reason: 'already_online' });
+          kicks.push(uid);
+          disconnect(s);
+        }
+        return false;
+      }
+      kick(s, 'already_online');
+      return logout(s);
+    }
+    const h = held.get(uid);
+    if (h) return settleHeld(h);
+    // Not here (any more): a row of this world is a leftover, of a revoked join or a failed clear.
+    releaseRow({ uid });
+    return true;
+  }
+
   const host: WorldHost = {
     world,
     joinAttempt(p, vars) {
       if (!vars || vars.game !== GAME_ID || vars.scope !== 'game')
         return { accept: false, reason: 'not_game_session' };
       if (!vars.sid) return { accept: false, reason: 'no_session' };
+      // Coming back to a session: only if no other world took the character meanwhile.
+      const back = sessions.get(p.userId);
+      if (back && keepLease(back) === 'unknown' && lapsed(back))
+        return { accept: false, reason: 'already_online' };
       const existing = sessions.get(p.userId);
-      if (!existing && !pending.has(p.userId) && occupancy() >= NET.maxPlayersPerWorld)
-        return { accept: false, reason: 'world_full' };
+      let at = existing?.leaseAt ?? 0;
       if (!existing) {
-        const claim = claimOnline(p.userId);
-        if (!claim.ok) {
-          if (claim.holder) {
-            // One world per account: ask the other world to log them out, then the client retries.
-            safeSignal(claim.holder.matchId, encode({ t: 'kick', uid: p.userId }));
-            try {
-              io.writeOnline(p.userId, null);
-            } catch (err) {
-              io.log('warn', `writeOnline: ${String(err)}`);
-            }
-          }
-          // No holder: another world claimed the row between our read and write. Leave it.
-          return { accept: false, reason: 'already_online' };
-        }
+        // Kept characters are not players, but they take memory: with too many, storage is down.
+        const crowded = !held.has(p.userId) && held.size >= NET.maxHeldCharacters;
+        if (crowded || (!pending.has(p.userId) && occupancy() >= NET.maxPlayersPerWorld))
+          return { accept: false, reason: 'world_full' };
+        const claim = claimAccount(p.userId);
+        if (!claim.ok) return { accept: false, reason: 'already_online' };
+        at = claim.at;
       }
-      pending.set(p.userId, { sid: vars.sid, loop: loops });
+      pending.set(p.userId, { sid: vars.sid, loop: loops, at });
       if (existing) existing.sid = vars.sid;
       return { accept: true };
     },
@@ -1500,15 +2074,13 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       for (const p of presences) {
         const s = sessions.get(p.userId);
         if (!s || !s.presence || s.presence.sessionId !== p.sessionId) continue;
-        s.presence = null;
-        s.helloed = false;
-        s.graceUntil = world.tick + NET.logoutGraceTicks;
-        trades.cancelFor(tradeEnv(), s.uid, 'left');
+        disconnect(s);
       }
     },
     message(sender, op, data) {
       const s = sessions.get(sender.userId);
-      if (!s || !s.presence || s.presence.sessionId !== sender.sessionId) return;
+      if (!s || !s.presence || s.presence.sessionId !== sender.sessionId || s.kicked) return;
+      if (lapsed(s)) return; // the next tick finds out whether the character is still ours
       s.messagesThisLoop += 1;
       if (s.messagesThisLoop > NET.maxMessagesPerLoop) return strike(s, 'flood');
       if (data.length > NET.maxMessageBytes) return strike(s, 'oversized');
@@ -1546,7 +2118,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       loops += 1;
       for (const [uid, at] of pending)
         if (loops - at.loop > NET.pendingJoinLoops && !sessions.has(uid)) pending.delete(uid);
-      for (const s of sessions.values()) s.messagesThisLoop = 0;
+      for (const s of live()) {
+        s.messagesThisLoop = 0;
+        // Joined, but never became a player: it only holds a place.
+        if (s.presence && !s.helloed && !s.kicked && loops > s.helloBy) kick(s, 'connection_lost');
+      }
+      socialWork();
       if (loops % NET.loopsPerTick === 0) simTick();
       return takeLoop();
     },
@@ -1556,13 +2133,13 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       if (body.t === 'kick' && typeof body.uid === 'string') {
         // An accepted join still to arrive is revoked too, or it would come in after the other
         // world's retry and both would hold the character.
-        pending.delete(body.uid);
-        const s = sessions.get(body.uid);
-        if (s) {
-          kick(s, 'already_online');
-          dropSession(s, true);
+        // The shell does not catch errors here: anything unexpected means "still mine".
+        try {
+          return letGo(body.uid) ? 'ok' : 'busy';
+        } catch (err) {
+          io.log('error', `kick signal ${body.uid}: ${String(err)}`);
+          return 'busy';
         }
-        return 'ok';
       }
       if (body.t === 'pm' && typeof body.to === 'string' && typeof body.text === 'string') {
         const s = sessions.get(body.to);
@@ -1579,16 +2156,28 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       return 'unknown';
     },
     shutdown() {
-      flushTickets();
-      saveRows(live());
-      for (const s of live()) {
-        send(s.uid, OP.KICK, { reason: 'shutdown' });
+      // This also runs after the loop threw, so one broken character must not stop the others.
+      const attempt = (what: string, run: () => void) => {
         try {
-          io.writeOnline(s.uid, null);
-        } catch {
-          // shutting down anyway
+          run();
+        } catch (err) {
+          io.log('error', `shutdown ${what}: ${String(err)}`);
         }
+      };
+      attempt('flush', () => flushTickets());
+      const unsaved = new Set([...sessions.keys(), ...held.keys()]);
+      const save = (list: Kept[]) => {
+        for (const [uid, r] of saveRows(list)) if (r === 'saved') unsaved.delete(uid);
+      };
+      attempt('save', () => save([...live(), ...held.values()]));
+      // What the shared write could not save goes one by one.
+      for (const uid of [...unsaved]) {
+        const left = recordOf(uid);
+        if (left) attempt(`save of ${uid}`, () => save([left]));
+        if (unsaved.has(uid)) io.log('error', `shutdown: ${uid} not saved`);
       }
+      for (const s of live()) send(s.uid, OP.KICK, { reason: 'shutdown' });
+      for (const uid of [...sessions.keys(), ...held.keys()]) releaseRow({ uid });
       try {
         io.saveWorld({
           hopium: world.economy.hopium,
@@ -1597,8 +2186,12 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       } catch {
         // shutting down anyway
       }
-      const result: LoopResult = { messages: outbox, kick: [...sessions.keys()] };
+      const result: LoopResult = {
+        messages: outbox,
+        kick: [...new Set([...kicks, ...sessions.keys()])],
+      };
       outbox = [];
+      kicks = [];
       return result;
     },
     label() {
@@ -1612,7 +2205,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
         sim: SIM_VERSION,
       });
     },
-    size: () => sessions.size,
+    size: () => sessions.size + held.size,
     viewOf: (uid) => sessions.get(uid)?.view,
   };
   lastLabel = host.label();

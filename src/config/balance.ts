@@ -289,6 +289,17 @@ export const NET = {
   maxMessagesPerLoop: 8,
   maxMessageBytes: 4096,
   floodStrikesToKick: 5,
+  /** More messages than this in one loop is a flood at once, not a stalled connection. */
+  hardMessagesPerLoop: 40,
+  /** One flood strike wears off after this long (5 minutes). */
+  strikeDecayTicks: 500,
+  /** A joined client that has not said HELLO after this many loops (20 s) is sent away. */
+  helloLoops: 100,
+  /** Friend lookups, list pushes and filter writes: this many at once, then one a second. */
+  socialBurst: 5,
+  socialRefillLoops: 5,
+  /** A hub sale or buy without an answer is asked about again this often. */
+  orderRetryTicks: 10,
   /** An accepted join that has not arrived after this many loops (10 s) frees its place. */
   pendingJoinLoops: 50,
   /** A dropped connection keeps the character in the world this long (about 10 s). */
@@ -301,6 +312,17 @@ export const NET = {
   onlineRefreshEveryTicks: 50,
   /** An online-status row older than this many refreshes counts as offline. */
   onlineStaleRefreshes: 3,
+  /** A failed online-row refresh is tried again this often. */
+  leaseRetryTicks: 5,
+  /**
+   * A world that cannot refresh a row stops playing the character this long (10 s) before the row
+   * goes stale and another world may take it.
+   */
+  leaseMarginTicks: 17,
+  /** A logout save that failed is tried again this often. */
+  saveRetryTicks: 10,
+  /** With this many characters waiting for such a save, the world takes no new players. */
+  maxHeldCharacters: 100,
   /** Client jitter buffer before applying a tick. */
   interpDelayMs: 100,
   /** A gap of more than this many ticks snaps instead of playing out. */
@@ -362,6 +384,8 @@ export const SOCIAL = {
 export const TRADE = {
   requestRange: 15,
   requestExpiryTicks: 50,
+  /** Asking the same player again sooner than this shows them nothing. */
+  requestCooldownTicks: 8,
   /** After any change to an offer, nobody can accept for this many ticks. */
   acceptLockTicks: 3,
   maxSlots: 28,
