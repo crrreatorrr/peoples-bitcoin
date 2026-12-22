@@ -6,7 +6,7 @@
  */
 import { realtimeFromSdk } from '@metaverse/hub-sdk';
 import { uiSound } from '../audio/uiSound';
-import { AWAKENING, START_ZONE_ID } from '../config/balance';
+import { AWAKENING, NET, START_ZONE_ID, TICK_MS } from '../config/balance';
 import type { HubBridge } from '../hub/bridge';
 import { HubTransport } from '../net/hubTransport';
 import { SIM_VERSION } from '../net/simVersion';
@@ -18,8 +18,12 @@ import { OnlineDriver } from './onlineDriver';
 
 const HUB_INIT_TIMEOUT_MS = 8000;
 const WELCOME_TIMEOUT_MS = 10_000;
-const ALREADY_ONLINE_RETRIES = 3;
 const RETRY_DELAY_MS = 1500;
+/** Tries this quick are the usual handover; after them the player is told what it waits for. */
+const QUIET_RETRIES = 3;
+/** A fight keeps the character in the old world for the logout grace: outlast that, and its save. */
+const ALREADY_ONLINE_RETRIES =
+  QUIET_RETRIES + Math.ceil((NET.logoutGraceTicks * TICK_MS) / RETRY_DELAY_MS);
 
 export interface OnlineSession {
   driver: OnlineDriver;
@@ -67,12 +71,13 @@ function joinMessage(code: string): string {
   return `Could not join (${code}).`;
 }
 
-/** Joins and waits for WELCOME, retrying a few times while the old world logs us out. */
-async function join(
+/** Joins and waits for WELCOME, retrying while the old world logs us out. */
+export async function join(
   content: Content,
   transport: Transport,
   matchId: string,
   clock: () => number,
+  onWait?: () => void,
 ): Promise<OnlineDriver> {
   for (let attempt = 0; ; attempt++) {
     const driver = new OnlineDriver(content, START_ZONE_ID, transport, clock);
@@ -109,6 +114,7 @@ async function join(
       driver.dispose();
       const code = err instanceof Error ? err.message : String(err);
       if (code.includes('already_online') && attempt < ALREADY_ONLINE_RETRIES) {
+        if (attempt === QUIET_RETRIES) onWait?.();
         await sleep(RETRY_DELAY_MS);
         continue;
       }
@@ -164,7 +170,9 @@ export async function chooseOnline(
     }
     select.setStatus(`Joining world ${choice.world.world}...`);
     try {
-      const driver = await join(content, transport, choice.world.matchId, clock);
+      const driver = await join(content, transport, choice.world.matchId, clock, () =>
+        select.setStatus('Waiting for your last world to let you go. A fight takes about 10 s...'),
+      );
       select.close();
       uiSound('ui.confirm');
       return { driver, world: choice.world.world };

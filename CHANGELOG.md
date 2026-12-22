@@ -6,6 +6,10 @@
   20 and 30) instead of about one time in three, so Shooting earns more than it costs from the first
   pistol if you pick them up. Other drops keep their odds, and prices are unchanged. The sim version
   changes, so online worlds need a fresh `dist-sim/pb-sim.js` in the hub.
+- Changing worlds in the middle of a fight now waits the 10 s the old world keeps you, and says so,
+  instead of failing once.
+- Chat: a missing space after a full stop ("come on.live a little") and version numbers ("v1.0.app")
+  are no longer taken for links.
 
 ## Unreleased — QA fixes (2026-12-21)
 

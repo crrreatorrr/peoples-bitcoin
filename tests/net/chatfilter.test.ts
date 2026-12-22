@@ -48,6 +48,12 @@ describe('NET-11: ordinary sentences pass', () => {
     '你好。你好吗',
     'gg 👍🏽 ❤️',
     "It's $BITCOIN! It's Tickets!",
+    // No space after the full stop, and version numbers.
+    'come on.live a little',
+    'come on.click it already',
+    'hold them.exchange later',
+    'v1.0.app',
+    'is v1.0.app out yet?',
   ])('%s', (text) => {
     expect(verdict(text)).toBe('ok');
   });
@@ -124,6 +130,19 @@ describe('addresses and wallets stay blocked', () => {
     'example．com',
     'example。com',
     'example.zone/join',
+    // Links that look like the two exceptions above
+    'example.live',
+    'watch example.live tonight',
+    'join us.live now',
+    'come on.live',
+    'come on.live/abc now',
+    'come on.com now',
+    'come on.app now',
+    'example-1.0.app',
+    'v1.0.app/get',
+    'v1.0.com.app',
+    'example.app',
+    'come on.live a little at example.live',
   ])('%s', (text) => {
     expect(verdict(text)).toBe('link');
   });

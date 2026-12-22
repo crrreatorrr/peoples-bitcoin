@@ -183,6 +183,21 @@ const URL_RES = [
   /\b[a-z0-9-]{2,}\.[a-z]{2,}\/[a-z0-9]/,
 ];
 
+/**
+ * Dots that only look like an address: a full stop with no space after it ("come on.live a
+ * little": a word that ends a sentence, then an ending that starts one, then more words), and a
+ * version number ("v1.0.app"). Both take the whole of what stands between spaces, so a longer
+ * address never hides in one.
+ */
+const FULL_STOP_RE =
+  /(^|\s)(on|in|it|up|out|off|ok|okay|yes|yeah|no|nah|then|so|him|her|them|there|man|bro|lol|too|again|well|sure|done|fine|pls|please)\.(club|vip|pro|live|click|finance|exchange|casino)(?=\s+[a-z])/g;
+const VERSION_RE = /(^|\s)(v?\d+(?:\.\d+)+)\.(app)(?=[\s,!?]|$)/g;
+
+function hasLink(read: string): boolean {
+  const text = read.replace(FULL_STOP_RE, '$1$2. $3').replace(VERSION_RE, '$1$2 $3');
+  return URL_RES.some((re) => re.test(text));
+}
+
 const WALLET_RES = [
   /\b0x[0-9a-f]{40}\b/i,
   /\bbc1[02-9ac-hj-np-z]{11,71}\b/i,
@@ -202,7 +217,7 @@ export type FilterVerdict =
 /** Server check for any player text (public chat, PMs, names). */
 export function checkText(text: string): FilterVerdict {
   const read = plain(text);
-  if (URL_RES.some((re) => re.test(read))) return { ok: false, reason: 'link' };
+  if (hasLink(read)) return { ok: false, reason: 'link' };
   if (hasWallet(text.replace(INVISIBLE_RE, ''))) return { ok: false, reason: 'wallet' };
   const spoken = read
     .replace(/\b\d{2,}[\d.,]*\s?[kmb]\b/g, ' ') // "900k" is an amount, not leetspeak
