@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Shooting pays for its Rounds (2026-12-22)
+
+- Spam Bots, Sludgelings, Comment Trolls, Hecklers and Sockpuppets always drop Rounds (15, 20, 25,
+  20 and 30) instead of about one time in three, so Shooting earns more than it costs from the first
+  pistol if you pick them up. Other drops keep their odds, and prices are unchanged. The sim version
+  changes, so online worlds need a fresh `dist-sim/pb-sim.js` in the hub.
+
 ## Unreleased — QA fixes (2026-12-21)
 
 - Online: chat with `$'` no longer breaks other players' frames. A character can no longer be live in

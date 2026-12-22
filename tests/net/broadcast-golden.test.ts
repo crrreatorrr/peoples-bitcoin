@@ -11,7 +11,8 @@ import { testWorld } from './helpers';
 
 // Treasury gained the Two Greys, the corkboard, the Hall of Presidents and the Space Goggles.
 // New characters start on Bash, the gavel's style, not on a gun style (SIM-14).
-const PINNED = 'd40d0f36071bd0fe';
+// The weak enemies always drop Rounds (CON-8), so the ground items in the stream differ.
+const PINNED = 'f2d5714d051f07e5';
 
 describe('broadcast golden', () => {
   it('sends the same bytes for a seeded busy world', () => {
