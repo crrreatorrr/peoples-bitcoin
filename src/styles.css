@@ -66,6 +66,7 @@ body {
 .skill-guide,
 .terminal-window,
 .build-window,
+.trade-window,
 .quest-journal {
   pointer-events: auto;
 }

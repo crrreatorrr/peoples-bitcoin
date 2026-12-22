@@ -829,6 +829,7 @@ async function boot(): Promise<void> {
     bank.close();
     terminal.close();
     exchange.close();
+    tradeWindow?.close();
     buildWindow.close();
     guide.close();
     journal.close();

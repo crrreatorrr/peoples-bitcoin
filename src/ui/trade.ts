@@ -16,6 +16,10 @@ import type { TradeIn, TradeOut } from '../net/protocol';
 export class TradeWindow {
   private readonly el: HTMLElement;
   private current: TradeOut | null = null;
+  /** What the window shows now: an unchanged redraw would swallow a click in progress. */
+  private drawn = '';
+  /** A press is under way in the window: redraws wait for it, or its row would be replaced. */
+  private pressed = false;
 
   constructor(
     host: HTMLElement,
@@ -27,6 +31,14 @@ export class TradeWindow {
     this.el.className = 'trade-window panel';
     this.el.hidden = true;
     host.append(this.el);
+    this.el.addEventListener('pointerdown', () => (this.pressed = true));
+    const released = () => {
+      if (!this.pressed) return;
+      this.pressed = false;
+      setTimeout(() => this.render()); // after the click this release makes
+    };
+    window.addEventListener('pointerup', released);
+    window.addEventListener('pointercancel', released);
   }
 
   get isOpen(): boolean {
@@ -43,6 +55,7 @@ export class TradeWindow {
     if (t.stage === 'closed' || t.stage === 'request') {
       if (t.stage === 'closed') {
         this.current = null;
+        this.drawn = '';
         this.el.hidden = true;
       }
       return;
@@ -56,9 +69,17 @@ export class TradeWindow {
     if (this.current?.stage === 'offer') this.render();
   }
 
+  /** Esc / B: declines an open trade; the server's answer closes the window. */
+  close(): void {
+    if (this.current) this.send({ op: 'decline' });
+  }
+
   private render(): void {
     const t = this.current;
-    if (!t) return;
+    if (!t || this.pressed) return;
+    const shows = JSON.stringify([t, t.stage === 'offer' ? this.inventory() : null]);
+    if (shows === this.drawn) return;
+    this.drawn = shows;
     this.el.hidden = false;
     const title = document.createElement('h3');
     title.textContent =
