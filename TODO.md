@@ -153,7 +153,8 @@ bring, and the death message says the pile is lost on reload.
 - [ ] Draw calls: props are a dozen meshes each, over the Phase 6 budget of 300. Fix: merge
       static meshes per prop by material (or instance racks/trees).
 - [ ] Mobile: long-press menu, one-finger camera drag, bottom-drawer panels (Phase 6). Taps already work.
-      Put off by the owner (2026-12-21); touch-only devices get a short note instead.
+      Put off by the owner (2026-12-21; on 2026-12-22: much later, for all games). Touch-only devices
+      get a short note instead.
 - [ ] Bundle: Three.js is its own chunk now (648 KB, 164 KB gzip, 2026-11-19); the game chunk
       is still 982 KB (364 KB gzip) and Vite warns at 500 KB. Split it further or raise the limit.
 - [x] Character GLBs load per zone and are meshopt-compressed (2026-11-19). Still open: the
@@ -212,9 +213,8 @@ bring, and the death message says the pile is lost on reload.
 
 ## Open after the QA fixes (2026-12-21)
 
-- [ ] Owner: early Shooting income (a starter pistol spends more on Rounds than it earns; the Rounds
-      price belongs to the hub)
-- [ ] Owner: icons for the five Way Out pins and the Space Goggles (placeholders now)
+- [ ] Later (owner, 2026-12-22): icons for the five Way Out pins and the Space Goggles
+      (placeholders now)
 - [ ] Owner: check combat XP per hour now that overkill pays nothing (level 45 rifle on Spam Bots:
       about 21,300 before, 11,900 now)
 - [ ] Attacking an enemy another player left 9 to 16 ticks ago may answer "Someone else is fighting

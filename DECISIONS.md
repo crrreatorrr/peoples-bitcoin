@@ -1671,3 +1671,8 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
   new amount is not started and the player chooses again (NET-14).
 - **Narrow windows:** at 500 px or less the chat box covers the foot of the side panel while someone
   speaks or the player types (EDGE-1).
+- **Shooting pays for its Rounds** (owner, 2026-12-22; CON-8). An hour of rapid fire burns 1,500 to
+  2,000 Rounds, 45 to 60 Tickets, and the first enemies paid 15 to 50. Their price is the hub's, so
+  the five weakest Rounds droppers now always drop some, which leaves about 8 to 50 Tickets an hour at
+  the lowest level for each enemy, if the drops are picked up. Not picking them up still loses money.
+  `tests/shooting-income.test.ts` holds this for the pistol up to the Treasury Rifle.
