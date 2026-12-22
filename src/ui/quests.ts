@@ -71,6 +71,7 @@ export class QuestJournal {
   ) {
     this.el.className = 'quest-journal panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
     const header = document.createElement('div');
     header.className = 'window-header';
     const close = document.createElement('button');
@@ -103,6 +104,7 @@ export class QuestJournal {
     this.key = key;
 
     this.title.textContent = quest.name;
+    this.el.ariaLabel = `Quest journal: ${quest.name}`;
     const lines: Node[] = [];
     if (quest.summary) lines.push(span('journal-summary', quest.summary));
     if (!progress) {

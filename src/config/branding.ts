@@ -16,3 +16,5 @@ export const PARODY_NOTICE =
 /** The fictional coin's ticker, and what the Wrong-Namers call it ("it's a con"). */
 export const COIN_SYMBOL = '$BITCOIN';
 export const COIN_SYMBOL_WRONG = '$BITCON';
+/** The Wrong-Namers' name for Tickets, on their megaphone script. */
+export const COIN_TICKER_WRONG = 'TRICKETS';

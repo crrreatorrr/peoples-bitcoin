@@ -15,6 +15,8 @@ export class BuildWindow {
   private readonly title = document.createElement('h2');
   private readonly list = document.createElement('div');
   private key = '';
+  /** Hide immediately on close, without waiting for the tick to confirm. */
+  private closing = false;
 
   constructor(
     root: HTMLElement,
@@ -24,6 +26,7 @@ export class BuildWindow {
   ) {
     this.el.className = 'build-window panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
     const header = document.createElement('div');
     header.className = 'window-header';
     const close = document.createElement('button');
@@ -42,12 +45,14 @@ export class BuildWindow {
 
   close(): void {
     if (!this.isOpen) return;
+    this.closing = true;
     this.el.hidden = true;
     this.h.close();
   }
 
   update(spotName: string | null, choices: BuildChoice[]): void {
-    this.el.hidden = spotName === null;
+    if (spotName === null) this.closing = false;
+    this.el.hidden = spotName === null || this.closing;
     if (spotName === null) {
       this.key = '';
       return;
@@ -56,6 +61,7 @@ export class BuildWindow {
     if (key === this.key) return;
     this.key = key;
     this.title.textContent = `Build: ${spotName}`;
+    this.el.ariaLabel = this.title.textContent;
     this.list.replaceChildren(
       ...choices.map(({ option, problem, built }) => {
         const row = document.createElement('div');

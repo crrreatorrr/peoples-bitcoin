@@ -4,7 +4,7 @@
     "name": "Empty Treasury",
     "ordered": false,
     "autoStart": true,
-    "completeMessage": "ATTENTION ATTENTION: Inauguration complete! You've learned every skill. Morelight has work for you. And a corkboard.",
+    "completeMessage": "ATTENTION ATTENTION: Inauguration complete! You've learned the basics. Morelight has work for you. And a corkboard.",
     "reward": {
       "usd": 669
     },
@@ -60,6 +60,7 @@
           "type": "obtain",
           "item": "item_scrap_hash"
         },
+        "loan": { "npc": "npc_sysadmin", "item": "item_loaner_pick" },
         "hint": {
           "object": "obj_rack_dusty"
         }
@@ -113,7 +114,8 @@
         "text": "Wield your pistol and your Rounds.",
         "trigger": {
           "type": "equip",
-          "slot": "weapon"
+          "slot": "weapon",
+          "wear": ["gun_campaign_pistol", "item_rounds"]
         },
         "hint": {}
       },
@@ -187,6 +189,7 @@
           "type": "obtain",
           "item": "item_raw_minor_scandal"
         },
+        "loan": { "npc": "npc_party_planner", "item": "item_loaner_donor_list" },
         "hint": {
           "object": "obj_donor_chicken"
         }
@@ -236,6 +239,7 @@
           "type": "xp",
           "skill": "lobbying"
         },
+        "loan": { "npc": "npc_fixer", "item": "item_loaner_cards" },
         "hint": {
           "object": "obj_lobbyist_junior"
         }
@@ -265,6 +269,7 @@
         "trigger": {
           "type": "summon"
         },
+        "loan": { "npc": "npc_sproto_handler", "item": "contract_loaner_recruit" },
         "hint": {}
       },
       {
@@ -1275,11 +1280,8 @@
       },
       {
         "id": "wield",
-        "text": "Wield the Apprentice Staff, with COOM in your ammo slot.",
-        "trigger": {
-          "type": "equip",
-          "slot": "weapon"
-        },
+        "text": "Wield the Apprentice Staff, with COOM in your ammo slot. If you already are, talk to the Archmage again.",
+        "trigger": { "type": "equip", "slot": "weapon", "wear": ["staff_apprentice", "item_coom"] },
         "hint": {}
       },
       {
@@ -1418,7 +1420,8 @@
         "id": "summon",
         "text": "Summon a Sproto on the Ranch and see what it can really do.",
         "trigger": {
-          "type": "summon"
+          "type": "summon",
+          "zone": "zone_ranch"
         },
         "hint": {}
       },
@@ -1519,7 +1522,8 @@
         "id": "pair",
         "text": "Pair your coin with Tickets: sell something at the Hatchery's Trading Terminal.",
         "trigger": {
-          "type": "sell"
+          "type": "sell",
+          "zone": "zone_hatchery"
         },
         "hint": {
           "object": "obj_terminal"
@@ -1530,7 +1534,8 @@
         "text": "Chase a Rug Puller off the launchpad.",
         "trigger": {
           "type": "kill",
-          "enemy": "enemy_rug_puller"
+          "enemy": "enemy_rug_puller",
+          "zone": "zone_hatchery"
         },
         "hint": {
           "enemy": "enemy_rug_puller"

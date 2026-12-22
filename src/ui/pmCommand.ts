@@ -35,6 +35,46 @@ export function parsePm(line: string, known: readonly string[] = []): PmCommand 
   return word ? command(word[1], word[2]) : null;
 }
 
+/** What Enter does with a chat line. */
+export type ChatLine =
+  | ({ do: 'pm' } & PmCommand)
+  | { do: 'reply'; text: string }
+  | { do: 'public' }
+  /** Nothing is sent: tell the player why. Never repeats the line, which may be private. */
+  | { do: 'hint'; text: string };
+
+/**
+ * Sorts a typed chat line. A line that starts with a slash is a command, and one that cannot be
+ * read is never said in public: it may be a mistyped private message.
+ */
+export function readChatLine(
+  line: string,
+  online: boolean,
+  known: readonly string[] = [],
+): ChatLine {
+  const text = line.trim();
+  if (!text.startsWith('/')) return { do: 'public' };
+  const [, word] = /^\/(\w*)/.exec(text)!;
+  const pmWord = /^(m|w|pm|r)$/i.test(word);
+  if (pmWord && !online)
+    return { do: 'hint', text: 'Not sent. Private messages need an online world.' };
+  const pm = parsePm(text, known);
+  if (pm) return { do: 'pm', ...pm };
+  const reply = /^\/r\s+(.+)$/i.exec(text);
+  if (reply) return { do: 'reply', text: reply[1] };
+  if (/^r$/i.test(word)) return { do: 'hint', text: 'Not sent. To answer, type /r and your text.' };
+  if (pmWord) {
+    return {
+      do: 'hint',
+      text: 'Not sent. For a private message type /m name text. A name with a space goes in quotes: /m "Bot 1" hello',
+    };
+  }
+  return {
+    do: 'hint',
+    text: 'Not sent: there is no such command. Public chat cannot start with a slash.',
+  };
+}
+
 function command(to: string, text: string): PmCommand | null {
   const body = text.trim();
   return to && body ? { to, text: body } : null;

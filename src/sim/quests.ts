@@ -5,13 +5,13 @@
  * order. Rewards are paid per step and on completion.
  */
 import { grantQuestTickets } from './ledger';
-import { giveItem } from './ground';
+import { giveOrBank, ownsOnGround } from './ground';
 import { countItem, removeItem } from './inventory';
 import { SALE_HOLD_MESSAGE, spareUnits } from './saleHold';
 import type { Content } from './content';
-import type { DialogueLine, NpcDef, QuestDef, QuestTrigger, Reward } from './schemas';
+import type { DialogueLine, ItemDef, NpcDef, QuestDef, QuestTrigger, Reward } from './schemas';
 import type { EquipSlot, GameState, PlayerState, SimContext, SimEvent } from './state';
-import { grantXp } from './xp';
+import { grantXp, levelForXp } from './xp';
 
 export type QuestEvent =
   | { type: 'talk'; npc: string }
@@ -59,10 +59,14 @@ export function progressQuests(
     const quest = ctx.content.quests.get(questId);
     if (!quest || progress.complete) continue;
     let advanced = true;
+    let talked = false;
     while (advanced) {
       advanced = false;
       for (const step of openSteps(quest, progress.done)) {
-        if (!matches(step.trigger, ev, player)) continue;
+        // A talk that finishes a talk step stops there, or the hand-in (or gear check) after it
+        // would go through before its briefing was ever shown (CON-2).
+        if (talked && (step.trigger.type === 'deliver' || step.trigger.type === 'equip')) continue;
+        if (!matches(step.trigger, ev, state, quest.ordered)) continue;
         if (step.trigger.type === 'deliver') {
           // Units a pending hub sale is waiting for can't be handed in.
           if (step.trigger.items.some((s) => spareUnits(player, ctx.content, s.item) < s.qty)) {
@@ -72,6 +76,7 @@ export function progressQuests(
           for (const s of step.trigger.items) removeItem(player.inventory, s.item, s.qty);
         }
         progress.done.push(step.id);
+        talked ||= step.trigger.type === 'talk';
         events.push({ type: 'message', kind: 'quest', text: `Done: ${step.text}` });
         grantReward(state, ctx, step.reward, events, questId, step.id);
         if (ev.type === 'choice') {
@@ -82,7 +87,7 @@ export function progressQuests(
         break;
       }
     }
-    // A step reward (giveItem → progressQuests) can already have finished this quest.
+    // A step reward (giveOrBank → progressQuests) can already have finished this quest.
     if (!progress.complete && progress.done.length === quest.steps.length) {
       progress.complete = true;
       grantReward(state, ctx, quest.reward, events, questId);
@@ -130,6 +135,7 @@ function reissueLostItems(
       if (giverOf(ctx.content, quest, itemId) !== npcId) continue;
       reissue(state, ctx, npcId, itemId, events);
     }
+    lendStarterItems(state, ctx, quest, progress.done, npcId, events);
   }
   // A finished quest's kept reward (a tool, a staff, a teleport) that nothing else hands out:
   // without this, a dropped Overclocked Pick or Chamber Key would be gone for good.
@@ -158,13 +164,73 @@ function reissue(
     countItem(player.bank, itemId) +
     Object.values(player.equipment).filter((s) => s?.itemId === itemId).length;
   if (owned > 0) return;
-  giveItem(state, ctx, itemId, 1, events);
+  if (ownsOnGround(state, itemId)) {
+    events.push({
+      type: 'message',
+      kind: 'game',
+      text: `Your ${def.name} is still on the ground where you left it.`,
+    });
+    return;
+  }
+  giveOrBank(state, ctx, itemId, 1, events);
   const name = ctx.content.npcs.get(npcId)?.name ?? 'Someone';
   events.push({
     type: 'message',
     kind: 'quest',
     text: `${name} hands you another ${def.name}. Try not to lose this one.`,
   });
+}
+
+/**
+ * A starter tool lost to a death costs more than a new President has (CON-4). While the step that
+ * needs it is open, the tutor who gave it lends a plain copy. The copy is worth 0, so it can't be
+ * sold or traded, stays with you when you die, and only one can be out at a time.
+ */
+function lendStarterItems(
+  state: GameState,
+  ctx: SimContext,
+  quest: QuestDef,
+  done: string[],
+  npcId: string,
+  events: SimEvent[],
+): void {
+  const player = state.player;
+  // The first talk hands over the real thing; loans are only for after that.
+  const met = quest.steps.some(
+    (s) => done.includes(s.id) && s.trigger.type === 'talk' && s.trigger.npc === npcId,
+  );
+  if (!met) return;
+  const held = [...player.inventory, ...player.bank, ...Object.values(player.equipment)];
+  for (const { loan } of openSteps(quest, done)) {
+    const lent = loan?.npc === npcId ? ctx.content.items.get(loan.item) : undefined;
+    if (!lent || ownsOnGround(state, lent.id)) continue;
+    const covered = held.some((s) => {
+      const def = s && ctx.content.items.get(s.itemId);
+      return def ? doesTheJobOf(player, ctx.content, def, lent) : false;
+    });
+    if (covered) continue;
+    giveOrBank(state, ctx, lent.id, 1, events);
+    const name = ctx.content.npcs.get(npcId)?.name ?? 'Someone';
+    events.push({
+      type: 'message',
+      kind: 'quest',
+      text: `${name} lends you the ${lent.name}. The Terminal won't buy it. Don't ask how we know.`,
+    });
+  }
+}
+
+/** Whether the player can use `def` for what `lent` is for: the same skill's tool, or any contract. */
+function doesTheJobOf(player: PlayerState, content: Content, def: ItemDef, lent: ItemDef): boolean {
+  const level = (skill: string) => levelForXp(player.skills[skill] ?? 0);
+  if (lent.summon) {
+    const sproto = def.summon && content.sprotos.get(def.summon.sproto);
+    return sproto !== undefined && level('summoning') >= sproto.levelReq;
+  }
+  return (
+    def.tool !== undefined &&
+    def.tool.skill === lent.tool?.skill &&
+    def.requires.every((r) => level(r.skill) >= r.level)
+  );
 }
 
 const keptRewardCache = new WeakMap<Content, Set<string>>();
@@ -315,7 +381,9 @@ function openSteps(quest: QuestDef, done: string[]): QuestDef['steps'] {
   return quest.ordered ? open.slice(0, 1) : open;
 }
 
-function matches(t: QuestTrigger, ev: QuestEvent, player: PlayerState): boolean {
+function matches(t: QuestTrigger, ev: QuestEvent, state: GameState, ordered: boolean): boolean {
+  const player = state.player;
+  const here = (zone: string | undefined) => !zone || state.zone.id === zone;
   switch (t.type) {
     case 'talk':
       return ev.type === 'talk' && ev.npc === t.npc;
@@ -332,9 +400,20 @@ function matches(t: QuestTrigger, ev: QuestEvent, player: PlayerState): boolean 
     case 'buy':
       return ev.type === 'buy' && (!t.item || ev.item === t.item);
     case 'equip':
+      if (t.wear) {
+        // Gear already on when the step opens counts at the next thing you do (CON-6). Not for
+        // 'obtain': the reward that opened the step fires it, before the briefing is shown. Not in
+        // unordered quests: an event ticks off one step there, and this must not use it up.
+        const now = ev.type === 'equip' || (ordered && ev.type !== 'obtain');
+        const worn = Object.values(player.equipment).map((s) => s?.itemId);
+        return now && t.wear.every((id) => worn.includes(id));
+      }
       return ev.type === 'equip' && (!t.slot || ev.slot === t.slot);
     case 'kill':
-      return ev.type === 'kill' && (!t.enemy || ev.enemy === t.enemy);
+      return ev.type === 'kill' && (!t.enemy || ev.enemy === t.enemy) && here(t.zone);
+    case 'sell':
+    case 'summon':
+      return ev.type === t.type && here(t.zone);
     case 'enterZone':
       return ev.type === 'enterZone' && ev.zone === t.zone;
     case 'use':
@@ -359,7 +438,8 @@ export function grantReward(
   if (reward.unlock && !state.player.unlocks.includes(reward.unlock)) {
     state.player.unlocks.push(reward.unlock);
   }
-  for (const s of reward.items) giveItem(state, ctx, s.item, s.qty, events);
+  // Nobody hands most rewards out twice, so what doesn't fit goes to the bank (CON-3).
+  for (const s of reward.items) giveOrBank(state, ctx, s.item, s.qty, events);
   if (reward.usd > 0 && questId)
     grantQuestTickets(state, questId, reward.usd, events, stepId, choiceId);
   for (const [skillId, xp] of Object.entries(reward.xp)) {

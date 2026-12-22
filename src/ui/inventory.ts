@@ -13,7 +13,7 @@ import type { Inventory, Quantity } from '../sim/state';
 import { QUANTITIES, qtyLabel } from './bank';
 import type { MenuOption } from './contextmenu';
 import { qtyBadge } from './format';
-import type { Tooltip } from './tooltips';
+import type { Tooltip, TooltipContent } from './tooltips';
 
 export type InventoryMode =
   { kind: 'normal' } | { kind: 'bank'; qty: Quantity } | { kind: 'terminal' };
@@ -59,6 +59,10 @@ export class InventoryPanel {
   private readonly slots: HTMLElement[] = [];
   private items: Inventory = [];
   private key = '';
+  private shownSelected: number | null = null;
+  /** The slot under the mouse and the tooltip shown for it. */
+  private hovered = -1;
+  private tip: TooltipContent | null = null;
 
   constructor(
     private readonly content: Content,
@@ -97,16 +101,8 @@ export class InventoryPanel {
     this.el.addEventListener('mousemove', (e) => {
       const index = this.slotOf(e);
       if (index === null) return this.tooltip.hide();
-      const selected = this.h.selected();
-      if (selected !== null && this.items[selected]) {
-        const using = this.content.items.get(this.items[selected]!.itemId)?.name ?? '';
-        const target = this.content.items.get(this.items[index]!.itemId)?.name ?? '';
-        // OSRS mouseover text sits top-left: white action, orange items.
-        this.tooltip.showFixed({ action: 'Use', using, target, targetKind: 'item' });
-        return;
-      }
-      const [top, ...rest] = this.options(index);
-      this.tooltip.showFixed({ ...top, moreOptions: rest.length });
+      this.hovered = index;
+      this.showTip();
     });
     this.el.addEventListener('mouseleave', () => this.tooltip.hide());
 
@@ -139,11 +135,32 @@ export class InventoryPanel {
 
   update(inventory: Inventory): void {
     const selected = this.h.selected();
-    const key = JSON.stringify([inventory, selected]);
-    if (key === this.key) return;
+    const key = JSON.stringify(inventory);
+    if (key === this.key && selected === this.shownSelected) return;
+    // A changed selection alone must not undo the preview of a drag the tick has yet to run.
+    if (key !== this.key) this.render(inventory);
     this.key = key;
-    this.render(inventory);
+    this.shownSelected = selected;
     this.slots.forEach((slot, i) => slot.classList.toggle('selected', i === selected));
+    // The mouse may not have moved: the text must still describe what is under it.
+    if (!this.tooltip.isShowing(this.tip)) return;
+    if (this.items[this.hovered]) this.showTip();
+    else this.tooltip.hide();
+  }
+
+  /** The mouseover text for the slot under the mouse. */
+  private showTip(): void {
+    const selected = this.h.selected();
+    if (selected !== null && this.items[selected]) {
+      const using = this.content.items.get(this.items[selected]!.itemId)?.name ?? '';
+      const target = this.content.items.get(this.items[this.hovered]!.itemId)?.name ?? '';
+      // OSRS mouseover text sits top-left: white action, orange items.
+      this.tip = { action: 'Use', using, target, targetKind: 'item' };
+    } else {
+      const [top, ...rest] = this.options(this.hovered);
+      this.tip = { ...top, moreOptions: rest.length };
+    }
+    this.tooltip.showFixed(this.tip);
   }
 
   private render(inventory: Inventory): void {

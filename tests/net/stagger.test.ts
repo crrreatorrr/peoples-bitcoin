@@ -29,6 +29,12 @@ describe('staggered persistence', () => {
       writes.push(uid);
       write(uid, entry);
     };
+    // The refresh is a compare-and-set: it must not overwrite another world's row (NET-3).
+    const claim = io.claimOnline!.bind(io);
+    io.claimOnline = (uid, entry, replace) => {
+      writes.push(uid);
+      return claim(uid, entry, replace);
+    };
     const w = testWorld({ io });
     for (const uid of ['a', 'b', 'c']) w.join(uid);
     writes.length = 0;

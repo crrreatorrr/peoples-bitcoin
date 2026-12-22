@@ -135,10 +135,15 @@ export const ChatInSchema = z.discriminatedUnion('ch', [
 export type ChatIn = z.output<typeof ChatInSchema>;
 
 const filter = z.enum(['on', 'friends', 'off']);
+/** `id`: the entity id of a player picked in the world, whose nameplate may not be a username. */
 export const SocialInSchema = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('addFriend'), name: z.string().min(1).max(32) }).strict(),
+  z
+    .object({ op: z.literal('addFriend'), name: z.string().min(1).max(32), id: id.optional() })
+    .strict(),
   z.object({ op: z.literal('delFriend'), name: z.string().min(1).max(32) }).strict(),
-  z.object({ op: z.literal('addIgnore'), name: z.string().min(1).max(32) }).strict(),
+  z
+    .object({ op: z.literal('addIgnore'), name: z.string().min(1).max(32), id: id.optional() })
+    .strict(),
   z.object({ op: z.literal('delIgnore'), name: z.string().min(1).max(32) }).strict(),
   z.object({ op: z.literal('filters'), public: filter, private: filter, trade: filter }).strict(),
 ]);
@@ -267,6 +272,8 @@ export type KickReason =
   | 'shutdown'
   | 'session_expired'
   | 'already_online'
+  /** The world lost touch with storage or with this client. */
+  | 'connection_lost'
   /** The world could not load this character; the save is left untouched. */
   | 'load_failed';
 

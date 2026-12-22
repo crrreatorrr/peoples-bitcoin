@@ -27,6 +27,7 @@ export class SkillGuide {
   ) {
     this.el.className = 'skill-guide panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
     const header = document.createElement('div');
     header.className = 'window-header';
     const close = document.createElement('button');
@@ -48,6 +49,7 @@ export class SkillGuide {
     const skill = this.content.skills.get(skillId);
     if (!skill) return;
     this.title.textContent = `${this.glyph(`skill_${skillId}`)} ${skill.name} guide`;
+    this.el.ariaLabel = `${skill.name} guide`;
     const rows = this.rowsFor(skillId).sort((a, b) => a.level - b.level);
     this.list.replaceChildren(
       ...(rows.length === 0

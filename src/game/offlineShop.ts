@@ -7,8 +7,9 @@
  * leaderboard. Online worlds do all of that on the server (src/server/host.ts). See DECISIONS.md
  * "Offline practice (2026-11-19)".
  */
-import { TERMINAL_SHOP_ID, TICKETS } from '../config/balance';
+import { TERMINAL_SHOP_ID } from '../config/balance';
 import { countItem } from '../sim/inventory';
+import { formatTickets, streamTickets } from '../sim/ledger';
 import { sellListing, shopStocks } from '../sim/prices';
 import type { GameState, Intent, MessageKind, Quantity, SimContext } from '../sim/state';
 import type { HubBridge } from '../hub/bridge';
@@ -89,9 +90,9 @@ export class OfflineShop {
       return;
     }
     const value = this.ctx.content.items.get(itemId)?.value ?? 0;
-    const whole = Math.floor(value / TICKETS.usdPerTicket);
-    if (whole <= 0) this.say('Worth 0 Tickets');
-    else this.say(`The Terminal will pay ${whole.toLocaleString('en-US')} Tickets for a ${name}.`);
+    // Fractions too, in the words of the sale itself: a stack of cheap goods adds up.
+    if (value <= 0) this.say('Worth 0 Tickets');
+    else this.say(`The Terminal will pay ${formatTickets(streamTickets(value))} for a ${name}.`);
   }
 
   /** Offline there is nothing to exchange: Verse comes only from Tickets the hub banked. */

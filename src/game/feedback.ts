@@ -100,8 +100,11 @@ export function gameCanvases(): HTMLCanvasElement[] {
   return Array.from(document.querySelectorAll<HTMLCanvasElement>('canvas.game-canvas'));
 }
 
-/** Install the shortcut and the window. Call once, before the game adds its key listeners. */
-export function createFeedback(sdk: HubSdk): GameFeedback {
+/**
+ * Install the shortcut and the window. Call once, before the game adds its key listeners.
+ * `enabled`: false while N is wanted elsewhere (a binding waiting for its key).
+ */
+export function createFeedback(sdk: HubSdk, enabled: () => boolean = () => true): GameFeedback {
   let hooks: FeedbackGameHooks | null = null;
   const errors = recentErrors(crashGuard, FEEDBACK.recentErrors);
   const handle = installFeedback({
@@ -110,6 +113,7 @@ export function createFeedback(sdk: HubSdk): GameFeedback {
     transport: feedbackTransportFromSdk(sdk),
     doubleTapMs: FEEDBACK.doubleTapMs,
     theme: FEEDBACK_THEME,
+    enabled,
     pause: () => (hooks ? hooks.pause() : false),
     resume: (token) => hooks?.resume(token),
     context: () =>

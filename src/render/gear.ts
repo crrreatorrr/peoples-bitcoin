@@ -434,6 +434,10 @@ export const GEAR: Record<string, GearDef> = {
   item_veto_hammer: { hold: 'melee', build: () => gavel(BLACK, '#b3262e', 1.35, GOLD) },
   item_filibuster_mace: { hold: 'melee', build: () => mace('#3a2a1c', GOLD) },
   // Tools
+  // Lent by the tutors (quests.ts): plain copies of the starter tools.
+  item_loaner_pick: { hold: 'melee', build: () => pickaxe('#a0552b') },
+  item_loaner_donor_list: { hold: 'item', build: () => clipboard('#f4f0e2') },
+  item_loaner_cards: { hold: 'item', build: () => cards('#f4f4f4') },
   item_pick_rusty: { hold: 'melee', build: () => pickaxe('#a0552b') },
   item_pick_steel: { hold: 'melee', build: () => pickaxe(STEEL) },
   item_pick_quantum: { hold: 'melee', build: () => pickaxe('#4fd8ea', true) },

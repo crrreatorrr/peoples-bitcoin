@@ -28,7 +28,15 @@ import { BTN } from './input/padlogic';
 import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
 import { attachMouse } from './input/mouse';
-import { clearSavedGame, loadSavedGame, saveGame, SaveWatch } from './persist';
+import {
+  backupWorthRestoring,
+  clearSavedGame,
+  type LoadResult,
+  loadSavedGame,
+  restoreBackup,
+  saveGame,
+  SaveWatch,
+} from './persist';
 import { dressFor, PLAYER_MODEL } from './render/actors';
 import { THROW_RELEASE_MS } from './render/animate';
 import { OrbitCamera } from './render/camera';
@@ -37,6 +45,7 @@ import { PALETTES } from './render/effects';
 import { dressKeyOf } from './render/entities';
 import { AssetLoader } from './render/loader';
 import { loadZoneModels, zoneModelIds } from './render/zoneAssets';
+import { watchContextLoss } from './render/contextLoss';
 import { eventsToShow } from './game/backlog';
 import { createLowResRenderer, fitToContainer } from './render/lowres';
 import type { PickResult } from './render/picking';
@@ -110,6 +119,8 @@ import { QuestJournal, QuestList } from './ui/quests';
 import { CombatTab, EquipmentTab, SummoningTab } from './ui/tabs';
 import { TerminalWindow } from './ui/terminal';
 import { Tooltip, type TargetKind } from './ui/tooltips';
+import { showTouchNotice } from './ui/touchNotice';
+import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
 
@@ -151,14 +162,17 @@ async function boot(): Promise<void> {
   const bridge = new HubBridge();
   // Read before init redeems the ticket: a hub visit's offline game must never use the device save.
   const visitStarting = hubVisitStarting(HUB_GAME_ID);
-  const feedback = createFeedback(bridge.sdk);
+  // Except while a binding waits for its key: then N must reach that screen, which explains it.
+  let pad: GamepadInput | null = null;
+  const feedback = createFeedback(bridge.sdk, () => !pad?.capturing);
   const crumb = feedback.handle.breadcrumb;
 
   // Controller (and keyboard menu keys) next, so world select can be driven before the game starts.
   // Its buttons and the keyboard's follow the player's bindings (Controller settings).
   const controls = new Controls(controlsStore());
-  const pad = new GamepadInput(controls);
+  pad = new GamepadInput(controls);
   pad.start();
+  showTouchNotice();
 
   // Full-screen menus (the game menu, Controller settings): Esc and B go back through these.
   const overlays = new OverlayStack();
@@ -216,7 +230,9 @@ async function boot(): Promise<void> {
   };
 
   const chat = new Chat($('#chatbox'), PRESIDENT_NAME, (text) => queue({ type: 'chat', text }));
-  if (loaded) greet(chat, loaded.status, saveOwner);
+  // An older save that could not be read once and can be now: Settings offers it back.
+  const oldSave = !online && backupWorthRestoring(content, saveOwner);
+  if (loaded) greet(chat, loaded, saveOwner, oldSave);
   else greetOnline(chat, session!);
   crumb(online ? 'world_join' : 'offline_start', {
     zone: state.zone.id,
@@ -268,8 +284,8 @@ async function boot(): Promise<void> {
     loading.className = 'loading-models';
     loading.textContent = `Loading ${content.zones.get(state.zone.id)?.name ?? 'the world'}...`;
     document.body.append(loading);
-    // A failed download must not stop the game: placeholders stand in until the background
-    // load below retries it (as on a zone change).
+    // A failed or stalled download must not stop the game: placeholders stand in until the
+    // background load below retries it (as on a zone change) or the model lands after all.
     await loadZoneModels(assets, zoneIds);
     loading.remove();
   }
@@ -303,6 +319,28 @@ async function boot(): Promise<void> {
     () => performance.now(),
     (ms) => (clockOffset -= ms),
   );
+  const lostNotice = document.createElement('div');
+  lostNotice.className = `context-lost${online ? ' live' : ''}`;
+  lostNotice.role = 'alert';
+  lostNotice.hidden = true;
+  const lostText = document.createElement('p');
+  lostNotice.append(lostText);
+  document.body.append(lostNotice);
+  watchContextLoss(canvas, {
+    hold: () => (online || frozen ? null : pauseClock.hold()),
+    show: (lost) => {
+      lostNotice.hidden = !lost;
+      // Filled in as it shows, so screen readers announce it.
+      lostText.textContent = !lost
+        ? ''
+        : `The picture was lost and is being restored. ${
+            online ? 'The world goes on meanwhile.' : 'The game is paused until it is back.'
+          } If it does not come back, reload the page.`;
+    },
+    restored: () => {
+      if (pauseClock.paused) renderer.render(view.scene, cam.camera); // the loop draws nothing
+    },
+  });
   const resize = () => {
     fitToContainer(renderer, cam.camera, viewport);
     // Paused, the loop draws nothing: redraw so a resized (cleared) canvas isn't left blank.
@@ -332,9 +370,9 @@ async function boot(): Promise<void> {
   const examine = (text: string) => chat.add(text, 'examine');
 
   /** The inventory slot picked with "Use": the next click uses it on something. */
-  let usingSlot: number | null = null;
-  const useOptions = (infos: EntityInfo[], tile: Tile | null): MenuOption[] => {
-    const slot = usingSlot!;
+  const picked = new UseSelection();
+  const usingSlot = () => picked.slot(state.player.inventory);
+  const useOptions = (slot: number, infos: EntityInfo[], tile: Tile | null): MenuOption[] => {
     const item = state.player.inventory[slot];
     const name = item ? (content.items.get(item.itemId)?.name ?? item.itemId) : '';
     const options: MenuOption[] = infos.map((info) => ({
@@ -343,7 +381,7 @@ async function boot(): Promise<void> {
       target: info.name,
       targetKind: info.kind,
       run: () => {
-        usingSlot = null;
+        picked.clear();
         queue({ type: 'useItem', slot, targetId: info.id });
         cross.show(clickAt.x, clickAt.y, 'action', clockNow());
       },
@@ -352,7 +390,7 @@ async function boot(): Promise<void> {
       options.push({
         action: 'Walk here',
         run: () => {
-          usingSlot = null;
+          picked.clear();
           walk(tile);
         },
       });
@@ -363,9 +401,8 @@ async function boot(): Promise<void> {
   /** OSRS menu order: every entity's actions, Walk here, then each Examine. */
   const menuOptions = (pick: PickResult): MenuOption[] => {
     const infos = pick.entityIds.map(describe).filter((i): i is EntityInfo => i !== null);
-    if (usingSlot !== null && state.player.inventory[usingSlot])
-      return useOptions(infos, pick.tile);
-    usingSlot = null;
+    const slot = usingSlot();
+    if (slot !== null) return useOptions(slot, infos, pick.tile);
     const yours = combatLevel(state.player.skills);
     const options: MenuOption[] = [];
     for (const info of infos) {
@@ -494,10 +531,14 @@ async function boot(): Promise<void> {
   const inventory = new InventoryPanel(content, iconUrl, tooltip, INVENTORY_SIZE, {
     examine: itemExamine,
     drop: (slot) => queue({ type: 'dropItem', slot }),
-    move: (from, to) => queue({ type: 'moveItem', from, to }),
+    move: (from, to) => {
+      picked.moved(from, to);
+      queue({ type: 'moveItem', from, to });
+    },
     use: (slot, kind) => queue({ type: kind, slot }),
-    select: (slot) => (usingSlot = slot),
-    selected: () => usingSlot,
+    select: (slot) =>
+      slot === null ? picked.clear() : picked.select(slot, state.player.inventory),
+    selected: usingSlot,
     deposit: (slot, qty) => queue({ type: 'deposit', slot, qty }),
     sell: (slot, qty) => hub.sell(slot, qty),
     canSell: (itemId) => hub.canSell(itemId),
@@ -527,9 +568,10 @@ async function boot(): Promise<void> {
   const quests = new QuestList(ctx, (questId) => journal.open(questId));
 
   // ── Online: friends, quick-chat, trades, other players' names ─────────────
-  const nameplates = new Nameplates(
-    hudRoot.appendChild(Object.assign(document.createElement('div'), { className: 'nameplates' })),
-  );
+  // First in the HUD, so names pass behind the chat box, the side panel and the windows.
+  const nameplateLayer = Object.assign(document.createElement('div'), { className: 'nameplates' });
+  hudRoot.prepend(nameplateLayer);
+  const nameplates = new Nameplates(nameplateLayer);
   const friends = online
     ? new FriendsPanel(
         (op) => online.sendSocial(op),
@@ -604,8 +646,8 @@ async function boot(): Promise<void> {
     else if (action === 'Message') {
       chat.input.value = pmCommandFor(name);
       chat.input.focus();
-    } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name });
-    else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name });
+    } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name, id: info.id });
+    else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name, id: info.id });
   };
 
   // Top: Combat, Skills, Quests, Inventory. Bottom: Equipment, Summoning, Settings.
@@ -704,6 +746,17 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
+              restoreSave: oldSave
+                ? () => {
+                    resetting = true; // or leaving would save this game over the restored one
+                    if (restoreBackup(content, saveOwner)) return location.reload();
+                    resetting = false;
+                    chat.add(
+                      'The older save could not be restored. Nothing was changed.',
+                      'warning',
+                    );
+                  }
+                : undefined,
             },
           ),
         ),
@@ -762,6 +815,10 @@ async function boot(): Promise<void> {
     active: () => !overlays.isOpen,
   });
   let hover: { x: number; y: number } | null = null;
+  // Text about the tab just left; over the world, the next frames keep their own up to date.
+  sidePanel.onLeaveTab = () => {
+    if (!hover) tooltip.hide();
+  };
 
   attachMouse(canvas, {
     onPress: () => {
@@ -825,10 +882,11 @@ async function boot(): Promise<void> {
     // One Escape, one sound: a closing window plays its close sound, so the switch back to the
     // inventory tab is then silent; with no window open the tab switch keeps its click.
     const closing = windowOpen();
-    usingSlot = null;
+    picked.clear();
     bank.close();
     terminal.close();
     exchange.close();
+    tradeWindow?.close();
     buildWindow.close();
     guide.close();
     journal.close();
@@ -860,7 +918,7 @@ async function boot(): Promise<void> {
       case 'escape': {
         // In browser full screen this Esc leaves full screen; the game does nothing with it.
         if (escapeLeavesFullscreen(document) || frozen) return;
-        const busy = usingSlot !== null || windowOpen() || sidePanel.currentId !== 'inventory';
+        const busy = usingSlot() !== null || windowOpen() || sidePanel.currentId !== 'inventory';
         escapeAll();
         // Nothing left to close: Esc opens the game menu.
         if (!busy) pauseMenu.open();
@@ -1006,7 +1064,8 @@ async function boot(): Promise<void> {
     const def = npc ? content.npcs.get(npc.defId) : undefined;
     const line = d.lines[d.line];
     if (!def || line === undefined) return null;
-    const key = `${d.npcId}:${d.lines.length}:${d.line}`;
+    // With the line itself: a new conversation can have as many lines as the last one.
+    const key = `${d.npcId}:${d.lines.length}:${d.line}:${JSON.stringify(line)}`;
     if (typeof line === 'string') {
       return { key, speaker: def.name, text: line, portrait: heads.url(def.model) };
     }
@@ -1246,6 +1305,7 @@ async function boot(): Promise<void> {
 
   // ── Main loop: fixed 600 ms ticks (local or the server's), rendering every frame ──
   let lastFrameAt = clockNow();
+  let lateCheckAt = 0;
   // Returns whether the frame counts as good for the crash guard: offline, only a frame in which a
   // tick ran cleanly does, so a tick that always throws (one frame in ~36) still trips the panel.
   const step = (now: number): boolean => {
@@ -1339,6 +1399,11 @@ async function boot(): Promise<void> {
       }),
     );
 
+    // A stalled download may hold up `ensureAll` for good: swap in what did land.
+    if (now - lateCheckAt > UI.lateModelsMs) {
+      lateCheckAt = now;
+      if (assets.hasLate) rebuildForModels();
+    }
     hud.update(state);
     minimap.draw({
       playerX: view.entities.playerPosition.x,
@@ -1350,6 +1415,7 @@ async function boot(): Promise<void> {
       destination: pendingDestination ?? p.path.at(-1) ?? null,
     });
     dialogue.update(currentDialogue());
+    if (driver.settled()) dialogue.settle();
     bank.update(p.interface?.kind === 'bank', p.bank);
     terminal.update(
       p.interface?.kind === 'terminal' ? p.interface.shopId : null,
@@ -1549,6 +1615,8 @@ function showKick(reason: string, menu: { hub(): void; controls(): void }): void
   box.className = 'world-select menu-screen kicked';
   const panel = document.createElement('div');
   panel.className = 'panel';
+  box.role = 'alertdialog';
+  box.ariaModal = 'true';
   const text = document.createElement('p');
   text.textContent = KICK_TEXT[reason] ?? `Disconnected (${reason}).`;
   const options = document.createElement('div');
@@ -1559,6 +1627,7 @@ function showKick(reason: string, menu: { hub(): void; controls(): void }): void
   );
   panel.append(text, options);
   box.append(panel);
+  box.ariaLabel = text.textContent;
   document.body.append(box);
 }
 
@@ -1573,10 +1642,16 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
 const UNSAVED_VISIT =
   'The hub did not answer, so this game is not being saved. Return to the hub to play your own save.';
 
-function greet(chat: Chat, status: 'loaded' | 'none' | 'unreadable', owner: SaveOwner): void {
+const OLD_SAVE = 'An older save with more progress was found. Settings can restore it.';
+
+function greet(chat: Chat, load: LoadResult, owner: SaveOwner, oldSave: boolean): void {
+  const { status } = load;
   if (owner.kind === 'pending') chat.add(UNSAVED_VISIT, 'warning');
   if (status === 'loaded') {
     chat.add(`Welcome back, ${PRESIDENT_NAME}. Your progress has been restored.`);
+    if (load.restored)
+      chat.add('Your last save could not be read, so an older one was loaded.', 'warning');
+    if (oldSave) chat.add(OLD_SAVE, 'warning');
     return;
   }
   if (status === 'unreadable') {
@@ -1585,6 +1660,7 @@ function greet(chat: Chat, status: 'loaded' | 'none' | 'unreadable', owner: Save
       'warning',
     );
   }
+  if (oldSave) chat.add(OLD_SAVE, 'warning');
   chat.add(PARODY_NOTICE, 'examine');
   chat.add(`Welcome to The Treasury, ${PRESIDENT_NAME}.`);
   chat.add(

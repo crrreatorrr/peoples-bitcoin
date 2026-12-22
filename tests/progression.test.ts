@@ -254,6 +254,10 @@ describe('Bunker Down and Construction', () => {
     );
     expect(messages(events)).toContain('Quest started: Bunker Down');
     expect(state.player.quests.quest_bunker.complete).toBe(false);
+    // The first talk is the briefing; the materials change hands at the next one (CON-2).
+    expect(countItem(state.player.inventory, 'item_scrap_hash')).toBe(10);
+    state.player.dialogue = null;
+    runUntil(state, ctx, () => state.player.dialogue !== null, talkTo('npc_contractor')(state));
     beatInspector(state, ctx);
     state.player.dialogue = null;
     runUntil(state, ctx, () => state.player.dialogue !== null, talkTo('npc_contractor')(state));

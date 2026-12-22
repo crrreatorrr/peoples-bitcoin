@@ -9,7 +9,7 @@ import type { Content } from '../sim/content';
 import type { InventorySlot, Quantity } from '../sim/state';
 import type { MenuOption } from './contextmenu';
 import { qtyBadge } from './format';
-import type { Tooltip } from './tooltips';
+import type { Tooltip, TooltipContent } from './tooltips';
 
 export interface BankHandlers {
   /** `itemId` guards against the bank shifting before the click is handled. */
@@ -32,6 +32,9 @@ export class BankWindow {
   private quantity: Quantity = 1;
   /** Hide immediately on close, without waiting for the tick to confirm. */
   private closing = false;
+  /** The slot under the mouse, where the mouse is, and the tooltip shown for it. */
+  private hovered = { index: -1, x: 0, y: 0 };
+  private tip: TooltipContent | null = null;
 
   constructor(
     root: HTMLElement,
@@ -42,6 +45,8 @@ export class BankWindow {
   ) {
     this.el.className = 'bank panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
+    this.el.ariaLabel = 'The Treasury Bank';
 
     const header = document.createElement('div');
     header.className = 'window-header';
@@ -98,17 +103,8 @@ export class BankWindow {
     this.grid.addEventListener('mousemove', (e) => {
       const index = this.indexOf(e);
       if (index === null) return this.tooltip.hide();
-      const name = this.nameOf(this.items[index].itemId);
-      this.tooltip.show(
-        {
-          action: `Withdraw-${qtyLabel(this.quantity)}`,
-          target: name,
-          targetKind: 'item',
-          moreOptions: QUANTITIES.length,
-        },
-        e.clientX,
-        e.clientY,
-      );
+      this.hovered = { index, x: e.clientX, y: e.clientY };
+      this.showTip();
     });
     this.grid.addEventListener('mouseleave', () => this.tooltip.hide());
 
@@ -157,7 +153,10 @@ export class BankWindow {
   update(open: boolean, bank: InventorySlot[]): void {
     if (!open) this.closing = false;
     this.el.hidden = !open || this.closing;
-    if (this.el.hidden) return;
+    if (this.el.hidden) {
+      if (this.tooltip.isShowing(this.tip)) this.tooltip.hide();
+      return;
+    }
     const key = JSON.stringify(bank);
     if (key === this.key) return;
     this.key = key;
@@ -176,6 +175,20 @@ export class BankWindow {
         return slot;
       }),
     );
+    if (!this.tooltip.isShowing(this.tip)) return;
+    if (bank[this.hovered.index]) this.showTip();
+    else this.tooltip.hide();
+  }
+
+  private showTip(): void {
+    const { index, x, y } = this.hovered;
+    this.tip = {
+      action: `Withdraw-${qtyLabel(this.quantity)}`,
+      target: this.nameOf(this.items[index].itemId),
+      targetKind: 'item',
+      moreOptions: QUANTITIES.length,
+    };
+    this.tooltip.show(this.tip, x, y);
   }
 
   private indexOf(e: MouseEvent): number | null {

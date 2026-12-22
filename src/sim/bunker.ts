@@ -7,8 +7,8 @@
  */
 import { SUMMONING, TERMINAL_SHOP_ID, TICK_MS } from '../config/balance';
 import type { Content } from './content';
-import { giveItem } from './ground';
-import { bestTool, countItem, removeItem } from './inventory';
+import { giveItem, giveOrBank } from './ground';
+import { bestTool, canAdd, countItem, freeSlotCount, removeItem } from './inventory';
 import { progressQuests } from './quests';
 import { SALE_HOLD_MESSAGE, spareUnits } from './saleHold';
 import type { BuildOption, ObjectDef } from './schemas';
@@ -74,6 +74,24 @@ export function buildProblem(
   return null;
 }
 
+/**
+ * What a production station holds, and how many ticks have counted toward its next batch.
+ * A full station has stopped counting.
+ */
+function production(
+  state: GameState,
+  key: string,
+  p: NonNullable<BuildOption['produce']>,
+): { qty: number; progress: number } {
+  const collected = state.player.collected;
+  // A collect tick ahead of now came from another clock (online, a world's tick restarts at 0
+  // on every boot, and offline saves brought online carry their own): start counting again.
+  if ((collected[key] ?? state.tick) > state.tick) collected[key] = state.tick;
+  const since = state.tick - (collected[key] ?? state.tick);
+  const batches = Math.min(Math.floor(since / p.everyTicks), Math.ceil(p.cap / p.qty));
+  return { qty: Math.min(p.cap, batches * p.qty), progress: since % p.everyTicks };
+}
+
 export function build(
   state: GameState,
   ctx: SimContext,
@@ -91,6 +109,14 @@ export function build(
   }
   for (const m of option.materials) removeItem(state.player.inventory, m.item, m.qty);
   const key = hotspotKey(state.zone.id, obj);
+  // Whatever the old station had made comes with you: rebuilding used to throw it away (SIM-13).
+  const old = builtOption(state, def, obj)?.produce;
+  const stock = old ? production(state, key, old).qty : 0;
+  if (old && stock > 0) {
+    giveOrBank(state, ctx, old.item, stock, events);
+    const name = ctx.content.items.get(old.item)?.name ?? old.item;
+    events.push({ type: 'message', kind: 'game', text: `You collect ${stock} × ${name}.` });
+  }
   state.player.bunker[key] = option.id;
   state.player.collected[key] = state.tick;
   events.push({ type: 'message', kind: 'game', text: `You build the ${option.name}.` });
@@ -135,21 +161,29 @@ export function useStation(
     case 'produce': {
       const p = option.produce!;
       const key = hotspotKey(state.zone.id, obj);
-      // A collect tick ahead of now came from another clock (online, a world's tick restarts at 0
-      // on every boot, and offline saves brought online carry their own): start counting again.
-      if ((player.collected[key] ?? state.tick) > state.tick) player.collected[key] = state.tick;
-      const since = state.tick - (player.collected[key] ?? state.tick);
-      const batches = Math.min(Math.floor(since / p.everyTicks), Math.ceil(p.cap / p.qty));
-      const qty = Math.min(p.cap, batches * p.qty);
+      const { qty, progress } = production(state, key, p);
       if (qty === 0) {
-        say(
-          `Nothing to collect yet. Check back in ${p.everyTicks - (since % p.everyTicks)} ticks.`,
-        );
+        say(`Nothing to collect yet. Check back in ${p.everyTicks - progress} ticks.`);
         return;
       }
-      player.collected[key] = state.tick;
-      giveItem(state, ctx, p.item, qty, events);
-      say(`You collect ${qty} × ${ctx.content.items.get(p.item)?.name ?? p.item}.`);
+      // Only what fits comes out; the rest stays in the station (SIM-2). Unstackable products
+      // come one per batch, so whole batches stay behind.
+      const item = ctx.content.items.get(p.item);
+      const taken = item?.stackable
+        ? canAdd(player.inventory, item)
+          ? qty
+          : 0
+        : Math.min(qty, freeSlotCount(player.inventory));
+      if (taken === 0) {
+        say("You don't have enough inventory space to hold that.");
+        return;
+      }
+      const left = qty - taken;
+      player.collected[key] = state.tick - Math.ceil(left / p.qty) * p.everyTicks;
+      giveItem(state, ctx, p.item, taken, events);
+      say(
+        `You collect ${taken} × ${item?.name ?? p.item}.${left > 0 ? ` ${left} more won't fit.` : ''}`,
+      );
       break;
     }
   }
@@ -172,6 +206,9 @@ export function hasRespawnBed(bunker: Record<string, string>, content: Content):
  * Online, every world counts its own ticks, so a character moving to a world with a later tick
  * would find all of the gap elapsed (PB-005). Keeps the ticks that had passed at save time, plus
  * the wall time since the save (`savedAtMs`), never less than zero.
+ *
+ * The other saved ticks move the same way: item recharges count the time away too, while drink
+ * boosts and a teleport in progress go on with what they had left (SIM-9).
  */
 export function rebaseProduction(
   player: PlayerState,
@@ -184,4 +221,9 @@ export function rebaseProduction(
   for (const [key, at] of Object.entries(player.collected)) {
     player.collected[key] = nowTick - (Math.max(0, savedTick - at) + away);
   }
+  for (const [itemId, ready] of Object.entries(player.cooldowns)) {
+    player.cooldowns[itemId] = nowTick + Math.max(0, ready - savedTick - away);
+  }
+  for (const boost of Object.values(player.boosts)) boost.until += nowTick - savedTick;
+  if (player.teleport) player.teleport.at += nowTick - savedTick;
 }

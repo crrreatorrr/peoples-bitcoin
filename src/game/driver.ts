@@ -18,6 +18,8 @@ export interface GameDriver {
   advance(now: number): SimEvent[][];
   /** The error from the tick that threw during the last `advance`, once; null if none did. */
   takeFailure(): { error: unknown } | null;
+  /** Whether every queued intent has been through a tick that `advance` has returned. */
+  settled(): boolean;
   /** Progress through the current tick, 0..1, for render interpolation. */
   alpha(now: number): number;
 }
@@ -48,14 +50,15 @@ export class LocalDriver implements GameDriver {
     const out: SimEvent[][] = [];
     while (now - this.lastTickAt >= TICK_MS) {
       this.lastTickAt += TICK_MS;
-      const intents = this.pending;
+      const { intents, reached } = counted(this.pending);
       this.pending = [];
       try {
         out.push(runTick(this.state, this.ctx, intents));
       } catch (error) {
-        // The failed tick's slot is spent (it is not rerun on half-applied state), but its intents
-        // go to the next tick, and the ticks that ran before it keep their events.
-        this.pending = intents.concat(this.pending);
+        // The failed tick's slot is spent (it is not rerun on half-applied state), but the intents
+        // it had not reached go to the next tick, and the ticks that ran before it keep their
+        // events. One it did reach may have worked, so it never runs twice (a purchase, a drop).
+        this.pending = intents.slice(reached()).concat(this.pending);
         this.failure = { error };
         break;
       }
@@ -69,7 +72,26 @@ export class LocalDriver implements GameDriver {
     return f;
   }
 
+  settled(): boolean {
+    return this.pending.length === 0;
+  }
+
   alpha(now: number): number {
     return (now - this.lastTickAt) / TICK_MS;
   }
+}
+
+/** The intents of a tick, and how many of them the sim's loop has started on. */
+function counted(list: Intent[]): { intents: Intent[]; reached(): number } {
+  let started = 0;
+  const intents = [...list];
+  Object.defineProperty(intents, Symbol.iterator, {
+    value: function* () {
+      for (let i = 0; i < intents.length; i++) {
+        started = i + 1;
+        yield intents[i];
+      }
+    },
+  });
+  return { intents, reached: () => started };
 }

@@ -730,7 +730,7 @@
   {
     "id": "obj_academy_sign",
     "name": "Academy Sign",
-    "examine": "MOONWARD ACADEMY OF APPLIED WIZARDRY. Students: no duelling in the halls. Or the library. Or near the lake.",
+    "examine": "MOONWARD ACADEMY OF APPLIED WIZARDRY. Students: no dueling in the halls. Or the library. Or near the lake.",
     "model": "sign_academy",
     "actions": [],
     "blocks": true,

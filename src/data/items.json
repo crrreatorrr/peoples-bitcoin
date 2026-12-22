@@ -2165,5 +2165,44 @@
     "stackable": false,
     "model": "icon_space_goggles",
     "value": 0
+  },
+  {
+    "id": "item_loaner_pick",
+    "name": "Loaner Hash Pick",
+    "examine": "Property of Sysadmin Opal. It says so on the handle. Twice.",
+    "stackable": false,
+    "model": "icon_pick_rusty",
+    "value": 0,
+    "requires": [{ "skill": "mining", "level": 1 }],
+    "tool": { "skill": "mining", "tier": 1, "bonus": 0 }
+  },
+  {
+    "id": "item_loaner_donor_list",
+    "name": "Loaner Donor List",
+    "examine": "A photocopy. Every appetizer is smudged.",
+    "stackable": false,
+    "model": "icon_donor_list",
+    "value": 0,
+    "requires": [{ "skill": "fundraising", "level": 1 }],
+    "tool": { "skill": "fundraising", "tier": 1, "bonus": 0 }
+  },
+  {
+    "id": "item_loaner_cards",
+    "name": "Loaner Business Cards",
+    "examine": "Somebody else's name, crossed out.",
+    "stackable": false,
+    "model": "icon_business_cards",
+    "value": 0,
+    "requires": [{ "skill": "lobbying", "level": 1 }],
+    "tool": { "skill": "lobbying", "tier": 1, "bonus": 0 }
+  },
+  {
+    "id": "contract_loaner_recruit",
+    "name": "Loaner Recruit Contract",
+    "examine": "One summon, no resale. Handler Creed kept the carbon copy.",
+    "stackable": false,
+    "model": "icon_contract_recruit",
+    "value": 0,
+    "summon": { "sproto": "sp_recruit" }
   }
 ]

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — QA fixes (2026-12-21)
+
+- Online: chat with `$'` no longer breaks other players' frames. A character can no longer be live in
+  two worlds. A failed or stale save no longer closes a world, loses progress or duplicates items.
+  A hub sale or purchase without an answer is settled with its own key instead of being repeated.
+- Trading works with the mouse: the window takes clicks, Esc declines, and slow presses count.
+- Chat: ordinary sentences are no longer blocked, more disguised links and slurs are, and a mistyped
+  private message is never said in public.
+- Combat: enemies fight back against Sprotos and cannon splash; Sprotos let go of a target you leave
+  behind; XP counts damage dealt, not overkill; Rally always helps.
+- Quests: briefings always show first, rewards that don't fit go to the bank, steps count only the
+  right item or place, and tutors lend a copy of a lost starter tool.
+- Saves: recharges, boosts and a teleport in progress survive a reload; an unreadable save is never
+  overwritten, and an older readable one can be restored from Settings.
+- Interface: readable dialogue on narrow screens, a message when the picture is lost, the game starts
+  when a model download stalls, tooltips and windows no longer linger, and screen-reader roles.
+- Touch-only devices get a short note that a mouse and keyboard or a controller works best.
+- New art no longer changes the sim version, so it can't lock players out of a world.
+
 ## Unreleased — Audio: generation backlog, batch 2 (2026-12-14)
 
 - The last 19 SFX: the sludge sizzle; crowd chant, clock tick and Captain zoom boss loops; pending,

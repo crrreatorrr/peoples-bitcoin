@@ -16,6 +16,7 @@ import {
   inAttackRange,
   maxHit,
   pathToward,
+  provoke,
   rollDamage,
 } from './combat';
 import { damageAfterWeakness } from './weakness';
@@ -156,16 +157,23 @@ export function useSpecial(state: GameState, ctx: SimContext, events: SimEvent[]
   const sdef = sproto && ctx.content.sprotos.get(sproto.defId);
   if (!sproto || !sdef) return;
   const sp = sdef.special;
-  if (player.summoning.points < sp.cost) {
-    events.push({
-      type: 'message',
-      kind: 'game',
-      text: `${sp.name} needs ${sp.cost} Summoning points.`,
-    });
-    return;
-  }
-  player.summoning.points -= sp.cost;
+  const refuse = (text: string): void => {
+    events.push({ type: 'message', kind: 'game', text });
+  };
+  if (player.summoning.points < sp.cost)
+    return refuse(`${sp.name} needs ${sp.cost} Summoning points.`);
   const target = enemyById(state, ctx, sproto.target ?? player.action?.targetId);
+  const tauntable = state.zone.enemies.filter(
+    (e) => e.respawnAt === null && e.target === state.selfId && chebyshev(e, sproto) <= TAUNT_RANGE,
+  );
+  // Points are only spent when the special has something to act on.
+  if (sp.kind === 'heal' && player.hp >= maxHp(player))
+    return refuse("You're already at full health.");
+  if (sp.kind === 'taunt' && tauntable.length === 0)
+    return refuse('Nothing nearby is attacking you.');
+  if (sp.kind === 'headshot' && sproto.headshot) return refuse(`${sp.name} is already lined up.`);
+  if (sp.kind === 'suppress' && !target) return refuse(`Your ${sdef.name} has no target.`);
+  player.summoning.points -= sp.cost;
   switch (sp.kind) {
     case 'rally':
       player.rally = { untilTick: state.tick + sp.ticks, pct: sp.value };
@@ -174,15 +182,9 @@ export function useSpecial(state: GameState, ctx: SimContext, events: SimEvent[]
       player.hp = Math.min(maxHp(player), player.hp + sp.value);
       break;
     case 'taunt':
-      for (const e of state.zone.enemies) {
-        if (
-          e.respawnAt === null &&
-          e.target === state.selfId &&
-          chebyshev(e, sproto) <= TAUNT_RANGE
-        ) {
-          e.target = state.sprotoId;
-          e.tauntedUntil = state.tick + sp.ticks;
-        }
+      for (const e of tauntable) {
+        e.target = state.sprotoId;
+        e.tauntedUntil = state.tick + sp.ticks;
       }
       break;
     case 'headshot':
@@ -217,6 +219,7 @@ export function stepSproto(state: GameState, ctx: SimContext, events: SimEvent[]
 
   if (
     sdef.heals &&
+    player.dyingUntil === null && // a heal mid-fall would undo the death in a save (SIM-1)
     state.tick >= sproto.nextHealTick &&
     player.hp < maxHp(player) * sdef.heals.belowPct
   ) {
@@ -225,13 +228,21 @@ export function stepSproto(state: GameState, ctx: SimContext, events: SimEvent[]
     events.push({ type: 'message', kind: 'game', text: `Your ${sdef.name} patches you up.` });
   }
 
-  // ASSIST > DEFEND > FOLLOW.
+  // ASSIST > DEFEND > the fight it is already in > FOLLOW. A target the player has left behind is
+  // let go (DESIGN.md §9 RETURN), or the Sproto would run back to it forever.
   const assist =
     player.action?.action === 'Attack' ? enemyById(state, ctx, player.action.targetId) : null;
+  const near = (e: EnemyInstance | null) =>
+    e !== null && chebyshev(e, player.pos) <= CATCH_UP_DISTANCE;
+  const last = enemyById(state, ctx, sproto.target);
+  const current = near(last) ? last : null;
   const defend =
-    state.zone.enemies.find((e) => e.respawnAt === null && e.target === state.selfId) ?? null;
-  const current = enemyById(state, ctx, sproto.target);
-  const target = sdef.heals ? null : (assist ?? current ?? defend);
+    current?.target === state.selfId
+      ? current
+      : (state.zone.enemies.find(
+          (e) => e.respawnAt === null && e.target === state.selfId && near(e),
+        ) ?? null);
+  const target = sdef.heals ? null : (assist ?? defend ?? current);
   sproto.target = target?.id ?? null;
 
   const grid = gridOf(state, ctx);
@@ -271,10 +282,11 @@ export function stepSproto(state: GameState, ctx: SimContext, events: SimEvent[]
     targetId: target.id,
     style: reach.style,
   });
-  if (target.target === null) target.target = state.sprotoId;
-  if (damage > 0) {
+  provoke(state, ctx, target, state.sprotoId);
+  const dealt = Math.min(target.hp, damage); // no XP for overkill
+  if (dealt > 0) {
     const name = ctx.content.skills.get('summoning')?.name ?? 'Summoning';
-    grantXp(player, 'summoning', name, damage * SUMMONING.xpPerDamage, events);
+    grantXp(player, 'summoning', name, dealt * SUMMONING.xpPerDamage, events);
   }
   damageEnemy(state, ctx, target, damage, events);
 }

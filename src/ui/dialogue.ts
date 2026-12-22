@@ -35,6 +35,10 @@ export class DialogueBox {
   private unreadText = '';
   private nextPageText = '';
   private waiting = false;
+  /** The whole line showing, to start it again (`settle`). */
+  private fullText = '';
+  /** What screen readers are told: the box itself is re-measured text, too noisy to announce. */
+  private readonly live = document.createElement('div');
   /** performance.now() when the box last closed (number keys pressed just after it stay out of chat). */
   closedAt = -Infinity;
 
@@ -56,7 +60,10 @@ export class DialogueBox {
     this.el.addEventListener('click', () => {
       if (this.options === 0) this.continue();
     });
-    host.append(this.el);
+    this.live.className = 'sr-only';
+    this.live.ariaLive = 'polite';
+    this.live.ariaAtomic = 'true';
+    host.append(this.el, this.live);
 
     const reflow = () => {
       if (this.canContinue && !this.waiting) this.showPage();
@@ -108,6 +115,19 @@ export class DialogueBox {
     this.onContinue();
   }
 
+  /**
+   * Every press has been through a tick (call after `update`). If the box still waits, that tick
+   * left the same line showing (Continue and a new Talk-to landed together): take input again.
+   */
+  settle(): void {
+    if (!this.isOpen || !this.waiting) return;
+    this.waiting = false;
+    this.el.classList.remove('waiting');
+    if (this.options > 0) return;
+    this.unreadText = this.fullText;
+    this.showPage();
+  }
+
   update(line: DialogueLine | null): void {
     const key = line?.key ?? '';
     if (key === this.key) return;
@@ -120,6 +140,7 @@ export class DialogueBox {
     if (!line && this.isOpen) this.closedAt = performance.now();
     this.el.hidden = !line;
     if (!line) {
+      this.live.textContent = '';
       if (wasOpen && !answered) uiSound('ui.dlg_close');
       return;
     }
@@ -147,15 +168,24 @@ export class DialogueBox {
     );
     if (this.options > 0) {
       this.speaker.textContent = 'Select an Option';
+      const choices = (line.options ?? []).map((text, i) => `${i + 1}. ${text}`);
+      this.live.textContent = `Select an Option: ${choices.join(' ')}`;
       return;
     }
     this.speaker.textContent = line.speaker;
-    this.unreadText = line.text.trim().replace(/\s+/g, ' ');
+    this.fullText = line.text.trim().replace(/\s+/g, ' ');
+    this.unreadText = this.fullText;
     this.showPage();
   }
 
   /** Fits the current page in the text row, leaving the rest for the next press. */
   private showPage(): void {
+    this.fitPage();
+    const said = `${this.speaker.textContent}: ${this.text.textContent}`;
+    if (this.live.textContent !== said) this.live.textContent = said;
+  }
+
+  private fitPage(): void {
     const fits = (text: string) => {
       this.text.textContent = text;
       return this.text.scrollHeight <= this.text.clientHeight;
