@@ -1,0 +1,28 @@
+/* Taps fall through the note to the game; only its button takes them. */
+.touch-notice {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: 50%;
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  padding: 4px 6px 4px 10px;
+  transform: translateX(-50%);
+  border: 2px solid var(--edge-light);
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 16px/1.1 var(--font-body);
+  pointer-events: none;
+}
+.touch-notice button {
+  min-width: 44px;
+  min-height: 36px;
+  border: 2px solid var(--edge-light);
+  background: var(--stone);
+  color: var(--gold);
+  font: inherit;
+  pointer-events: auto;
+}

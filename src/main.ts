@@ -119,6 +119,7 @@ import { QuestJournal, QuestList } from './ui/quests';
 import { CombatTab, EquipmentTab, SummoningTab } from './ui/tabs';
 import { TerminalWindow } from './ui/terminal';
 import { Tooltip, type TargetKind } from './ui/tooltips';
+import { showTouchNotice } from './ui/touchNotice';
 import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
@@ -171,6 +172,7 @@ async function boot(): Promise<void> {
   const controls = new Controls(controlsStore());
   pad = new GamepadInput(controls);
   pad.start();
+  showTouchNotice();
 
   // Full-screen menus (the game menu, Controller settings): Esc and B go back through these.
   const overlays = new OverlayStack();
