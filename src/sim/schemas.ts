@@ -445,12 +445,18 @@ export const QuestTriggerSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('deliver'), npc: Id, items: z.array(StackSchema) }),
   z.object({ type: z.literal('obtain'), item: Id }),
   z.object({ type: z.literal('xp'), skill: Id }),
-  z.object({ type: z.literal('sell') }),
+  /** `zone` (sell, kill, summon): only counts there. */
+  z.object({ type: z.literal('sell'), zone: Id.optional() }),
   z.object({ type: z.literal('buy'), item: Id.optional() }),
-  z.object({ type: z.literal('equip'), slot: EquipSlotSchema.optional() }),
-  z.object({ type: z.literal('kill'), enemy: Id.optional() }),
+  /** `wear`: done once all of these are worn together, whichever went on last. */
+  z.object({
+    type: z.literal('equip'),
+    slot: EquipSlotSchema.optional(),
+    wear: z.array(Id).min(1).optional(),
+  }),
+  z.object({ type: z.literal('kill'), enemy: Id.optional(), zone: Id.optional() }),
   z.object({ type: z.literal('eat') }),
-  z.object({ type: z.literal('summon') }),
+  z.object({ type: z.literal('summon'), zone: Id.optional() }),
   z.object({ type: z.literal('deposit') }),
   z.object({ type: z.literal('enterZone'), zone: Id }),
   z.object({ type: z.literal('build') }),
@@ -491,6 +497,8 @@ export const QuestDefSchema = z.object({
         .object({ npc: Id.optional(), object: Id.optional(), enemy: Id.optional() })
         .default({}),
       reward: RewardSchema.optional(),
+      /** While this step is open, `npc` lends `item` (worth 0) to a player who lost the real one. */
+      loan: z.object({ npc: Id, item: Id }).optional(),
       /** Extra reward depending on which dialogue choice completed the step. */
       choiceRewards: z.record(Id, RewardSchema).default({}),
     }),

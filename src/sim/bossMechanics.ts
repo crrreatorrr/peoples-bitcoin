@@ -13,12 +13,13 @@
  * ordinary combat rolls.
  */
 import { BOSSES, CHAT } from '../config/balance';
-import { COIN_SYMBOL, COIN_SYMBOL_WRONG } from '../config/branding';
+import { COIN_SYMBOL, COIN_SYMBOL_WRONG, COIN_TICKER, COIN_TICKER_WRONG } from '../config/branding';
 import { directStep, isWalkable } from './grid';
 import { nextInt } from './rng';
 import type { EnemyDef } from './schemas';
 import {
   gridOf,
+  PLAYER_ID,
   type EnemyInstance,
   type GameState,
   type SimContext,
@@ -140,19 +141,23 @@ function stepHeckle(
   enemy.nextMechanicTick = tick + cfg.everyTicks;
   enemy.shout = { until: tick + cfg.answerTicks, pid: view.pid, answered: false };
   say(enemy, def, tick, `SAY IT WITH ME: ${COIN_SYMBOL_WRONG}! ${COIN_SYMBOL_WRONG}!`, events);
+  // Offline there is no quick-chat to offer (CON-7).
+  const quick = view.pid === PLAYER_ID ? '' : ' Quick-chat works too.';
   warn(
     events,
-    `${def.name} shouts the wrong name! Say the right one in chat (${COIN_SYMBOL}), or use quick-chat.`,
+    `${def.name} shouts the wrong name! Say the right one in chat (${COIN_SYMBOL}) or just say ${COIN_TICKER}.${quick}`,
   );
 }
 
 /** Whether a chat line names the coin correctly (or flatly denies the wrong name). */
 export function namesTheCoin(text: string): boolean {
-  const right = COIN_SYMBOL.replace('$', '').toLowerCase();
-  const wrong = COIN_SYMBOL_WRONG.replace('$', '').toLowerCase();
+  const plain = (name: string) => name.replace('$', '').toLowerCase();
   const lower = text.toLowerCase();
-  if (lower.includes(right)) return true;
-  return new RegExp(`\\bnot \\$?${wrong}\\b`).test(lower);
+  if (lower.includes(plain(COIN_SYMBOL))) return true;
+  // The story calls it Tickets, so that is just as right (CON-1).
+  if (new RegExp(`\\b${plain(COIN_TICKER)}\\b`).test(lower)) return true;
+  const wrong = `${plain(COIN_SYMBOL_WRONG)}|${plain(COIN_TICKER_WRONG)}`;
+  return new RegExp(`\\bnot \\$?(${wrong})\\b`).test(lower);
 }
 
 /**

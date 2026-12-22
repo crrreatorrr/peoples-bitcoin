@@ -329,8 +329,26 @@ function checkReferences(c: Content, problems: string[]): void {
       if (t.type === 'xp') skill(where, t.skill);
       if (t.type === 'kill' && t.enemy && !c.enemies.has(t.enemy))
         problems.push(`${where}: unknown enemy '${t.enemy}'`);
-      if (t.type === 'enterZone' && !c.zones.has(t.zone))
+      if ('zone' in t && t.zone && !c.zones.has(t.zone))
         problems.push(`${where}: unknown zone '${t.zone}'`);
+      if (t.type === 'kill' && t.enemy && t.zone) {
+        const { enemy, zone } = t;
+        if (!c.zones.get(zone)?.enemies.some((e) => e.enemyId === enemy))
+          problems.push(`${where}: no '${enemy}' in '${zone}'`);
+      }
+      if (t.type === 'equip') {
+        for (const id of t.wear ?? []) {
+          item(where, id);
+          if (!c.items.get(id)?.equip) problems.push(`${where}: '${id}' can't be worn`);
+        }
+      }
+      if (step.loan) {
+        item(where, step.loan.item);
+        if (!c.npcs.has(step.loan.npc)) problems.push(`${where}: unknown npc '${step.loan.npc}'`);
+        // Anything with a value could be sold and borrowed again for Tickets.
+        if (c.items.get(step.loan.item)?.value !== 0)
+          problems.push(`${where}: a lent item must be worth 0`);
+      }
       if (step.hint.npc && !c.npcs.has(step.hint.npc)) problems.push(`${where}: unknown hint npc`);
       if (step.hint.object && !c.objects.has(step.hint.object))
         problems.push(`${where}: unknown hint object`);

@@ -1,5 +1,5 @@
 {
-  "_about": "Server chat filter seed list (DESIGN.md \u00a70 rule 4: no slurs). Entries are matched after folding case, accents, leetspeak, separators and repeated letters. 'slurs' always block a message. 'words' block only as a whole word, for short tokens that sit inside innocent words. 'profanity' is masked on the client when the profanity setting is on, never blocked. 'reserved' names can't be used as a nameplate. The owner may extend any list.",
+  "_about": "Server chat filter seed list (DESIGN.md \u00a70 rule 4: no slurs). Entries are matched after folding case, accents, leetspeak, separators and repeated letters. 'slurs' always block a message. 'words' block only as a whole word, for short tokens that sit inside innocent words. 'profanity' is masked on the client when the profanity setting is on, never blocked. 'reserved' names can't be used as a nameplate. 'innocent' phrases spell a slur once their spaces are gone, and are let through as written. The owner may extend any list.",
   "slurs": [
     "nigger",
     "nigga",
@@ -25,6 +25,7 @@
     "siegheil",
     "gasthejews"
   ],
+  "innocent": ["go ok", "go o k", "is she male"],
   "words": [
     "fag",
     "spic",
