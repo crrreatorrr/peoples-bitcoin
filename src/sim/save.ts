@@ -3,13 +3,17 @@
  * GameState. Transient data (paths, current action, open interfaces, ground
  * items, enemies, NPC positions, the active Sproto) is not saved.
  *
+ * A new OPTIONAL field needs no version bump: older code ignores it, and a bump
+ * would make worlds still on the older sim refuse the character.
+ *
  * To change the format: bump SAVE_VERSION, update the schema to the new
  * version and register a step in MIGRATIONS that upgrades the previous
  * version by one.
  */
 import { z } from 'zod';
-import { ECONOMY, INVENTORY_SIZE, MOVEMENT, SOCIAL, SUMMONING } from '../config/balance';
+import { ECONOMY, INVENTORY_SIZE, MOVEMENT, SOCIAL, SUMMONING, TELEPORT } from '../config/balance';
 import type { Content } from './content';
+import { createEconomy } from './economy';
 import { buildZoneGrid, isWalkable } from './grid';
 import {
   createGameState,
@@ -97,6 +101,14 @@ const SocialSchema = z.object({
   tradeFilter: Filter,
 });
 
+const EconomySchema = z.object({
+  priceUsd: z.number().positive(),
+  history: z.array(z.number().positive()),
+  hopium: z.number(),
+  recentBossWins: z.number(),
+  recentDumps: z.number(),
+});
+
 const SaveSchema = z.object({
   version: z.literal(SAVE_VERSION),
   savedAt: z.number(),
@@ -128,14 +140,22 @@ const SaveSchema = z.object({
     social: SocialSchema.optional(),
     /** Online only: set when an offline save was brought online. */
     importedAt: z.number().optional(),
+    /**
+     * SIM-9: item recharges, drink boosts and a teleport in progress, in ticks of this save's
+     * clock. Optional, so older v7 saves still load; nonsense is dropped, never the whole save.
+     */
+    cooldowns: z.record(z.string(), z.number()).optional().catch(undefined),
+    boosts: z
+      .record(z.string(), z.object({ amount: z.number(), until: z.number() }))
+      .optional()
+      .catch(undefined),
+    teleport: z
+      .object({ at: z.number(), zone: z.string(), x: z.number().int(), y: z.number().int() })
+      .nullable()
+      .optional()
+      .catch(undefined),
   }),
-  economy: z.object({
-    priceUsd: z.number().positive(),
-    history: z.array(z.number().positive()),
-    hopium: z.number(),
-    recentBossWins: z.number(),
-    recentDumps: z.number(),
-  }),
+  economy: EconomySchema,
   objects: z.array(z.object({ id: z.string(), depletedUntil: z.number().int().nullable() })),
 });
 
@@ -236,7 +256,8 @@ export function serialize(state: GameState, now: number): SaveData {
       pos: { ...p.pos },
       running: p.running,
       runEnergy: p.runEnergy,
-      hp: p.hp,
+      // Mid-fall always saves as the death it is, whatever healed the player since (SIM-1).
+      hp: p.dyingUntil === null ? p.hp : 0,
       style: p.style,
       inventory: p.inventory.map((s) => (s ? { ...s } : null)),
       equipment: Object.fromEntries(
@@ -287,6 +308,9 @@ export function serialize(state: GameState, now: number): SaveData {
         friends: p.social.friends.map((f) => ({ ...f })),
         ignores: p.social.ignores.map((f) => ({ ...f })),
       },
+      cooldowns: { ...p.cooldowns },
+      boosts: Object.fromEntries(Object.entries(p.boosts).map(([id, b]) => [id, { ...b }])),
+      teleport: p.teleport ? { ...p.teleport } : null,
     },
     economy: { ...state.economy, history: [...state.economy.history] },
     objects: state.zone.objects.map((o) => ({ id: o.id, depletedUntil: o.depletedUntil })),
@@ -307,12 +331,42 @@ export function migrate(raw: unknown): unknown {
 }
 
 /**
+ * Fixes the bad fields that hold nothing of the player's, so one of them can't cost the whole
+ * character (SIM-8): an empty stack, XP below zero, a missing or broken market. Anything else
+ * wrong still makes the save unreadable, and an unreadable save is kept, not guessed at.
+ */
+function repair(migrated: unknown): unknown {
+  if (migrated === null) return null;
+  const save = asRecord(migrated);
+  const player = asRecord(save.player);
+  const isEmpty = (s: unknown) => asRecord(s).qty === 0;
+  const skills = Object.entries(asRecord(player.skills));
+  return {
+    ...save,
+    economy: EconomySchema.safeParse(save.economy).success ? save.economy : createEconomy(),
+    player: {
+      ...player,
+      inventory: Array.isArray(player.inventory)
+        ? player.inventory.map((s: unknown) => (isEmpty(s) ? null : s))
+        : player.inventory,
+      bank: Array.isArray(player.bank)
+        ? player.bank.filter((s: unknown) => !isEmpty(s))
+        : player.bank,
+      equipment: Object.fromEntries(
+        Object.entries(asRecord(player.equipment)).map(([k, s]) => [k, isEmpty(s) ? null : s]),
+      ),
+      skills: Object.fromEntries(skills.filter(([, xp]) => !(typeof xp === 'number' && xp < 0))),
+    },
+  };
+}
+
+/**
  * Rebuilds a GameState from saved data. Returns null for unreadable saves.
  * Unknown items and skills are dropped; new skills start at their start level;
  * a position that is no longer walkable falls back to the zone spawn.
  */
 export function deserialize(raw: unknown, content: Content): GameState | null {
-  const parsed = SaveSchema.safeParse(migrate(raw));
+  const parsed = SaveSchema.safeParse(repair(migrate(raw)));
   if (!parsed.success) return null;
   const save = parsed.data;
   if (!content.zones.has(save.zoneId)) return null;
@@ -339,7 +393,7 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
   p.inventory = restoreInventory(save.player.inventory, content);
   p.equipment = emptyEquipment();
   for (const slot of EQUIP_SLOTS) p.equipment[slot] = known(save.player.equipment[slot]);
-  p.bank = save.player.bank.filter((s) => content.items.has(s.itemId)).map((s) => ({ ...s }));
+  p.bank = mergeStacks(save.player.bank.filter((s) => content.items.has(s.itemId)));
   for (const skillId of Object.keys(p.skills)) {
     const xp = save.player.skills[skillId];
     if (xp !== undefined) p.skills[skillId] = xp;
@@ -388,6 +442,18 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
     takeDeathPile(p, content);
     p.runEnergy = MOVEMENT.runEnergyMax;
   }
+  for (const [itemId, ready] of Object.entries(save.player.cooldowns ?? {})) {
+    if (content.items.has(itemId)) p.cooldowns[itemId] = ready;
+  }
+  for (const [skillId, boost] of Object.entries(save.player.boosts ?? {})) {
+    if (content.skills.has(skillId)) p.boosts[skillId] = { ...boost };
+  }
+  // A torn ticket is already gone from the pack, so its trip goes on where it was (SIM-9). The
+  // player can't act until it lands, so never wait longer than a teleport takes.
+  const trip = save.player.teleport;
+  if (trip && !died && content.zones.has(trip.zone)) {
+    p.teleport = { ...trip, at: Math.min(trip.at, save.tick + TELEPORT.delayTicks) };
+  }
   p.autoRetaliate = save.player.autoRetaliate;
   const social = save.player.social;
   p.social = social
@@ -414,10 +480,31 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
 }
 
 function restoreInventory(saved: (InventorySlot | null)[], content: Content): Inventory {
+  const first = new Map<string, InventorySlot>();
   return Array.from({ length: INVENTORY_SIZE }, (_, i) => {
     const slot = saved[i];
-    return slot && content.items.has(slot.itemId) ? { ...slot } : null;
+    const def = slot && content.items.get(slot.itemId);
+    if (!slot || !def) return null;
+    const stack = def.stackable ? first.get(slot.itemId) : undefined;
+    if (stack) {
+      stack.qty += slot.qty;
+      return null;
+    }
+    const kept = { ...slot };
+    first.set(slot.itemId, kept);
+    return kept;
   });
+}
+
+/** One bank stack per item: renaming an item in a migration can leave two (SIM-15). */
+function mergeStacks(saved: InventorySlot[]): InventorySlot[] {
+  const out: InventorySlot[] = [];
+  for (const s of saved) {
+    const stack = out.find((o) => o.itemId === s.itemId);
+    if (stack) stack.qty += s.qty;
+    else out.push({ ...s });
+  }
+  return out;
 }
 
 function clamp(v: number, min: number, max: number): number {

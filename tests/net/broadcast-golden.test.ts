@@ -10,7 +10,8 @@ import { SIM_VERSION } from '../../src/net/simVersion';
 import { testWorld } from './helpers';
 
 // Treasury gained the Two Greys, the corkboard, the Hall of Presidents and the Space Goggles.
-const PINNED = 'fc6f5e7e4013f8e7';
+// New characters start on Bash, the gavel's style, not on a gun style (SIM-14).
+const PINNED = 'd40d0f36071bd0fe';
 
 describe('broadcast golden', () => {
   it('sends the same bytes for a seeded busy world', () => {

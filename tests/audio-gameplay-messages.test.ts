@@ -237,6 +237,7 @@ describe('Sproto lines', () => {
       'sproto.summon',
     );
     state.player.summoning.points = 100;
+    state.player.hp = 9; // Patch Up is refused at full health (SIM-11)
     expect(triggersOf(runTick(state, ctx, [{ type: 'special' }]))).toContain('sproto.special.heal');
     until(state, ctx, 'sproto.heal_you', [], 200, () => {
       state.player.hp = 2;

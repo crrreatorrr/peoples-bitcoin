@@ -29,6 +29,12 @@ export function addItem(inv: Inventory, item: ItemDef, qty = 1): boolean {
   return true;
 }
 
+/** Adds as many as fit and returns how many that was (a stackable goes in whole or not at all). */
+export function addUpTo(inv: Inventory, item: ItemDef, qty: number): number {
+  const n = item.stackable ? qty : Math.min(qty, freeSlotCount(inv));
+  return n > 0 && addItem(inv, item, n) ? n : 0;
+}
+
 export function removeSlot(inv: Inventory, slot: number): InventorySlot | null {
   const removed = inv[slot] ?? null;
   if (slot >= 0 && slot < inv.length) inv[slot] = null;

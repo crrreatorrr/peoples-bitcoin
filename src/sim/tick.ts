@@ -27,7 +27,7 @@ import { drink, expireBoosts } from './boosts';
 import { eat, equipFromInventory, setStyle, unequip } from './equipment';
 import { tickGathering, tickProcessing } from './gathering';
 import { interactionTiles, isCardinallyAdjacent, type Footprint } from './grid';
-import { despawnGroundItems, dropToGround, giveItem, takeGroundItem } from './ground';
+import { despawnGroundItems, dropToGround, giveItem, ownsOnGround, takeGroundItem } from './ground';
 import { countItem, swapSlots } from './inventory';
 import { stepNpcs } from './npcs';
 import { findPath } from './pathfinding';
@@ -399,8 +399,7 @@ function holdsItem(state: GameState, itemId: string): boolean {
   const player = state.player;
   if (countItem(player.inventory, itemId) > 0 || countItem(player.bank, itemId) > 0) return true;
   if (Object.values(player.equipment).some((slot) => slot?.itemId === itemId)) return true;
-  const zones = [state.zone, ...Object.values(state.otherZones)];
-  return zones.some((zone) => zone.groundItems.some((pile) => pile.itemId === itemId));
+  return ownsOnGround(state, itemId);
 }
 
 function takePickup(
@@ -480,7 +479,11 @@ function slotHeld(
 }
 
 function sayPublic(state: GameState, text: string, events: SimEvent[]): void {
-  const clean = text.replace(/\s+/g, ' ').trim().slice(0, CHAT.maxLength);
+  let clean = '';
+  for (const ch of text.replace(/\s+/g, ' ').trim()) {
+    if (clean.length + ch.length > CHAT.maxLength) break;
+    clean += ch; // whole characters: a cut emoji would show as a broken one
+  }
   if (!clean) return;
   const player = state.player;
   player.overhead = { text: clean, untilTick: state.tick + CHAT.overheadTicks };

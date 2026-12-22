@@ -66,6 +66,15 @@ export function deposit(
   return moved;
 }
 
+/** Puts items straight into the bank (they need no pack space); false if it has no slot for them. */
+export function bankItem(player: PlayerState, itemId: string, qty: number): boolean {
+  const stack = player.bank.find((s) => s.itemId === itemId);
+  if (stack) stack.qty += qty;
+  else if (player.bank.length < BANK.slots) player.bank.push({ itemId, qty });
+  else return false;
+  return true;
+}
+
 /** Deposits everything that may go in. Returns how many units went into the bank. */
 export function depositAll(player: PlayerState, content: Content, events: SimEvent[]): number {
   let held = false;

@@ -4,7 +4,8 @@
  * Ground items are not saved, like OSRS items vanishing on logout.
  */
 import { GROUND_ITEMS } from '../config/balance';
-import { addItem, canAdd, removeSlot } from './inventory';
+import { bankItem } from './bank';
+import { addItem, addUpTo, canAdd, removeSlot } from './inventory';
 import { progressQuests } from './quests';
 import { LOOT } from '../config/balance';
 import {
@@ -90,7 +91,7 @@ export function dropToGround(state: GameState, ctx: SimContext, slot: number): v
   );
 }
 
-/** Puts an item in the inventory, or on the ground under the player if it won't fit. */
+/** Puts items in the inventory; what doesn't fit goes on the ground under the player. */
 export function giveItem(
   state: GameState,
   ctx: SimContext,
@@ -100,26 +101,70 @@ export function giveItem(
 ): void {
   const item = ctx.content.items.get(itemId);
   if (!item) return;
-  if (addItem(state.player.inventory, item, qty)) {
-    progressQuests(state, ctx, { type: 'obtain', item: itemId }, events);
-    return;
+  const rest = qty - addUpTo(state.player.inventory, item, qty);
+  if (rest > 0) {
+    const { x, y } = state.player.pos;
+    spawnGroundItem(
+      state.zone,
+      itemId,
+      rest,
+      x,
+      y,
+      state.tick + GROUND_ITEMS.despawnTicks,
+      item.stackable,
+      privacyFor(state, ctx, itemId),
+    );
+    events.push({
+      type: 'message',
+      kind: 'warning',
+      text: `Your inventory is full, so the ${rest < qty ? 'rest of the ' : ''}${item.name} lands at your feet.`,
+    });
   }
-  const { x, y } = state.player.pos;
-  spawnGroundItem(
-    state.zone,
-    itemId,
-    qty,
-    x,
-    y,
-    state.tick + GROUND_ITEMS.despawnTicks,
-    item.stackable,
-    privacyFor(state, ctx, itemId),
+  if (rest < qty) progressQuests(state, ctx, { type: 'obtain', item: itemId }, events);
+}
+
+/**
+ * For things nobody hands out twice (quest rewards): what doesn't fit in the pack goes to the
+ * bank, not to the ground, where it would expire and be lost on an offline reload (SIM-2, CON-3).
+ * Only a bank with no slot left drops it at the player's feet.
+ */
+export function giveOrBank(
+  state: GameState,
+  ctx: SimContext,
+  itemId: string,
+  qty: number,
+  events: SimEvent[],
+): void {
+  const item = ctx.content.items.get(itemId);
+  if (!item) return;
+  const rest = qty - addUpTo(state.player.inventory, item, qty);
+  if (rest > 0) {
+    if (bankItem(state.player, itemId, rest)) {
+      events.push({
+        type: 'message',
+        kind: 'warning',
+        text: `Your inventory is full, so the ${rest < qty ? 'rest of the ' : ''}${item.name} goes to your bank.`,
+      });
+    } else {
+      giveItem(state, ctx, itemId, rest, events);
+      if (rest === qty) return; // all on the ground: picking it up counts, as for any drop
+    }
+  }
+  // In the bank counts as obtained too: a withdrawal doesn't tick quest steps.
+  progressQuests(state, ctx, { type: 'obtain', item: itemId }, events);
+}
+
+/**
+ * True if the player has this item lying on the ground: dropped, looted or in their death pile,
+ * in any zone. Other players' piles never count, nor do expired ones in a zone nobody is in.
+ */
+export function ownsOnGround(state: GameState, itemId: string): boolean {
+  const owner = state.pid === PLAYER_ID ? undefined : state.pid;
+  return Object.values(state.world.zones).some((zone) =>
+    zone.groundItems.some(
+      (g) => g.itemId === itemId && g.owner === owner && state.tick < g.despawnTick,
+    ),
   );
-  events.push({
-    type: 'message',
-    kind: 'warning',
-    text: `Your inventory is full, so the ${item.name} lands at your feet.`,
-  });
 }
 
 export function takeGroundItem(

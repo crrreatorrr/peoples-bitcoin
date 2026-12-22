@@ -141,7 +141,7 @@ describe('equipment and food', () => {
   it('only allows styles that fit the weapon', () => {
     const { state, ctx } = newGame();
     runTick(state, ctx, [{ type: 'setStyle', style: 'rapid' }]);
-    expect(state.player.style).toBe('accurate'); // bare hands use the gavel: no rapid
+    expect(state.player.style).toBe('bash'); // bare hands use the gavel: no rapid (SIM-14)
     runTick(state, ctx, [{ type: 'setStyle', style: 'block' }]);
     expect(state.player.style).toBe('block');
   });

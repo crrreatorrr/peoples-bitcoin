@@ -156,6 +156,23 @@ export function fightingSomeoneElse(
   return state.tick - enemy.lastCombatTick <= COMBAT.singleWayTicks;
 }
 
+/**
+ * A Sproto's attack or a splash hits `enemy`: it turns on `attackerId` unless it is busy with
+ * someone, and its give-up clock restarts. Without the clock it dropped the fight that same tick
+ * and never hit back (SIM-4, SIM-5). A target kept from another player's fight that has gone
+ * quiet is replaced, or refreshing the clock would hand the enemy back to that player.
+ */
+export function provoke(
+  state: GameState,
+  ctx: SimContext,
+  enemy: EnemyInstance,
+  attackerId: string,
+): void {
+  const ours = enemy.target === state.selfId || enemy.target === state.sprotoId;
+  if (enemy.target === null || (!ours && !multiCombat(ctx, enemy))) enemy.target = attackerId;
+  enemy.lastCombatTick = state.tick;
+}
+
 /** One tick of the player fighting `enemy`: close the distance, then shoot or swing on cooldown. */
 export function tickPlayerAttack(
   state: GameState,
@@ -203,15 +220,23 @@ export function tickPlayerAttack(
 
   const skillId = melee ? 'melee' : 'shooting';
   const level = effectiveLevel(player, skillId, state.tick);
-  const styleBonus = player.style === 'accurate' || player.style === 'bash' ? COMBAT.styleBonus : 0;
+  // A gun that already fires every tick gains no speed from Rapid: it keeps Accurate's bonus
+  // instead of being a pure loss (SIM-12).
+  const rapidWasted = rapid && profile.speed <= 1;
+  const styleBonus =
+    player.style === 'accurate' || player.style === 'bash' || rapidWasted ? COMBAT.styleBonus : 0;
   const effective = level + COMBAT.levelOffset + styleBonus;
   const attRoll =
     accuracyRoll(effective, profile.accuracyBonus) *
     triangleMultiplier(profile.type, def.type) *
     heckleScale(state);
   const defRoll = accuracyRoll(def.defense + COMBAT.levelOffset, def.armor);
-  const rally = state.tick < player.rally.untilTick ? 1 + player.rally.pct : 1;
-  const max = Math.floor(maxHit(effective, profile.damageBonus) * rally);
+  const baseMax = maxHit(effective, profile.damageBonus);
+  // Rally adds its share, and always at least 1: 5% of a small max hit rounds away to nothing.
+  const rallied = state.tick < player.rally.untilTick;
+  const max = rallied
+    ? Math.max(baseMax + 1, Math.floor(baseMax * (1 + player.rally.pct)))
+    : baseMax;
   const style: AttackStyle = melee
     ? 'melee'
     : profile.explosive
@@ -233,7 +258,7 @@ export function tickPlayerAttack(
     rollDamage(state.rng, attRoll, defRoll, max),
     events,
   );
-  awardCombatXp(state, ctx, damage, melee, events);
+  awardCombatXp(state, ctx, Math.min(enemy.hp, damage), melee, events); // no XP for overkill
 
   if (profile.explosive) {
     const splash = state.zone.enemies.filter(
@@ -247,7 +272,7 @@ export function tickPlayerAttack(
     for (const other of splash) {
       const roll = Math.floor(nextFloat(state.rng) * max * COMBAT.splashShare);
       const hit = damageAfterWeakness(state, ctx, other, profile.weapon, style, roll, events);
-      if (other.target === null) other.target = state.selfId;
+      provoke(state, ctx, other, state.selfId);
       damageEnemy(state, ctx, other, hit, events);
     }
   }

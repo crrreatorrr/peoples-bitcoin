@@ -209,7 +209,7 @@ export const ERROR_ALLOW_LIST: readonly [string | RegExp, UiTrigger][] = [
   [/^You need an? .+ level of \d+/, 'ui.error'],
   [/^You need a higher .+ level/, 'ui.error'],
   // Soft refusals.
-  [/^Your inventory is full, so the .+ lands at your feet\.$/, 'ui.error_soft'],
+  [/^Your inventory is full, so the .+ (lands at your feet|goes to your bank)\.$/, 'ui.error_soft'],
   ['That item is waiting on a sale.', 'ui.error_soft'],
   ['Someone else is fighting that.', 'ui.error_soft'],
   ['The Terminal is offline. Try again in a moment.', 'ui.error_soft'],

@@ -646,7 +646,7 @@ export function createPlayer(content: Content, zoneId: string): PlayerState {
     hp: levelForXp(skills.hitpoints ?? 0),
     action: null,
     nextAttackTick: 0,
-    style: 'accurate',
+    style: 'bash', // the empty weapon slot is the gavel
     inventory: createInventory(),
     equipment: emptyEquipment(),
     bank: [],
