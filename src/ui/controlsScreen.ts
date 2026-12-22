@@ -65,6 +65,10 @@ export class ControlsScreen implements Overlay {
 
   constructor(private readonly deps: ControlsScreenDeps) {
     this.root.className = 'world-select menu-screen controls-screen';
+    this.root.role = 'dialog';
+    this.root.ariaModal = 'true';
+    this.root.ariaLabel = 'Controller settings';
+    this.status.role = 'status';
     const panel = document.createElement('div');
     panel.className = 'panel';
     const title = document.createElement('h2');

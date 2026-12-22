@@ -36,7 +36,14 @@ const CURSOR_OFFSET_X = 14;
 const CURSOR_OFFSET_Y = 18;
 
 export class Tooltip {
+  private content: TooltipContent | null = null;
+
   constructor(private readonly el: HTMLElement) {}
+
+  /** Whether this very content is on screen (so its owner may refresh or hide it). */
+  isShowing(content: TooltipContent | null): boolean {
+    return content !== null && this.content === content && !this.el.hidden;
+  }
 
   /** Beside the cursor (panels: inventory, bank, skills). */
   show(content: TooltipContent, x: number, y: number): void {
@@ -67,6 +74,7 @@ export class Tooltip {
   }
 
   private render(content: TooltipContent): void {
+    this.content = content;
     const parts = optionParts(content);
     if (content.moreOptions) {
       const n = content.moreOptions;

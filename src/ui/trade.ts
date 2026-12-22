@@ -30,6 +30,7 @@ export class TradeWindow {
     this.el = document.createElement('div');
     this.el.className = 'trade-window panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
     host.append(this.el);
     this.el.addEventListener('pointerdown', () => (this.pressed = true));
     const released = () => {
@@ -81,6 +82,7 @@ export class TradeWindow {
     if (shows === this.drawn) return;
     this.drawn = shows;
     this.el.hidden = false;
+    this.el.ariaLabel = `Trading with ${t.with}`;
     const title = document.createElement('h3');
     title.textContent =
       t.stage === 'offer' ? `Trading with: ${t.with}` : `Are you sure you want to make this trade?`;

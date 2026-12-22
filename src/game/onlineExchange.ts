@@ -13,7 +13,10 @@ import { errorCode, type HubBridge } from '../hub/bridge';
 import type { GameState, MessageKind } from '../sim/state';
 
 export class OnlineExchange {
-  /** The exchange in flight, or one whose answer was lost: a retry reuses its key. */
+  /**
+   * The exchange in flight, or one whose answer was lost: a retry reuses its key. While one is
+   * lost no other amount starts, or both could be taken: the next request settles it first.
+   */
   private pending: { key: string; tickets: number; inflight: boolean } | null = null;
   /** Receipts already announced: a replayed answer for one is not a second exchange. */
   private readonly announced = new Set<string>();
@@ -61,30 +64,46 @@ export class OnlineExchange {
       this.say('Not enough Tickets.');
       return;
     }
-    const key = this.pending?.tickets === amount ? this.pending.key : this.newKey();
+    const lost = this.pending;
+    if (lost && lost.tickets !== amount) {
+      const refused = await this.exchange(lost.tickets, lost.key, true);
+      if (!refused) return; // it went through (the player picks again), or is still unanswered
+    }
+    await this.exchange(amount, lost?.tickets === amount ? lost.key : this.newKey());
+  }
+
+  /** Runs one exchange; resolves true when the hub refused it, so nothing was taken. */
+  private async exchange(amount: number, key: string, earlier = false): Promise<boolean> {
     this.pending = { key, tickets: amount, inflight: true };
     try {
       const result = await this.bridge.exchange(amount, key);
       this.pending = null;
       if (result.verseCapLeft != null) this.state.hubSession.verseCapLeft = result.verseCapLeft;
       if (result.receiptId) {
-        if (this.announced.has(result.receiptId)) return;
+        if (this.announced.has(result.receiptId)) return false;
         this.announced.add(result.receiptId);
       }
       const verse = Math.floor(amount / TICKETS.exchangeStep);
       uiSound('shop.exchange_complete');
+      const tickets = `${amount.toLocaleString('en-US')} Tickets for ${verse} Verse`;
       this.say(
-        `You exchange ${amount.toLocaleString('en-US')} Tickets for ${verse} Verse.`,
+        earlier
+          ? `Your earlier exchange went through: ${tickets}. Choose again to exchange more.`
+          : `You exchange ${tickets}.`,
         'game',
       );
+      return false;
     } catch (err) {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
       // A lost answer may have gone through: keep the key so a retry cannot pay twice.
       if (LOST.has(code)) this.pending = { key, tickets: amount, inflight: false };
       else this.pending = null;
+      const refused = !LOST.has(code);
+      if (earlier && refused) return true; // the new amount's own answer follows
       uiSound(exchangeFailSound(code));
       this.say(exchangeMessage(code), 'warning');
+      return refused;
     } finally {
       this.refreshWallet();
     }

@@ -22,6 +22,8 @@ export class ExchangeWindow {
   ) {
     this.el.className = 'terminal-window panel exchange-window';
     this.el.hidden = true;
+    this.el.role = 'dialog';
+    this.el.ariaLabel = 'Exchange';
     const header = document.createElement('div');
     header.className = 'window-header';
     const title = document.createElement('h2');

@@ -49,6 +49,8 @@ export class SidePanel {
   private readonly body = document.createElement('div');
   private readonly tabs: TabDef[];
   private current = '';
+  /** Called when the open tab is left: its content goes without a mouseleave (tooltips). */
+  onLeaveTab: (() => void) | null = null;
 
   constructor(root: HTMLElement, top: TabDef[], bottom: TabDef[]) {
     if (top.length !== TAB_LAYOUT.top || bottom.length !== TAB_LAYOUT.bottom)
@@ -107,6 +109,7 @@ export class SidePanel {
     if (this.current === id) return;
     if (sound && tabSwitchSounds(this.current, id)) uiSound('ui.tab');
     this.current = id;
+    this.onLeaveTab?.();
     this.body.dataset.tab = id;
     this.body.setAttribute('aria-label', tab.title);
     this.body.replaceChildren(tab.content);

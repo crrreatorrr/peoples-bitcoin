@@ -7,6 +7,7 @@
  * upgrades), counts. Anything it misses still loads in the background and the view is rebuilt
  * once it lands (src/main.ts), so a miss costs a placeholder for a moment, never a broken model.
  */
+import { UI } from '../config/balance';
 import type { Content } from '../sim/content';
 import { PLAYER_MODEL } from './actors';
 
@@ -58,16 +59,29 @@ function collectStrings(value: unknown, out: Set<string>, depth: number): void {
  * Loads a zone's models and never rejects: a failed download leaves those ids as placeholders,
  * which the background load retries and swaps in (src/main.ts), the same as on a zone change.
  * Resolves true when everything loaded.
+ *
+ * A download can also stall without failing. After `timeoutMs` the game starts anyway; models that
+ * land later are swapped in then (`AssetLoader.hasLate`).
  */
 export async function loadZoneModels(
   loader: { ensure(ids: Iterable<string>): Promise<void> },
   ids: Iterable<string>,
+  timeoutMs: number = UI.zoneLoadTimeoutMs,
 ): Promise<boolean> {
-  try {
-    await loader.ensure(ids);
-    return true;
-  } catch (err) {
-    console.warn('[assets] zone model load failed; using placeholders', err);
-    return false;
-  }
+  const load = loader.ensure(ids).then(
+    () => true,
+    (err: unknown) => {
+      console.warn('[assets] zone model load failed; using placeholders', err);
+      return false;
+    },
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), timeoutMs);
+  });
+  const first = await Promise.race([load, timeout]);
+  clearTimeout(timer);
+  if (first !== 'timeout') return first;
+  console.warn('[assets] zone models are slow to load; using placeholders until they land');
+  return false;
 }

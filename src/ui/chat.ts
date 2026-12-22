@@ -7,14 +7,16 @@
  * Online, clicking the active Public, Private or Trade tab cycles its filter
  * (On, Friends, Off), which the server enforces. Typing `/m name text` sends a
  * private message (a name with a space is quoted or known: src/ui/pmCommand.ts); `/r text`, or
- * Tab, answers the last one.
+ * Tab, answers the last one. A slash line that cannot be read is not sent: a hint shows and the
+ * text stays, so a mistyped private message never goes public.
  */
+import { uiSound } from '../audio/uiSound';
 import { CHAT, UI } from '../config/balance';
 import type { ChatFilter, MessageKind } from '../sim/state';
 import { maskProfanity } from '../server/chatfilter';
-import { parsePm, pmCommandFor } from './pmCommand';
+import { pmCommandFor, readChatLine } from './pmCommand';
 
-export type ChatKind = MessageKind | 'examine' | 'private' | 'trade';
+export type ChatKind = MessageKind | 'examine' | 'private' | 'trade' | 'hint';
 
 type Filter = 'all' | 'game' | 'public' | 'private' | 'trade';
 
@@ -64,6 +66,9 @@ export class Chat {
     this.log = document.createElement('div');
     this.log.className = 'chat-log';
     this.log.dataset.filter = 'all';
+    this.log.role = 'log';
+    this.log.ariaLive = 'polite';
+    this.log.ariaLabel = 'Chat';
     this.dialogueHost.append(this.log);
 
     const inputRow = document.createElement('label');
@@ -89,10 +94,14 @@ export class Chat {
         const known = this.online
           ? [...this.online.knownNames(), ...(this.replyName ? [this.replyName] : [])]
           : [];
-        const pm = this.online ? parsePm(text, known) : null;
-        const reply = /^\/r\s+(.+)$/i.exec(text);
-        if (this.online && pm) this.online.pm(pm.to, pm.text);
-        else if (this.online && reply) this.online.reply(reply[1]);
+        const line = readChatLine(text, this.online !== null, known);
+        if (line.do === 'hint') {
+          uiSound('ui.error_soft');
+          this.add(line.text, 'hint');
+          return; // the text stays, to be put right
+        }
+        if (line.do === 'pm') this.online?.pm(line.to, line.text);
+        else if (line.do === 'reply') this.online?.reply(line.text);
         else if (text) onSend(this.input.value);
         this.input.value = '';
         this.input.blur();
@@ -188,6 +197,7 @@ export class Chat {
     const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - STICK_TO_BOTTOM_PX;
     log.append(line);
     while (log.childElementCount > UI.chatMaxLines) log.firstElementChild?.remove();
-    if (atBottom) log.scrollTop = log.scrollHeight;
+    // A hint answers what was just typed: always in view.
+    if (atBottom || kind === 'hint') log.scrollTop = log.scrollHeight;
   }
 }

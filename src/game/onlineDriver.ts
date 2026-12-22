@@ -31,7 +31,8 @@ import { Listeners, type Transport } from '../net/transport';
 import type { GameDriver } from './driver';
 
 type TickFrame =
-  { kind: 'snapshot'; body: Snapshot & { ev?: SimEvent[] } } | { kind: 'delta'; body: Delta };
+  | { kind: 'snapshot'; body: Snapshot & { ev?: SimEvent[]; ack?: number } }
+  | { kind: 'delta'; body: Delta };
 
 export class OnlineDriver implements GameDriver {
   readonly mode = 'online' as const;
@@ -47,6 +48,8 @@ export class OnlineDriver implements GameDriver {
   rtt: number | null = null;
   private pending: Intent[] = [];
   private seq = 0;
+  /** The newest intent batch the played ticks include. */
+  private acked = 0;
   private readonly playout = new Playout<TickFrame>();
   private lastPing = 0;
   private readonly unsubs: (() => void)[] = [];
@@ -108,6 +111,7 @@ export class OnlineDriver implements GameDriver {
     }
     const out: SimEvent[][] = [];
     for (const frame of this.playout.take(now)) {
+      this.acked = Math.max(this.acked, frame.body.ack ?? 0);
       out.push(
         frame.kind === 'snapshot'
           ? this.replica.applySnapshot(frame.body)
@@ -119,6 +123,10 @@ export class OnlineDriver implements GameDriver {
 
   takeFailure(): null {
     return null;
+  }
+
+  settled(): boolean {
+    return this.pending.length === 0 && this.acked >= this.seq;
   }
 
   alpha(now: number): number {

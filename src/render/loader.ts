@@ -191,6 +191,12 @@ export class AssetLoader {
     return missed;
   }
 
+  /** Whether a model drawn as a placeholder has landed since. */
+  get hasLate(): boolean {
+    for (const id of this.missed) if (this.models.has(id)) return true;
+    return false;
+  }
+
   private source(id: string): THREE.Object3D | undefined {
     const source = this.models.get(id);
     if (!source && this.modelUrl(id)) this.missed.add(id);

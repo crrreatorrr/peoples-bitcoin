@@ -7,7 +7,8 @@
  */
 import { NET } from '../config/balance';
 import { AwakeningDirector, awakeningNames, type AwakeningOptions } from './awakening';
-import type { Content } from '../sim/content';
+import { loadContent, type Content } from '../sim/content';
+import { buyCost, listing, sellCredit, sellListing } from '../sim/prices';
 import {
   createWorldHost,
   type HostIO,
@@ -35,8 +36,14 @@ export interface LoopbackOptions {
   me?: { userId: string; username: string };
 }
 
-/** An in-memory HostIO: storage with versions, a Ticket wallet per user, online rows. */
-export function memoryIO(startTickets = 1000): HostIO & { users: Map<string, string> } {
+/**
+ * An in-memory HostIO: storage with versions, a Ticket wallet per user, online rows. There is no
+ * hub here, so the shop charges the prices the game shows (shop_prices.tickets.json).
+ */
+export function memoryIO(
+  startTickets = 1000,
+  content: Content = loadContent(),
+): HostIO & { users: Map<string, string> } {
   const store = new Map<string, { data: unknown; version: string }>();
   const online = new Map<string, OnlineEntry>();
   const wallet = new Map<string, number>();
@@ -68,15 +75,18 @@ export function memoryIO(startTickets = 1000): HostIO & { users: Map<string, str
       wallet.set(who.userId, bal(who.userId) + amount);
       return { balance: bal(who.userId) };
     },
-    spendTickets(who, _shop, _item, packs) {
-      // The loopback has no hub price table: a flat 10 Tickets a pack.
-      const cost = 10 * packs;
+    spendTickets(who, shop, item, packs) {
+      const row = listing(content, shop, item);
+      if (!row) return { error: 'unknown_item' };
+      const cost = buyCost(row, packs);
       if (bal(who.userId) < cost) return { error: 'insufficient_tickets' };
       wallet.set(who.userId, bal(who.userId) - cost);
       return { balance: bal(who.userId) };
     },
-    sellItem(who, _shop, _item, packs) {
-      wallet.set(who.userId, bal(who.userId) + packs);
+    sellItem(who, shop, item, packs) {
+      const row = sellListing(content, shop, item);
+      if (!row) return { error: 'unknown_item' };
+      wallet.set(who.userId, bal(who.userId) + sellCredit(row, packs));
       return { balance: bal(who.userId) };
     },
     ticketBalance: (who) => ({ balance: bal(who.userId), sessionCapLeft: 200, dailyCapLeft: 1000 }),
@@ -114,7 +124,7 @@ export class LoopbackTransport implements Transport {
   private readonly rejoins = new Listeners<[]>();
 
   constructor(opts: LoopbackOptions = {}) {
-    this.io = memoryIO(opts.tickets);
+    this.io = memoryIO(opts.tickets, opts.content);
     this.botChat = opts.chat !== false;
     this.host = createWorldHost({
       worldNo: 1,

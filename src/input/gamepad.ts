@@ -153,6 +153,11 @@ export class GamepadInput {
     this.capture = capture;
   }
 
+  /** A binding is waiting for its key or button. */
+  get capturing(): boolean {
+    return this.capture !== null;
+  }
+
   endCapture(): void {
     this.capture = null;
   }

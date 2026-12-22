@@ -182,6 +182,8 @@ export interface SettingsMenu {
   openDesk(): void;
   mainMenu(): void;
   controls(): void;
+  /** Brings back an older save that got further; undefined when there is none. */
+  restoreSave?(): void;
 }
 
 /**
@@ -247,6 +249,18 @@ export function buildSettingsPanel(
   }
   el.append(save, ...standard, ...(onFeedback ? [feedback] : []));
   if (sound) el.append(buildSoundRow(sound));
+  const restoreSave = menu?.restoreSave;
+  if (restoreSave) {
+    const restore = document.createElement('button');
+    restore.className = 'stone-btn';
+    restore.textContent = 'Restore older save';
+    restore.dataset.padSkip = ''; // confirm(), as for reset
+    restore.addEventListener('click', () => {
+      if (confirm('Load the older save? This game is kept in its place as the backup.'))
+        restoreSave();
+    });
+    el.append(restore);
+  }
   el.append(reset, buildTestWorldPanel(online), notice);
   return el;
 }

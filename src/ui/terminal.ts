@@ -12,7 +12,7 @@ import { uiSound } from '../audio/uiSound';
 import type { Content } from '../sim/content';
 import type { MenuOption } from './contextmenu';
 import { requirements, SHOP_CATEGORIES, shopCategory, type ShopCategoryId } from './shopCategories';
-import { span, type Tooltip } from './tooltips';
+import { span, type Tooltip, type TooltipContent } from './tooltips';
 
 export type ShopStatus = 'local' | 'ready' | 'offline' | 'pending';
 
@@ -50,6 +50,7 @@ export class TerminalWindow {
   private readonly tabButtons = new Map<ShopCategoryId, HTMLButtonElement>();
   private rows: Row[] = [];
   private closing = false;
+  private tip: TooltipContent | null = null;
   private key = '';
   private shopId: string | null = null;
   private status: ShopStatus = 'local';
@@ -63,6 +64,7 @@ export class TerminalWindow {
   ) {
     this.el.className = 'terminal-window panel';
     this.el.hidden = true;
+    this.el.role = 'dialog';
     const header = document.createElement('div');
     header.className = 'window-header';
     const close = document.createElement('button');
@@ -103,6 +105,7 @@ export class TerminalWindow {
     this.rows = [];
     const shop = content.shops.get(shopId);
     this.title.textContent = shop?.name ?? 'Shop';
+    this.el.ariaLabel = this.title.textContent;
     for (const entry of shop?.stock ?? []) {
       const def = content.items.get(entry.item);
       if (!def) continue;
@@ -161,16 +164,13 @@ export class TerminalWindow {
       cell.addEventListener('mousemove', (e) => {
         const coins = h.priceOf(def.id, 1) ?? 0;
         const each = pack > 1 ? ` / pack of ${pack}` : '';
-        tooltip.show(
-          {
-            action: 'Value',
-            target: def.name,
-            targetKind: 'item',
-            detail: `${amount.format(coins)} Tickets${each}${reqs ? `\nRequires ${reqs}` : ''}`,
-          },
-          e.clientX,
-          e.clientY,
-        );
+        this.tip = {
+          action: 'Value',
+          target: def.name,
+          targetKind: 'item',
+          detail: `${amount.format(coins)} Tickets${each}${reqs ? `\nRequires ${reqs}` : ''}`,
+        };
+        tooltip.show(this.tip, e.clientX, e.clientY);
       });
       cell.addEventListener('mouseleave', () => tooltip.hide());
       this.grid.append(cell);
@@ -205,7 +205,10 @@ export class TerminalWindow {
     this.status = status;
     if (!shopId) this.closing = false;
     this.el.hidden = !shopId || this.closing;
-    if (!shopId || this.el.hidden) return;
+    if (!shopId || this.el.hidden) {
+      if (this.tooltip.isShowing(this.tip)) this.tooltip.hide();
+      return;
+    }
     if (shopId !== this.shopId) this.build(shopId);
     const levels = this.rows
       .flatMap((r) => this.content.items.get(r.itemId)?.requires ?? [])

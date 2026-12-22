@@ -451,6 +451,10 @@ export const UI = {
   pixelIcons: true,
   /** Overhead chat sits this high above the player's feet (world units). */
   overheadHeight: 1.95,
+  /** Longest wait for a zone's models before the game starts with placeholders. */
+  zoneLoadTimeoutMs: 8000,
+  /** How often the game looks for landed models it is still drawing as placeholders. */
+  lateModelsMs: 2000,
   /** With food in the pack, warn once when HP first falls to this share of the maximum or less. */
   lowHpWarnPct: 0.3,
 } as const;
