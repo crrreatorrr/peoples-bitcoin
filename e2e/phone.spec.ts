@@ -94,6 +94,9 @@ const setKeyboard = (page: Page, height: number) =>
     area.dispatchEvent(new Event('resize'));
   }, height);
 
+/** With the keyboard up, the chat then has room for its line and a little of the log only. */
+const onItsSide = (page: Page) => page.viewportSize()!.width > page.viewportSize()!.height;
+
 test.beforeEach(async ({ context }) => {
   await guard(context);
 });
@@ -168,6 +171,10 @@ test('quick chat has room above its button, even from behind the keyboard', asyn
     await page.locator('.chat-toggle').tap();
     await page.locator('.chat-input').tap();
     await setKeyboard(page, Math.round(page.viewportSize()!.height * 0.45));
+    if (onItsSide(page)) {
+      await expect(page.locator('.chat-quick'), `${size}: no room yet`).toBeHidden();
+      await setKeyboard(page, 0);
+    }
     await page.locator('.chat-quick').tap();
     await expect(menu).toBeVisible();
     await setKeyboard(page, 0);
@@ -388,11 +395,15 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     await expect.poll(below, `${size}: the newest line shows`).toBeLessThanOrEqual(1);
     // A press on a button puts the keyboard away, and still counts though the panel then moves.
     const tab = (name: string) => page.locator('.chat-tab', { hasText: name });
-    await tab('Game').tap();
-    await expect(tab('Game'), `${size}: a tab above the keyboard`).toHaveClass(/active/);
-    await tab('All').tap();
-    await input.tap();
-    await expect(input).toBeFocused();
+    if (onItsSide(page)) {
+      await expect(page.locator('.chat-tabs'), `${size}: no room for the tabs`).toBeHidden();
+    } else {
+      await tab('Game').tap();
+      await expect(tab('Game'), `${size}: a tab above the keyboard`).toHaveClass(/active/);
+      await tab('All').tap();
+      await input.tap();
+      await expect(input).toBeFocused();
+    }
     expect(
       parseFloat(await input.evaluate((el) => getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16); // or iOS zooms in
