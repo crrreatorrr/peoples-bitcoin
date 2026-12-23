@@ -32,9 +32,13 @@ async function playOffline(page: Page): Promise<void> {
 async function eachSize(page: Page, check: (name: string) => Promise<void>): Promise<void> {
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    await expect
-      .poll(() => page.evaluate(() => document.querySelector('#viewport')!.clientWidth))
-      .toBe(size.width);
+    // The size is there at once; the layout follows with the resize event, a frame later.
+    const settled = () =>
+      page.evaluate(() => ({
+        width: document.querySelector('#viewport')!.clientWidth,
+        side: document.documentElement.classList.contains('phone-side'),
+      }));
+    await expect.poll(settled).toEqual({ width: size.width, side: size.width > size.height });
     await check(`${size.width}x${size.height}`);
   }
 }
