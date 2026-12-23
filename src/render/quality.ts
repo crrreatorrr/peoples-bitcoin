@@ -107,9 +107,14 @@ export class AutoStepper {
   }
 }
 
-/** Seconds between two pictures, for everything that eases or turns with time. */
+/**
+ * Seconds between two pictures, for everything that eases or turns with time. Never negative: a
+ * frame can carry a time from before the last step (the first one after a busy start, or one that
+ * follows the dev hook's `advance`). Easing backwards goes the wrong way, and by many seconds it
+ * overflows: every joint stops being a number, for good, and its character answers every press.
+ */
 export function frameSeconds(last: number, now: number): number {
-  return Math.min(0.1, (now - last) / 1000);
+  return Math.min(0.1, Math.max(0, (now - last) / 1000));
 }
 
 /** A frame that comes this much early (screen jitter) still counts as on time. */
