@@ -9,10 +9,13 @@
  * To change the format: bump SAVE_VERSION, update the schema to the new
  * version and register a step in MIGRATIONS that upgrades the previous
  * version by one. A step that renames an item must rename it in the pack, the
- * bank, the worn slots and `unknownItems`.
+ * bank, the worn slots and `unknownItems`. A step that takes a quest or a skill
+ * out of the game must remove it from the save, or it is kept as unknown.
  *
  * Items this build does not know are never dropped: they wait in
- * `unknownItems` and go back where they were once the id is known.
+ * `unknownItems` and go back where they were once the id is known. Quests and
+ * skills it does not know wait in the state only: the save holds them among the
+ * others, by id, so they need no way back.
  */
 import { z } from 'zod';
 import { ECONOMY, INVENTORY_SIZE, MOVEMENT, SOCIAL, SUMMONING, TELEPORT } from '../config/balance';
@@ -40,9 +43,9 @@ import { respawnZoneId, showUnlockedNpcs, takeDeathPile } from './zones';
 
 export const SAVE_VERSION = 7;
 
-/** Said once on entering the game while items wait for a build that knows them. */
-export const KEPT_ITEMS_NOTICE =
-  'Some of your items are from another version of the game. They are kept safe, and come back once this version knows them.';
+/** Said once on entering the game while something waits for a build that knows it (`hasKept`). */
+export const KEPT_NOTICE =
+  'Some of your items or progress are from another version of the game. They are kept safe, and come back once this version knows them.';
 
 const StackSchema = z.object({ itemId: z.string(), qty: z.number().int().positive() });
 /** A place a newer version adds reads as the bank: the item must not cost the whole save. */
@@ -194,6 +197,9 @@ const MIGRATIONS: Record<number, (save: RawSave) => RawSave> = {
     const player = asRecord(save.player);
     const skills = { ...asRecord(player.skills) };
     if (typeof skills.command === 'number') skills.summoning = skills.command;
+    // Gone for good, not from a newer version: these must not wait as unknown skills.
+    for (const id of ['command', 'policy', 'press_dodging', 'painting', 'gunsmithing'])
+      delete skills[id];
     return {
       ...save,
       version: 3,
@@ -262,6 +268,12 @@ const MIGRATIONS: Record<number, (save: RawSave) => RawSave> = {
   },
 };
 
+/** Whether anything of this player's waits for a build that knows it. */
+export function hasKept(p: PlayerState): boolean {
+  const progress = { ...p.unknownQuests, ...p.unknownSkills };
+  return p.unknownItems.length > 0 || Object.keys(progress).length > 0;
+}
+
 export function serialize(state: GameState, now: number): SaveData {
   const p = state.player;
   return {
@@ -283,7 +295,7 @@ export function serialize(state: GameState, now: number): SaveData {
       ),
       bank: p.bank.map((s) => ({ ...s })),
       unknownItems: p.unknownItems.map((s) => ({ ...s })),
-      skills: { ...p.skills },
+      skills: { ...p.unknownSkills, ...p.skills },
       currencies: { tickets: p.currencies.tickets },
       ledger: {
         streams: {
@@ -312,7 +324,7 @@ export function serialize(state: GameState, now: number): SaveData {
         submittedXp: p.ledger.submittedXp,
       },
       quests: Object.fromEntries(
-        Object.entries(p.quests).map(([id, q]) => [
+        Object.entries({ ...p.unknownQuests, ...p.quests }).map(([id, q]) => [
           id,
           { done: [...q.done], complete: q.complete, choices: [...q.choices] },
         ]),
@@ -384,9 +396,8 @@ function repair(migrated: unknown): unknown {
 
 /**
  * Rebuilds a GameState from saved data. Returns null for unreadable saves.
- * Unknown items are kept aside (`unknownItems`); unknown skills are dropped; new
- * skills start at their start level; a position that is no longer walkable falls
- * back to the zone spawn.
+ * Unknown items, quests and skills are kept aside; new skills start at their
+ * start level; a position that is no longer walkable falls back to the zone spawn.
  */
 export function deserialize(raw: unknown, content: Content): GameState | null {
   const parsed = SaveSchema.safeParse(repair(migrate(raw)));
@@ -417,9 +428,8 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
   p.equipment = emptyEquipment();
   for (const slot of EQUIP_SLOTS) p.equipment[slot] = known(save.player.equipment[slot]);
   p.bank = mergeStacks(save.player.bank.filter((s) => content.items.has(s.itemId)));
-  for (const skillId of Object.keys(p.skills)) {
-    const xp = save.player.skills[skillId];
-    if (xp !== undefined) p.skills[skillId] = xp;
+  for (const [skillId, xp] of Object.entries(save.player.skills)) {
+    (content.skills.has(skillId) ? p.skills : p.unknownSkills)[skillId] = xp;
   }
   p.hp = save.player.hp > 0 ? Math.min(save.player.hp, maxHp(p)) : maxHp(p);
   p.style = save.player.style as CombatStyle;
@@ -452,9 +462,8 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
     submittedXp: savedLedger.submittedXp,
   };
   for (const [id, q] of Object.entries(save.player.quests)) {
-    if (content.quests.has(id)) {
-      p.quests[id] = { done: [...q.done], complete: q.complete, choices: [...q.choices] };
-    }
+    const quests = content.quests.has(id) ? p.quests : p.unknownQuests;
+    quests[id] = { done: [...q.done], complete: q.complete, choices: [...q.choices] };
   }
   p.unlocks = [...save.player.unlocks];
   p.bunker = { ...save.player.bunker };

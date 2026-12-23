@@ -32,7 +32,7 @@ import {
   setTicketBalance,
   undoStreamBatch,
 } from '../sim/ledger';
-import { deserializePlayer, KEPT_ITEMS_NOTICE, serialize, takeSold } from '../sim/save';
+import { deserializePlayer, hasKept, KEPT_NOTICE, serialize, takeSold } from '../sim/save';
 import {
   addPlayerToWorld,
   createPlayer,
@@ -1668,8 +1668,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     loadHubProfile(s);
     if (keepLease(s) === 'lost') return;
     welcome(s);
-    if (player.unknownItems.length > 0)
-      send(s.uid, OP.CHAT_OUT, { ch: 'system', text: KEPT_ITEMS_NOTICE });
+    if (hasKept(player)) send(s.uid, OP.CHAT_OUT, { ch: 'system', text: KEPT_NOTICE });
     settleOrders(s);
     reportQuests(s, world.tick);
     io.log('info', `join ${s.uid} as ${name} (world ${worldNo}, ${sessions.size} online)`);

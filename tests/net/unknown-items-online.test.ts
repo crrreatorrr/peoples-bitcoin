@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { OP } from '../../src/net/protocol';
 import type { Content } from '../../src/sim/content';
-import { KEPT_ITEMS_NOTICE } from '../../src/sim/save';
+import { KEPT_NOTICE } from '../../src/sim/save';
 import { content } from '../helpers';
 import { testWorld } from './helpers';
 
@@ -53,17 +53,36 @@ describe('online characters with items the world does not know', () => {
     expect(back.equipment.weapon).toEqual({ itemId: PISTOL, qty: 1 });
   });
 
+  it('keeps quests and skills it does not know too, and tells the client nothing but that', () => {
+    const io = stored();
+    const save = io.storage.get('a')!.data as {
+      player: { quests: Record<string, unknown>; skills: Record<string, number> };
+    };
+    const quest = { done: ['one', 'two'], complete: true, choices: ['left_door'] };
+    save.player.quests.quest_from_the_future = quest;
+    save.player.skills.diplomacy = 54_321;
+    const w = testWorld({ io, matchId: 'm2' });
+    w.join('a');
+    w.ticks(3);
+    expect(chat(w, 'a').filter((t) => t === KEPT_NOTICE)).toHaveLength(1);
+    expect(JSON.stringify(w.take('a'))).not.toMatch(/quest_from_the_future|diplomacy/);
+    w.host.shutdown();
+    const after = io.storage.get('a')!.data as typeof save;
+    expect(after.player.quests.quest_from_the_future).toEqual(quest);
+    expect(after.player.skills.diplomacy).toBe(54_321);
+  });
+
   it('says so once, and never sends the items themselves to the client', () => {
     const io = stored();
     const old = testWorld({ io, content: without(HASH), matchId: 'm2' });
     old.join('a');
     old.ticks(3);
-    expect(chat(old, 'a').filter((t) => t === KEPT_ITEMS_NOTICE)).toHaveLength(1);
+    expect(chat(old, 'a').filter((t) => t === KEPT_NOTICE)).toHaveLength(1);
     expect(JSON.stringify(old.take('a'))).not.toContain(HASH);
     const now = testWorld({ io: stored() });
     now.join('a');
     now.ticks(3);
-    expect(chat(now, 'a')).not.toContain(KEPT_ITEMS_NOTICE);
+    expect(chat(now, 'a')).not.toContain(KEPT_NOTICE);
   });
 
   it('cannot be offered in a trade', () => {

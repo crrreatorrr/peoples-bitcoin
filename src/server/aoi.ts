@@ -54,7 +54,13 @@ export function newAoi(): AoiState {
 }
 
 /** Player keys a client never needs (server bookkeeping), or gets elsewhere. */
-const PRIVATE_KEYS = new Set(['ledger', 'social', 'unknownItems']);
+const PRIVATE_KEYS = new Set([
+  'ledger',
+  'social',
+  'unknownItems',
+  'unknownQuests',
+  'unknownSkills',
+]);
 
 /** Look: head|body|legs|weapon item ids, which dress the shared President model. */
 export function lookOf(p: PlayerState): string {

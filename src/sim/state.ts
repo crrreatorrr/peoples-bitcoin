@@ -252,6 +252,9 @@ export interface PlayerState {
   bank: InventorySlot[];
   /** Kept aside for a build that knows them (see UnknownItem). Not sent to clients. */
   unknownItems: UnknownItem[];
+  /** The same for quests and skill XP this build does not know, by id. */
+  unknownQuests: Record<string, QuestProgress>;
+  unknownSkills: Record<string, number>;
   interface: OpenInterface | null;
   dialogue: DialogueState | null;
   /** Public chat shown above the player's head. */
@@ -664,6 +667,8 @@ export function createPlayer(content: Content, zoneId: string): PlayerState {
     equipment: emptyEquipment(),
     bank: [],
     unknownItems: [],
+    unknownQuests: {},
+    unknownSkills: {},
     interface: null,
     dialogue: null,
     overhead: null,
