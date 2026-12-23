@@ -84,6 +84,14 @@ const setInterface = (page: Page, value: unknown) =>
     window.__game!.state.player.interface = v as never;
   }, value);
 
+/** Chromium's emulation has no keyboard: shrink the visible part of the page by its height. */
+const setKeyboard = (page: Page, height: number) =>
+  page.evaluate((h) => {
+    const area = window.visualViewport!;
+    Object.defineProperty(area, 'height', { configurable: true, get: () => innerHeight - h });
+    area.dispatchEvent(new Event('resize'));
+  }, height);
+
 test.beforeEach(async ({ context }) => {
   await guard(context);
 });
@@ -123,6 +131,46 @@ test('the drawer opens and closes, and everything stays in reach', async ({ page
     }
     await tab(6).tap();
     await expect(drawer, `${size}: the open tab closes it`).toBeHidden();
+  });
+});
+
+test('turned upright with both open, the drawer waits for the chat', async ({ page }) => {
+  await playOffline(page);
+  const [drawer, chat] = [page.locator('.tab-body'), page.locator('.chat-tabs')];
+  await page.setViewportSize(SIZES[1]);
+  await page.locator('.tab-btn').nth(3).tap();
+  await page.locator('.chat-toggle').tap();
+  await expect(drawer).toBeVisible();
+  await expect(chat).toBeVisible();
+  await page.setViewportSize(SIZES[0]);
+  await expect(drawer).toBeHidden();
+  await expect(chat).toBeVisible();
+  await page.locator('.chat-toggle').tap();
+  await expect(chat).toBeHidden();
+  await expect(drawer).toBeVisible();
+});
+
+test('quick chat has room above its button, even from behind the keyboard', async ({ page }) => {
+  await page.goto('?net=loopback&bots=1&chat=0');
+  await page.waitForFunction(
+    () => !!(window.__game as unknown as { online?: unknown })?.online,
+    null,
+    { timeout: 120_000 },
+  );
+  await page.locator('.touch-hint button').tap();
+  const menu = page.locator('.quickchat-menu');
+  await eachSize(page, async (size) => {
+    await page.locator('.chat-toggle').tap();
+    await page.locator('.chat-input').tap();
+    await setKeyboard(page, Math.round(page.viewportSize()!.height * 0.45));
+    await page.locator('.chat-quick').tap();
+    await setKeyboard(page, 0);
+    await expect(menu.locator('button').first()).toBeInViewport({ ratio: 1 });
+    const [box, button] = [await rect(page, '.quickchat-menu'), await rect(page, '.chat-quick')];
+    expect(box!.height, `${size}: three rows at least`).toBeGreaterThanOrEqual(3 * TARGET);
+    expect(box!.y + box!.height, `${size}: above its button`).toBeLessThanOrEqual(button!.y);
+    await menu.getByText('Close').tap();
+    await page.locator('.chat-toggle').tap();
   });
 });
 
@@ -213,7 +261,7 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
   });
 });
 
-test('the windows of an online world fit too', async ({ page }) => {
+test('the windows of an online world fit too', async ({ page, context }) => {
   await playOffline(page);
   // Offline has no trades and no quick chat: open the real windows by hand.
   await page.evaluate(async () => {
@@ -278,6 +326,20 @@ test('the windows of an online world fit too', async ({ page }) => {
     await menu.getByText('Close').tap();
     await page.locator('.chat-toggle').tap();
   });
+
+  // A finger on the world closes the menu as it lands: iOS sends no click there.
+  await call('quick');
+  await expect(page.locator('.quickchat-menu')).toBeVisible();
+  const spot = await page.evaluate(() => {
+    for (let y = 60; y < innerHeight; y += 10)
+      for (let x = 10; x < innerWidth; x += 10)
+        if (document.elementFromPoint(x, y)?.classList.contains('game-canvas')) return { x, y };
+    throw new Error('no world in sight');
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] });
+  await expect(page.locator('.quickchat-menu')).toHaveCount(0);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
 });
 
 test('the chat opens, and its line sits on top of the keyboard', async ({ page, context }) => {
@@ -287,13 +349,6 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
   const log = page.locator('#chatbox');
   const input = page.locator('.chat-input');
-  /** Chromium's emulation has no keyboard: shrink the visible part of the page by its height. */
-  const keyboard = (height: number) =>
-    page.evaluate((h) => {
-      const area = window.visualViewport!;
-      Object.defineProperty(area, 'height', { configurable: true, get: () => innerHeight - h });
-      area.dispatchEvent(new Event('resize'));
-    }, height);
   const canvas = () =>
     page.evaluate(() => {
       const c = document.querySelector<HTMLCanvasElement>('.game-canvas')!;
@@ -310,7 +365,7 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     await input.tap();
     await expect(input).toBeFocused();
     const kb = Math.round(height * 0.45);
-    await keyboard(kb);
+    await setKeyboard(page, kb);
     for (const part of ['.chat-input', '.chat-send', '.chat-log']) {
       const box = (await rect(page, part))!;
       expect(box.y, `${size} ${part}`).toBeGreaterThanOrEqual(0);
@@ -325,7 +380,7 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     await page.locator('.chat-send').tap();
     await expect(input).toHaveValue('');
     await expect(input).not.toBeFocused();
-    await keyboard(0);
+    await setKeyboard(page, 0);
     await page.evaluate(() => window.__game!.advance(700));
     await expect(page.locator('.chat-line', { hasText: `hello from ${size}` })).toBeAttached();
     const box = (await log.boundingBox())!;
@@ -334,14 +389,14 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     // A tap on the world puts it away, and the keyboard with it. That moves the view, but the tap
     // still means what was under the finger when it came down.
     await input.focus();
-    await keyboard(kb);
+    await setKeyboard(page, kb);
     await page.waitForTimeout(600); // the view has slid to its place
     const spot = await page.evaluate(() => {
       const { picker } = (window.__game as unknown as { view(): { picker: Picks } }).view();
-      const pick = picker.pick.bind(picker);
+      const pick = Object.getPrototypeOf(picker).pick.bind(picker) as Picks['pick'];
       const seen = window as unknown as { tapped?: unknown };
       delete seen.tapped;
-      picker.pick = (x, y) => (seen.tapped = pick(x, y)) as ReturnType<typeof pick>;
+      picker.pick = (x, y) => (seen.tapped = pick(x, y)) as ReturnType<Picks['pick']>;
       for (let y = innerHeight - 10; y > 60; y -= 10)
         for (let x = 10; x < innerWidth; x += 10) {
           if (!document.elementFromPoint(x, y)?.classList.contains('game-canvas')) continue;
@@ -357,7 +412,7 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
       spot.at,
     );
     await expect(input).not.toBeFocused();
-    await keyboard(0);
+    await setKeyboard(page, 0);
     await expect(page.locator('.chat-tabs')).toBeHidden();
     await page.evaluate(() => {
       window.__game!.queue({ type: 'walk', ...window.__game!.state.player.pos });

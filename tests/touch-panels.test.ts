@@ -49,6 +49,12 @@ function send(type: string, target: FakeEl, more: Record<string, unknown> = {}) 
   return { stopped, prevented };
 }
 const hold = () => vi.advanceTimersByTime(TOUCH.longPressMs);
+/** The device's main pointer: a finger (phone, tablet) or a mouse. */
+const mainPointer = (coarse: boolean) => {
+  const matchMedia = () => ({ matches: coarse });
+  Object.assign(window, { matchMedia });
+  vi.stubGlobal('matchMedia', matchMedia);
+};
 beforeEach(() => {
   fakeDom();
   vi.useFakeTimers();
@@ -106,6 +112,15 @@ describe('a long press on a panel', () => {
     expect(t.tip.hidden).toBe(true);
     expect(t.swallowed()).toBe(true);
     expect(t.swallowed()).toBe(false);
+  });
+
+  it('comes from the pen of a tablet too, which has no right click', () => {
+    mainPointer(true);
+    const t = setup();
+    t.button.addEventListener('contextmenu', () => t.seen.push('menu'));
+    send('pointerdown', t.button, { pointerType: 'pen' });
+    hold();
+    expect(t.seen).toEqual(['menu']);
   });
 
   it('shows the hover text where there is no menu, in finger words, for a moment', () => {
@@ -540,7 +555,7 @@ describe('wording', () => {
 describe('finger or mouse', () => {
   it('starts from the device and follows what is used last', () => {
     setTouchMode(false);
-    Object.assign(window, { matchMedia: () => ({ matches: true }) });
+    mainPointer(true);
     const on = () => body()['data-touch'];
     watchTouchMode();
     expect(on()).toBe(true);
@@ -551,9 +566,18 @@ describe('finger or mouse', () => {
     // The controller's made-up mouse events change nothing.
     send('pointerdown', body(), { pointerType: 'mouse', isTrusted: false });
     expect(on()).toBe(true);
-    // A pen hovers and right-clicks like a mouse, so it gets what a mouse gets.
+  });
+
+  it('a pen is a mouse on a computer, and a finger on a phone or tablet', () => {
+    mainPointer(false);
+    watchTouchMode();
+    const on = () => body()['data-touch'];
+    send('pointerdown', body());
     send('pointermove', body(), { pointerType: 'pen' });
     expect(on()).toBe(false);
+    mainPointer(true);
+    send('pointermove', body(), { pointerType: 'pen' });
+    expect(on()).toBe(true);
   });
 });
 

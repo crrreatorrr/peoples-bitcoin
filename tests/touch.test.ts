@@ -360,7 +360,7 @@ describe('on the page', () => {
     expect(c.log.filter((l) => l !== 'leave')).toEqual([]);
   });
 
-  it('leaves the mouse and a pen as they were: press acts at once', () => {
+  it("leaves the mouse and a computer's pen as they were: press acts at once", () => {
     for (const pointerType of ['mouse', 'pen', undefined]) {
       const c = canvas();
       c.el.fire('pointerdown', { pointerType, clientX: 1, clientY: 2 });

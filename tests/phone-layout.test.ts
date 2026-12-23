@@ -1,5 +1,7 @@
 /** The phone layout's arithmetic, the drawer and the chat strip. */
+import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ViewShift } from '../src/render/lowres';
 import { Chat, type OnlineChat } from '../src/ui/chat';
 import {
   isKeyboardResize,
@@ -112,6 +114,45 @@ describe('where the player stands on the screen', () => {
   });
 });
 
+describe('the view shift', () => {
+  const [w, h] = [390, 844];
+  const setup = () => {
+    const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+    camera.position.set(0, 8, 6);
+    camera.lookAt(0, 0, 0);
+    /** Where the player, whom the camera looks at, is drawn. */
+    const player = () => {
+      camera.updateMatrixWorld();
+      const at = new THREE.Vector3(0, 0, 0).project(camera);
+      return [((at.x + 1) / 2) * w, ((1 - at.y) / 2) * h].map(Math.round);
+    };
+    return { camera, player, shift: new ViewShift() };
+  };
+
+  it('puts the player where the layout wants them, and back in the middle', () => {
+    const t = setup();
+    expect(t.player()).toEqual([195, 422]);
+    t.shift.aim({ x: 150, y: 260 }, w, h);
+    t.shift.update(t.camera, w, h, Infinity);
+    expect(t.player()).toEqual([150, 260]);
+    t.shift.aim(null, w, h);
+    t.shift.update(t.camera, w, h, Infinity);
+    expect(t.player()).toEqual([195, 422]);
+    expect(t.camera.view?.enabled).toBe(false);
+  });
+
+  it('slides there over a few frames, and arrives', () => {
+    const t = setup();
+    t.shift.aim({ x: 195, y: 260 }, w, h);
+    t.shift.update(t.camera, w, h, 1 / 60);
+    const [, y] = t.player();
+    expect(y).toBeLessThan(422);
+    expect(y).toBeGreaterThan(260);
+    for (let i = 0; i < 120; i++) t.shift.update(t.camera, w, h, 1 / 60);
+    expect(t.player()).toEqual([195, 260]);
+  });
+});
+
 describe('the side panel as a drawer', () => {
   const setup = () => {
     const tab = (id: string): TabDef => ({ id, icon: id, title: id, content: el() });
@@ -191,6 +232,14 @@ describe('the side panel as a drawer', () => {
     // The player put it away meanwhile: it stays away.
     t.panel.needInventory(true);
     t.press('inventory');
+    t.panel.needInventory(false);
+    expect(t.shut()).toBe(true);
+    // A window made narrow with the bank open: the game asks each frame, and gets the drawer.
+    t.panel.setDrawer(false);
+    t.panel.needInventory(true);
+    t.panel.setDrawer(true);
+    t.panel.needInventory(true);
+    expect([t.panel.currentId, t.panel.isOpen]).toEqual(['inventory', true]);
     t.panel.needInventory(false);
     expect(t.shut()).toBe(true);
     // A computer shows the panel all the time: nothing moves.
@@ -311,6 +360,10 @@ describe('chat on a touch screen', () => {
     lines[0].fire('click');
     expect(t.input.focused).toBe(true);
     expect(t.input.value).toBe('/m "Bot 1" ');
+    // Another name replaces a line nothing was added to, or the answer goes to the wrong player.
+    t.chat.add('hey', 'private', 'From Eve', false, 'Eve');
+    fake(t.root).querySelectorAll('.chat-line')[2].fire('click');
+    expect(t.input.value).toBe('/m Eve ');
     // What was being typed is not thrown away.
     t.input.value = 'hello eve';
     lines[0].fire('click');

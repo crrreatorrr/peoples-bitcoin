@@ -10,7 +10,7 @@
  */
 import { uiSound } from '../audio/uiSound';
 import { TOUCH } from '../input/config';
-import { isTouch, onTouchMode } from '../input/touchMode';
+import { isFinger, isTouch, onTouchMode } from '../input/touchMode';
 import type { Content } from '../sim/content';
 import type { Inventory } from '../sim/state';
 import type { TradeIn, TradeOut } from '../net/protocol';
@@ -42,7 +42,7 @@ export class TradeWindow {
     // Redraws after the click this release makes: at once for a mouse, a moment later for a finger.
     const released = (e?: PointerEvent) => {
       if (!this.pressed) return;
-      const touch = e?.pointerType === 'touch';
+      const touch = e !== undefined && isFinger(e);
       if (!touch) this.pressed = false;
       clearTimeout(redraw);
       redraw = setTimeout(

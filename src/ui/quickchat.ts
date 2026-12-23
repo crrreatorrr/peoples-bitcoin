@@ -6,6 +6,7 @@
  */
 import { uiSound } from '../audio/uiSound';
 import quickchat from '../data/quickchat.json';
+import { isFinger } from '../input/touchMode';
 import type { Content } from '../sim/content';
 
 export class QuickChatMenu {
@@ -71,7 +72,8 @@ export class QuickChatMenu {
     menu.style.left = `${Math.max(4, Math.min(rect.left, right))}px`;
     this.menu = menu;
     setTimeout(() => document.addEventListener('click', this.outside), 0);
-    document.addEventListener('pointerdown', this.touchOutside);
+    // On the way down: the game canvas lets no press bubble up to here.
+    document.addEventListener('pointerdown', this.touchOutside, { capture: true });
     window.addEventListener('keydown', this.escape);
   }
 
@@ -79,7 +81,7 @@ export class QuickChatMenu {
     this.menu?.remove();
     this.menu = null;
     document.removeEventListener('click', this.outside);
-    document.removeEventListener('pointerdown', this.touchOutside);
+    document.removeEventListener('pointerdown', this.touchOutside, { capture: true });
     window.removeEventListener('keydown', this.escape);
   }
 
@@ -94,7 +96,7 @@ export class QuickChatMenu {
 
   /** iOS makes no click from a tap on the game world. */
   private readonly touchOutside = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') this.outside(e);
+    if (isFinger(e)) this.outside(e);
   };
 
   private say(phrase: string): void {

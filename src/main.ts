@@ -658,7 +658,12 @@ async function boot(): Promise<void> {
             private: f.private,
             trade: f.trade,
           }),
-        quickChat: (anchor) => quick.open(anchor),
+        quickChat: (anchor) => {
+          // The menu opens upward from its button: put the keyboard, and the chat on it, down first.
+          chat.input.blur();
+          phone.update();
+          quick.open(anchor);
+        },
         knownNames: () => [
           ...friendNames,
           ...[...online.replica.others.values()].flatMap((o) => (o.kind === 'p' ? [o.name] : [])),
@@ -830,6 +835,7 @@ async function boot(): Promise<void> {
     const { width, height } = phone.size;
     sidePanel.setDrawer(layout !== 'off');
     chat.setCompact(layout !== 'off');
+    if (layout === 'bottom' && chat.isOpen) sidePanel.makeWay(); // both were open sideways
     // The keyboard only moves panels; the drawing area stays as it is, so it never blinks.
     if (shown.layout !== layout || shown.width !== width || shown.height !== height) resize();
     else cover.touch();

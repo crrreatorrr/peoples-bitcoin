@@ -137,6 +137,7 @@ export class SidePanel {
   setDrawer(on: boolean): void {
     if (on === this.drawer) return;
     this.drawer = on;
+    this.bagNeeded = false; // an open bank or shop asks again, and gets the drawer
     this.before = null;
     this.aside = null;
     this.open = !on;

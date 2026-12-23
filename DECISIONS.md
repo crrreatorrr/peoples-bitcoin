@@ -1715,7 +1715,7 @@ part of this.
   hover text. In the menu a finger chooses on release, so a long one can scroll.
 - **The wording follows the pointer last used.** Texts are written for the mouse and reworded on
   screen ("Click" to "Tap"); a laptop with a touch screen switches back and forth. A pen counts as a
-  mouse: it hovers and right-clicks.
+  finger on a phone or tablet, where it has no right click, and as a mouse on a computer.
 - **Phone layout** (`src/ui/phoneLayout.ts`, `phone.css`) on any touch-first screen, and in windows up
   to 500 px wide or 440 px high. The side panel becomes a drawer: along the foot upright, down the
   right edge sideways. The chat becomes a strip that opens. The bank and shops open the inventory

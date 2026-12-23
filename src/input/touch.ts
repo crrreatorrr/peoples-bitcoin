@@ -2,7 +2,7 @@
  * Touch gestures. A finger acts on release, never on press: a tap is the left click, a finger held
  * still is the right click, one finger moving drags and two pinch. `TouchGestures` reads
  * pointer-like events and a clock, so it is tested without a DOM (tests/touch.test.ts);
- * `bindTouch` feeds it an element's real pointer events. The mouse and a pen never get here.
+ * `bindTouch` feeds it an element's real pointer events. The mouse never gets here.
  *
  * Each surface has its own recogniser: the game canvas (`attachTouch`), the panels
  * (panelTouch.ts), the inventory and the minimap. `releaseTouches` drops them all, with nothing
@@ -11,6 +11,7 @@
 import { CAMERA } from '../config/balance';
 import { TOUCH } from './config';
 import type { MouseHandlers } from './mouse';
+import { isFinger } from './touchMode';
 
 export interface TouchHandlers {
   /** The first finger is down. Return true to swallow it (it only closed a menu). */
@@ -188,7 +189,7 @@ export function swallowTouch(): void {
   swallowNextClick();
 }
 
-/** Feeds an element's touches (never the mouse or a pen) to a recogniser. */
+/** Feeds an element's touches (never the mouse) to a recogniser. */
 export function bindTouch(
   el: EventTarget,
   gestures: TouchGestures,
@@ -198,7 +199,7 @@ export function bindTouch(
     el.addEventListener(
       type,
       (e) => {
-        if ((e as PointerEvent).pointerType === 'touch') fn(e as PointerEvent);
+        if (isFinger(e as PointerEvent)) fn(e as PointerEvent);
       },
       { capture: opts.capture === true },
     );

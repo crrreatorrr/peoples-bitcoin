@@ -7,6 +7,7 @@
  */
 import { UI } from '../config/balance';
 import { bindTouch, TouchGestures } from '../input/touch';
+import { isFinger } from '../input/touchMode';
 import type { Content } from '../sim/content';
 import type { ZoneDef } from '../sim/schemas';
 import type { Tile } from '../sim/state';
@@ -71,7 +72,7 @@ export class Minimap {
       if (tile) handlers.walk(tile);
     };
     map.addEventListener('pointerdown', (e) => {
-      if (e.button === 0 && e.pointerType !== 'touch') walk(e.offsetX, e.offsetY);
+      if (e.button === 0 && !isFinger(e)) walk(e.offsetX, e.offsetY);
     });
     bindTouch(
       map,

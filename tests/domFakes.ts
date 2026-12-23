@@ -75,15 +75,18 @@ export class FakeEl {
     );
   }
   fire(type: string, e: Record<string, unknown> = {}): void {
-    const event = { target: this, preventDefault() {}, stopPropagation() {}, ...e };
+    const event = { type, target: this, preventDefault() {}, stopPropagation() {}, ...e };
     for (const fn of this.on.get(type) ?? []) fn(event);
   }
   /** Bubbles through the parents; false when a listener prevented the default. */
   dispatchEvent(e: { type: string; [key: string]: unknown }): boolean {
     let prevented = false;
     const event = Object.assign(e, { target: this, preventDefault: () => (prevented = true) });
-    for (let at: FakeEl | null = this; at; at = at.parent)
+    const bubble = (at: FakeEl): void => {
       for (const fn of at.on.get(e.type) ?? []) fn(event);
+      if (at.parent) bubble(at.parent);
+    };
+    bubble(this);
     return !prevented;
   }
   focus(): void {

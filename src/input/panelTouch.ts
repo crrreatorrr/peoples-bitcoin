@@ -15,7 +15,7 @@ import { words } from '../ui/touchWords';
 import { TOUCH } from './config';
 import { isEditable } from './hotkeys';
 import { bindTouch, swallowNextClick, TouchGestures } from './touch';
-import { isTouch } from './touchMode';
+import { isFinger, isTouch } from './touchMode';
 
 const PANELS = '#hud, .world-select, .quickchat-menu';
 /** Rows are chosen on release (ui/contextmenu.ts) and text fields keep the browser's own menu. */
@@ -42,7 +42,7 @@ export class PanelTouch {
     this.tip = new Tooltip(el);
 
     // The next touch, wherever it lands, puts the info text away.
-    document.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && this.hideTip(), {
+    document.addEventListener('pointerdown', (e) => isFinger(e) && this.hideTip(), {
       capture: true,
     });
     bindTouch(
@@ -61,7 +61,7 @@ export class PanelTouch {
       },
     );
     for (const type of ['pointerup', 'pointercancel'] as const) {
-      document.addEventListener(type, (e) => e.pointerType === 'touch' && this.lifted(), {
+      document.addEventListener(type, (e) => isFinger(e) && this.lifted(), {
         capture: true,
       });
     }

@@ -6,6 +6,7 @@
  * fingers act on release and go through touch.ts, with these same handlers.
  */
 import { RENDER } from '../config/balance';
+import { isFinger } from './touchMode';
 
 const LEFT = 0;
 const MIDDLE = 1;
@@ -39,7 +40,7 @@ export function attachMouse(el: HTMLElement, h: MouseHandlers): void {
     // The canvas closes open menus itself (onPress); keep the document's
     // "press outside closes the menu" handler from closing one just opened.
     e.stopPropagation();
-    if (e.pointerType === 'touch') return;
+    if (isFinger(e)) return;
     if (e.button === MIDDLE) {
       e.preventDefault();
       drag = {
@@ -58,7 +59,7 @@ export function attachMouse(el: HTMLElement, h: MouseHandlers): void {
   });
 
   el.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
+    if (isFinger(e)) return;
     // With another button also down, releasing the middle one fires only a pointermove (the one
     // pointerup comes with the last button), so end the drag as soon as middle is no longer held.
     if (drag && (e.buttons & MIDDLE_HELD) === 0) drag = null;

@@ -58,7 +58,9 @@ export class Chat {
   private readonly tabs: HTMLElement;
   private readonly toggle = document.createElement('button');
   private compact = false;
-  private isOpen = false;
+  private opened = false;
+  /** What tapping a private message put on the line: another name may replace it. */
+  private prefill = '';
   /** The strip opened or closed (phone layout). */
   onOpen: ((open: boolean) => void) | null = null;
   private online: OnlineChat | null = null;
@@ -159,7 +161,7 @@ export class Chat {
     this.toggle.setAttribute('aria-label', 'Open chat');
     this.toggle.addEventListener('click', () => {
       uiSound('ui.click');
-      if (this.isOpen) this.close();
+      if (this.opened) this.close();
       else this.setOpen(true);
     });
 
@@ -201,9 +203,14 @@ export class Chat {
     this.setOpen(false);
   }
 
+  /** The strip is open (phone layout). */
+  get isOpen(): boolean {
+    return this.opened;
+  }
+
   private setOpen(open: boolean): void {
-    if (open === this.isOpen || (open && !this.compact)) return;
-    this.isOpen = open;
+    if (open === this.opened || (open && !this.compact)) return;
+    this.opened = open;
     this.root.classList.toggle('open', open);
     this.toggle.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
     this.log.scrollTop = this.log.scrollHeight;
@@ -255,7 +262,9 @@ export class Chat {
       line.classList.add('chat-answerable');
       line.addEventListener('click', () => {
         if (!this.compact && !isTouch()) return; // a keyboard has Tab for it
-        if (!this.input.value.trim()) this.input.value = pmCommandFor(replyTo);
+        const typed = this.input.value;
+        if (!typed.trim() || typed === this.prefill)
+          this.input.value = this.prefill = pmCommandFor(replyTo);
         this.input.focus();
       });
     }

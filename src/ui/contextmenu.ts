@@ -8,6 +8,7 @@
  */
 import { uiSound } from '../audio/uiSound';
 import { swallowTouch } from '../input/touch';
+import { isFinger } from '../input/touchMode';
 import { pressSound } from './menuSound';
 import { optionParts, span, type TargetKind, type TooltipContent } from './tooltips';
 
@@ -28,14 +29,14 @@ export class ContextMenu {
 
   constructor(private readonly el: HTMLElement) {
     // A finger "leaves" each time it lifts.
-    el.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && this.close());
+    el.addEventListener('pointerleave', (e) => !isFinger(e) && this.close());
     el.addEventListener('pointercancel', () => (this.touched = null)); // the list scrolled
     // Presses outside the menu close it. Bubble phase, so the canvas can see the
     // menu was open and swallow its own click first.
     document.addEventListener('pointerdown', (e) => {
       if (!this.isOpen || el.contains(e.target as Node)) return;
       this.close();
-      if (e.pointerType === 'touch') swallowTouch();
+      if (isFinger(e)) swallowTouch();
     });
     window.addEventListener('keydown', (e) => e.key === 'Escape' && this.close());
     // An option runs on press; the press must not then move focus (the "Message" option has just
@@ -60,7 +61,7 @@ export class ContextMenu {
       };
       // OSRS picks an option on press.
       row.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch') this.touched = row;
+        if (isFinger(e)) this.touched = row;
         else if (e.button === 0) choose();
       });
       row.addEventListener('touchend', (e) => {
