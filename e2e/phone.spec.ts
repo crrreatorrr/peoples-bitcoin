@@ -43,6 +43,13 @@ async function eachSize(page: Page, check: (name: string) => Promise<void>): Pro
   }
 }
 
+/** The page has drawn since the last step, so its layout and size observers have had their turn. */
+const drawn = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+
 /**
  * What is wrong with the controls inside `root`: off the screen, under something else, or too
  * small. One that has to be scrolled to inside its own window is brought into view first.
@@ -216,6 +223,7 @@ test('the player stays in view beside an open drawer', async ({ page }) => {
   await playOffline(page);
   await eachSize(page, async (size) => {
     await page.locator('.tab-btn').nth(3).tap();
+    await drawn(page); // only then does the page report what the drawer covers
     await page.evaluate(() => window.__game!.advance(1500));
     const covered = await page.evaluate(() => {
       const { view, cam, renderer } = window.__game as unknown as {
@@ -372,9 +380,11 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
       const line = document.createRange();
       return [...document.querySelectorAll('.chat-line')].flatMap((el) => {
         line.selectNodeContents(el);
+        // Rows are 18 px. A font's own box can be a little taller, so look at how much of it shows.
         return [...line.getClientRects()]
-          .filter((r) => r.bottom > box.top + 1 && r.top < box.top - 1)
-          .map(() => el.textContent);
+          .map((r) => r.bottom - box.top)
+          .filter((shown) => shown > 1 && shown < 16)
+          .map((shown) => `${Math.round(shown)} px of a line: ${el.textContent}`);
       });
     });
     expect(sliced, `${size}: whole lines only`).toEqual([]);
