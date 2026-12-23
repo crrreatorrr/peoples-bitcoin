@@ -258,7 +258,9 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
     state.player.bank = ids.slice(0, 60).map((itemId) => ({ itemId, qty: 5 }));
     state.player.currencies.tickets = 12_345_678; // a long wallet line
   });
-  const windows: [string, () => Promise<void>][] = [
+  // The guide and the journal open from their own tab, whose drawer stays open under them.
+  const [skills, quests] = [1, 2].map((i) => page.locator('.tab-btn').nth(i));
+  const windows: [string, () => Promise<void>, typeof skills?][] = [
     ['.bank', () => setInterface(page, { kind: 'bank' })],
     [
       '.terminal-window:not(.exchange-window)',
@@ -267,14 +269,22 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
     ['.exchange-window', () => setInterface(page, { kind: 'exchange' })],
     [
       '.skill-guide',
-      () => page.evaluate(() => document.querySelector<HTMLElement>('.skill-cell')!.click()),
+      async () => {
+        await skills.tap();
+        await page.locator('.skill-cell').first().tap();
+      },
+      skills,
     ],
     [
       '.quest-journal',
-      () => page.evaluate(() => document.querySelector<HTMLElement>('.quest-name')!.click()),
+      async () => {
+        await quests.tap();
+        await page.locator('.quest-name').first().tap();
+      },
+      quests,
     ],
   ];
-  for (const [selector, open] of windows) {
+  for (const [selector, open, tab] of windows) {
     await open();
     await expect(page.locator(selector)).toBeVisible();
     await eachSize(page, async (size) => {
@@ -306,6 +316,7 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
     await setInterface(page, null);
     await page.evaluate(() => window.__game!.advance(700));
     await expect(page.locator(selector)).toBeHidden();
+    await tab?.tap();
     await expect(page.locator('.tab-body'), `after ${selector}`).toBeHidden();
   }
 
@@ -437,16 +448,21 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     // still means what was under the finger when it came down.
     await input.focus();
     await setKeyboard(page, kb);
-    await page.waitForTimeout(600); // the view has slid to its place
+    await drawn(page);
+    await page.evaluate(() => window.__game!.advance(1500)); // the view has slid to its place
     const spot = await page.evaluate(() => {
       const { picker } = (window.__game as unknown as { view(): { picker: Picks } }).view();
       const pick = Object.getPrototypeOf(picker).pick.bind(picker) as Picks['pick'];
       const seen = window as unknown as { tapped?: unknown };
       delete seen.tapped;
       picker.pick = (x, y) => (seen.tapped = pick(x, y)) as ReturnType<Picks['pick']>;
-      for (let y = innerHeight - 10; y > 60; y -= 10)
-        for (let x = 10; x < innerWidth; x += 10) {
-          if (!document.elementFromPoint(x, y)?.classList.contains('game-canvas')) continue;
+      // Clear of every button: the browser gives a press just beside one to that button.
+      const world = (x: number, y: number) =>
+        document.elementFromPoint(x, y)?.classList.contains('game-canvas') === true;
+      const sides = [-20, 0, 20];
+      for (let y = innerHeight - 30; y > 60; y -= 10)
+        for (let x = 30; x < innerWidth - 20; x += 10) {
+          if (!sides.every((dx) => sides.every((dy) => world(x + dx, y + dy)))) continue;
           const at = pick(x, y);
           if (at.tile && at.entityIds.length === 0) return { x, y, at };
         }
@@ -456,8 +472,9 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     await page.waitForTimeout(250); // a slow tap
     await finger('touchEnd');
     // The ground only: a passer-by may have walked in since.
-    const tapped = await page.evaluate(() => (window as unknown as { tapped?: Tapped }).tapped);
-    expect(tapped?.tile, `${size}: the tile under the finger`).toEqual(spot.at.tile);
+    const tapped = () =>
+      page.evaluate(() => (window as unknown as { tapped?: Tapped }).tapped?.tile ?? null);
+    await expect.poll(tapped, `${size}: the tile under the finger`).toEqual(spot.at.tile);
     await expect(input).not.toBeFocused();
     await setKeyboard(page, 0);
     await expect(page.locator('.chat-tabs')).toBeHidden();
