@@ -9,6 +9,8 @@
 - Phones get their own layout: the side panel is a drawer, the chat a strip, windows fit the screen
   above them, and everything keeps clear of the notch, the home bar and the on-screen keyboard.
 - Settings has **Graphics**: Auto, Low, Medium or High. With a mouse, Auto is High and looks as before.
+- **Restart test world** also works when nothing was changed and the game was opened from the hub in
+  Low graphics.
 
 ## Unreleased — Saves keep items they don't know (2026-12-23)
 

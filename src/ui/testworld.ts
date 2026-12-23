@@ -163,7 +163,10 @@ export function buildTestWorldPanel(online: boolean): HTMLElement {
     };
     if (online && !current && !confirm('Leave this world and start a test world?')) return;
     remember(picked);
-    location.assign(testWorldUrl(location.href, picked));
+    const url = testWorldUrl(location.href, picked);
+    // The same address with a fragment (`#g=low` from the hub) would only jump within the page.
+    if (url === location.href) location.reload();
+    else location.assign(url);
   });
 
   box.append(note, labelled('AI players', count), labelled('They', mode), paceRow, start);
