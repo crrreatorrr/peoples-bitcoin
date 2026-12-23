@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Saves keep items they don't know (2026-12-23)
+
+- An item the running version does not know (a newer version's, in an older build or an older online
+  world) is no longer deleted when the save loads. It is kept aside, out of reach, and goes back where
+  it was once the version knows it. The sim version changes, so online worlds need a fresh
+  `dist-sim/pb-sim.js` in the hub; until then the online path still drops such items.
+
 ## Unreleased — hub-sdk 0.16.1 (2026-12-22)
 
 - hub-sdk 0.16.1 from hub main at `b67ac08` (metaverse-hub #257), up from 0.13.0. A sign-in that got

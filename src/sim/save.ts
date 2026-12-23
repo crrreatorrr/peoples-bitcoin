@@ -8,13 +8,19 @@
  *
  * To change the format: bump SAVE_VERSION, update the schema to the new
  * version and register a step in MIGRATIONS that upgrades the previous
- * version by one.
+ * version by one. A step that renames an item must rename it in the pack, the
+ * bank, the worn slots and `unknownItems`.
+ *
+ * Items this build does not know are never dropped: they wait in
+ * `unknownItems` and go back where they were once the id is known.
  */
 import { z } from 'zod';
 import { ECONOMY, INVENTORY_SIZE, MOVEMENT, SOCIAL, SUMMONING, TELEPORT } from '../config/balance';
 import type { Content } from './content';
 import { createEconomy } from './economy';
+import { fixStyle } from './equipment';
 import { buildZoneGrid, isWalkable } from './grid';
+import { removeItem } from './inventory';
 import {
   createGameState,
   createZoneState,
@@ -27,13 +33,23 @@ import {
   type Inventory,
   type InventorySlot,
   type PlayerState,
+  type UnknownItem,
 } from './state';
 import { EQUIP_SLOTS } from './schemas';
 import { respawnZoneId, showUnlockedNpcs, takeDeathPile } from './zones';
 
 export const SAVE_VERSION = 7;
 
+/** Said once on entering the game while items wait for a build that knows them. */
+export const KEPT_ITEMS_NOTICE =
+  'Some of your items are from another version of the game. They are kept safe, and come back once this version knows them.';
+
 const StackSchema = z.object({ itemId: z.string(), qty: z.number().int().positive() });
+/** A place a newer version adds reads as the bank: the item must not cost the whole save. */
+const UnknownItemSchema = StackSchema.extend({
+  from: z.enum(['pack', 'worn', 'bank']).catch('bank'),
+  slot: z.union([z.number().int().nonnegative(), z.string()]).optional().catch(undefined),
+});
 const STYLES = ['accurate', 'rapid', 'longrange', 'bash', 'block'] as const;
 
 const PocketSchema = z.object({
@@ -124,6 +140,8 @@ const SaveSchema = z.object({
     inventory: z.array(StackSchema.nullable()),
     equipment: z.record(z.string(), StackSchema.nullable()),
     bank: z.array(StackSchema),
+    /** Items no build that saved this knew. Optional, so older v7 saves still load. */
+    unknownItems: z.array(UnknownItemSchema).optional(),
     skills: z.record(z.string(), z.number().nonnegative()),
     currencies: z.object({ tickets: z.number() }),
     ledger: LedgerSchema,
@@ -264,6 +282,7 @@ export function serialize(state: GameState, now: number): SaveData {
         EQUIP_SLOTS.map((k) => [k, p.equipment[k] ? { ...p.equipment[k] } : null]),
       ),
       bank: p.bank.map((s) => ({ ...s })),
+      unknownItems: p.unknownItems.map((s) => ({ ...s })),
       skills: { ...p.skills },
       currencies: { tickets: p.currencies.tickets },
       ledger: {
@@ -352,6 +371,9 @@ function repair(migrated: unknown): unknown {
       bank: Array.isArray(player.bank)
         ? player.bank.filter((s: unknown) => !isEmpty(s))
         : player.bank,
+      unknownItems: Array.isArray(player.unknownItems)
+        ? player.unknownItems.filter((s: unknown) => !isEmpty(s))
+        : player.unknownItems,
       equipment: Object.fromEntries(
         Object.entries(asRecord(player.equipment)).map(([k, s]) => [k, isEmpty(s) ? null : s]),
       ),
@@ -362,8 +384,9 @@ function repair(migrated: unknown): unknown {
 
 /**
  * Rebuilds a GameState from saved data. Returns null for unreadable saves.
- * Unknown items and skills are dropped; new skills start at their start level;
- * a position that is no longer walkable falls back to the zone spawn.
+ * Unknown items are kept aside (`unknownItems`); unknown skills are dropped; new
+ * skills start at their start level; a position that is no longer walkable falls
+ * back to the zone spawn.
  */
 export function deserialize(raw: unknown, content: Content): GameState | null {
   const parsed = SaveSchema.safeParse(repair(migrate(raw)));
@@ -442,8 +465,12 @@ export function deserialize(raw: unknown, content: Content): GameState | null {
     takeDeathPile(p, content);
     p.runEnergy = MOVEMENT.runEnergyMax;
   }
+  // After the death pile: what was out of reach when you fell is not part of it.
+  returnItems(p, [...(save.player.unknownItems ?? []), ...misfits(save, content)], content);
+  if (p.equipment.weapon?.itemId !== save.player.equipment.weapon?.itemId) fixStyle(p, content);
+  const waiting = new Set(p.unknownItems.map((s) => s.itemId));
   for (const [itemId, ready] of Object.entries(save.player.cooldowns ?? {})) {
-    if (content.items.has(itemId)) p.cooldowns[itemId] = ready;
+    if (content.items.has(itemId) || waiting.has(itemId)) p.cooldowns[itemId] = ready;
   }
   for (const [skillId, boost] of Object.entries(save.player.boosts ?? {})) {
     if (content.skills.has(skillId)) p.boosts[skillId] = { ...boost };
@@ -494,6 +521,71 @@ function restoreInventory(saved: (InventorySlot | null)[], content: Content): In
     first.set(slot.itemId, kept);
     return kept;
   });
+}
+
+/** What the pack, worn slots and bank above could not take: unknown items, or unknown slots. */
+function misfits(save: SaveData, content: Content): UnknownItem[] {
+  const { inventory, equipment, bank } = save.player;
+  const fits = (s: InventorySlot, slotExists: boolean) => slotExists && content.items.has(s.itemId);
+  const worn: readonly string[] = EQUIP_SLOTS;
+  return [
+    ...inventory.flatMap((s, slot) =>
+      s && !fits(s, slot < INVENTORY_SIZE) ? [{ ...s, from: 'pack' as const, slot }] : [],
+    ),
+    ...Object.entries(equipment).flatMap(([slot, s]) =>
+      s && !fits(s, worn.includes(slot)) ? [{ ...s, from: 'worn' as const, slot }] : [],
+    ),
+    ...bank.flatMap((s) => (fits(s, true) ? [] : [{ ...s, from: 'bank' as const }])),
+  ];
+}
+
+/** Puts each item this build knows back in the player's hands; the rest go on waiting. */
+function returnItems(p: PlayerState, items: UnknownItem[], content: Content): void {
+  p.unknownItems = items.filter((s) => !content.items.has(s.itemId));
+  const known = items.filter((s) => content.items.has(s.itemId));
+  // Pack items first: a worn one that no longer fits must not take their slots.
+  for (const from of ['pack', 'worn', 'bank'] as const)
+    for (const item of known) if (item.from === from) putBack(p, item, content);
+}
+
+/**
+ * Removes the units a settled sale paid for: from the pack, where the sale held them, or from
+ * where they went if the item was unknown meanwhile (still waiting, or the bank: `putBack`).
+ */
+export function takeSold(p: PlayerState, itemId: string, qty: number): void {
+  let left = qty - removeItem(p.inventory, itemId, qty);
+  const take = (from: InventorySlot[]) => {
+    for (const s of from) {
+      if (s.itemId !== itemId) continue;
+      const n = Math.min(s.qty, left);
+      s.qty -= n;
+      left -= n;
+    }
+  };
+  take(p.unknownItems.filter((s) => s.from === 'pack'));
+  take(p.bank);
+  p.unknownItems = p.unknownItems.filter((s) => s.qty > 0);
+  p.bank = p.bank.filter((s) => s.qty > 0);
+}
+
+/** Where it was; else the pack; else the bank, even a full one, so it is never stuck or lost. */
+function putBack(p: PlayerState, item: UnknownItem, content: Content): void {
+  const { itemId, qty, from, slot } = item;
+  const def = content.items.get(itemId)!;
+  const worn = from === 'worn' ? EQUIP_SLOTS.find((s) => s === slot) : undefined;
+  if (worn && def.equip?.slot === worn && !p.equipment[worn]) {
+    p.equipment[worn] = { itemId, qty };
+    return;
+  }
+  const stack = def.stackable ? p.inventory.find((s) => s?.itemId === itemId) : undefined;
+  if (from !== 'bank' && stack) {
+    stack.qty += qty;
+    return;
+  }
+  const own = typeof slot === 'number' && p.inventory[slot] === null;
+  const free = own ? (slot as number) : p.inventory.indexOf(null);
+  if (from !== 'bank' && free >= 0) p.inventory[free] = { itemId, qty };
+  else p.bank = mergeStacks([...p.bank, { itemId, qty }]);
 }
 
 /** One bank stack per item: renaming an item in a migration can leave two (SIM-15). */

@@ -26,6 +26,17 @@ export interface InventorySlot {
 export type Inventory = (InventorySlot | null)[];
 export type Equipment = Record<EquipSlot, InventorySlot | null>;
 
+/**
+ * An item from a save that this build does not know (a newer version's, or one since taken out),
+ * and where it was. Nothing but src/sim/save.ts reads these, so they can't be used, dropped,
+ * traded or sold; they go back once a build knows the id.
+ */
+export interface UnknownItem extends InventorySlot {
+  from: 'pack' | 'worn' | 'bank';
+  /** Its pack slot, or the name of its worn slot. */
+  slot?: number | string;
+}
+
 /** A count, or every one available. */
 export type Quantity = number | 'all';
 
@@ -239,6 +250,8 @@ export interface PlayerState {
   equipment: Equipment;
   /** Bank stacks in display order. Every item stacks in the bank. */
   bank: InventorySlot[];
+  /** Kept aside for a build that knows them (see UnknownItem). Not sent to clients. */
+  unknownItems: UnknownItem[];
   interface: OpenInterface | null;
   dialogue: DialogueState | null;
   /** Public chat shown above the player's head. */
@@ -650,6 +663,7 @@ export function createPlayer(content: Content, zoneId: string): PlayerState {
     inventory: createInventory(),
     equipment: emptyEquipment(),
     bank: [],
+    unknownItems: [],
     interface: null,
     dialogue: null,
     overhead: null,

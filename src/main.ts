@@ -55,6 +55,7 @@ import { combatLevel } from './sim/combat';
 import { loadContent, type Content } from './sim/content';
 import { buildGrids } from './sim/grid';
 import { currentHint } from './sim/quests';
+import { KEPT_ITEMS_NOTICE } from './sim/save';
 import {
   createGameState,
   findEntity,
@@ -1651,6 +1652,7 @@ function greet(chat: Chat, load: LoadResult, owner: SaveOwner, oldSave: boolean)
     chat.add(`Welcome back, ${PRESIDENT_NAME}. Your progress has been restored.`);
     if (load.restored)
       chat.add('Your last save could not be read, so an older one was loaded.', 'warning');
+    if ((load.state?.player.unknownItems.length ?? 0) > 0) chat.add(KEPT_ITEMS_NOTICE, 'warning');
     if (oldSave) chat.add(OLD_SAVE, 'warning');
     return;
   }

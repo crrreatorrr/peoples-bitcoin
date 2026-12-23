@@ -6,6 +6,7 @@
  * uses the gavel.
  */
 import { COMBAT, OUTFITS } from '../config/balance';
+import type { Content } from './content';
 import { addItem, countItem } from './inventory';
 import { progressQuests, questItemsNeeded } from './quests';
 import { spareUnits } from './saleHold';
@@ -89,7 +90,7 @@ export function equipFromInventory(
     }
     player.equipment[target] = { ...item };
   }
-  if (target === 'weapon') fixStyle(player, ctx);
+  if (target === 'weapon') fixStyle(player, ctx.content);
   progressQuests(state, ctx, { type: 'equip', slot: target }, events);
 }
 
@@ -108,7 +109,7 @@ export function unequip(
     return;
   }
   player.equipment[slot] = null;
-  if (slot === 'weapon') fixStyle(player, ctx);
+  if (slot === 'weapon') fixStyle(player, ctx.content);
 }
 
 export function eat(state: GameState, ctx: SimContext, slot: number, events: SimEvent[]): void {
@@ -136,14 +137,14 @@ export function setStyle(player: PlayerState, ctx: SimContext, style: CombatStyl
 }
 
 /** Keep the chosen style valid for the equipped weapon type. */
-function fixStyle(player: PlayerState, ctx: SimContext): void {
-  const gun = weaponOf(player, ctx).weapon!.type === 'gun';
+export function fixStyle(player: PlayerState, content: Content): void {
+  const gun = weaponOf(player, { content }).weapon!.type === 'gun';
   if (gun && !GUN_STYLES.includes(player.style)) player.style = 'accurate';
   if (!gun && !MELEE_STYLES.includes(player.style)) player.style = 'bash';
 }
 
 /** The equipped weapon definition, or the gavel when the slot is empty. */
-export function weaponOf(player: PlayerState, ctx: SimContext): ItemDef {
+export function weaponOf(player: PlayerState, ctx: Pick<SimContext, 'content'>): ItemDef {
   const id = player.equipment.weapon?.itemId ?? COMBAT.fallbackWeaponId;
   return ctx.content.items.get(id) ?? ctx.content.items.get(COMBAT.fallbackWeaponId)!;
 }

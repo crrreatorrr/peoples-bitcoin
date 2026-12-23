@@ -1676,3 +1676,23 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
   the five weakest Rounds droppers now always drop some, which leaves about 8 to 50 Tickets an hour at
   the lowest level for each enemy, if the drops are picked up. Not picking them up still loses money.
   `tests/shooting-income.test.ts` holds this for the pistol up to the Treasury Rifle.
+
+## Items a build does not know (2026-12-23)
+
+- **Never dropped.** Loading used to delete every item whose id the running build did not have, so an
+  older build (or a world on an older sim) wiped newer items at its next save. They now wait in
+  `player.unknownItems`, with the place each one came from: pack slot, worn slot or bank. A known item
+  in a worn or pack slot this build does not have goes to the pack or the bank instead.
+- **Out of reach while unknown.** Only `src/sim/save.ts` handles the list. No slot shows them, so they
+  can't be used, dropped, traded, banked or sold, and a death does not touch them. One chat line on
+  entering the game says they are kept. Online, the list is not sent to the client.
+- **They go back** to their place on the first load by a build that knows the id. If the place is
+  taken: a stack in the pack, then the next free slot, then the bank, even past its limit, so nothing
+  is ever stuck. Bank items come back at the end of the bank. A weapon that goes or comes back resets
+  the combat style if it does not suit what is then in hand.
+- **No version bump:** it is one more optional v7 field, like SIM-9. A build from before this change
+  still ignores the field and drops the items, so this protects saves only from here on.
+- **A sale the hub had not answered** when the item became unknown still settles, and takes its units
+  from the pack, the waiting pack items or the bank, wherever they are by then: a sale that was paid
+  never leaves the item behind.
+- Unknown skills and quests are still dropped on load, as before.
