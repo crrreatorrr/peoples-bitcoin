@@ -57,6 +57,7 @@ import {
   FramePacer,
   frameSeconds,
   Graphics,
+  hubLevel,
   readDevice,
   renderScale,
   viewFov,
@@ -215,7 +216,7 @@ async function boot(): Promise<void> {
   const sound = audio.controls;
   // The graphics setting (render/quality.ts) and the phone layout (ui/phoneLayout.ts) are the
   // browser's own, so both are ready before world select.
-  const graphics = new Graphics(browserStorage(), readDevice());
+  const graphics = new Graphics(browserStorage(), readDevice(), hubLevel(location.hash));
   const phone = new PhoneScreen();
   phone.start();
   const exchangeSettings = new ExchangeSettings({

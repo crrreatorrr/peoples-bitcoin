@@ -77,6 +77,7 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   tab also has Main menu, Controller settings and Full screen
 - **Settings → Graphics:** Auto, Low, Medium or High, remembered in this browser. Lower is faster.
   With a mouse Auto is High; on a phone it suits itself to the device and steps down if it is slow.
+  Opened from the hub's plaza in Low, it starts in Low until you choose.
 - **Settings → Sound:** Sound on/off (mute) and − / + for Master, Music, Effects, Voices and
   Ambience, remembered in this browser. Each step plays a short preview on that channel. Sound
   starts after your first click or key press, which also starts loading the sound files; until

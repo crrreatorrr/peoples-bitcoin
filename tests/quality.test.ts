@@ -7,6 +7,7 @@ import {
   type DeviceInfo,
   FramePacer,
   Graphics,
+  hubLevel,
   pickLevel,
   readDevice,
   renderScale,
@@ -228,6 +229,39 @@ describe('the setting', () => {
     const store = new Store();
     store.setItem(GRAPHICS_STORAGE_KEY, 'ultra');
     expect(new Graphics(store, desktop).choice).toBe('auto');
+  });
+
+  it('starts in Low when the hub says so, until the player chooses', () => {
+    for (const device of [desktop, flagship]) {
+      const store = new Store();
+      const g = new Graphics(store, device, 'low');
+      expect([g.choice, g.level]).toEqual(['low', 'low']);
+      expect(store.map.size).toBe(0); // the hub's choice, not the player's: nothing is kept
+      expect(new Graphics(store, device).choice).toBe('auto');
+      // Auto still means what this device can do.
+      g.set('auto');
+      expect(g.level).toBe('high');
+      expect(new Graphics(store, device, 'low').choice).toBe('auto');
+    }
+  });
+
+  it('a saved choice always wins over the hub', () => {
+    for (const choice of ['auto', 'medium', 'high'] as const) {
+      const store = new Store();
+      store.setItem(GRAPHICS_STORAGE_KEY, choice);
+      expect(new Graphics(store, desktop, 'low').choice).toBe(choice);
+    }
+    const store = new Store();
+    store.setItem(GRAPHICS_STORAGE_KEY, 'ultra'); // no choice at all
+    expect(new Graphics(store, desktop, 'low').choice).toBe('low');
+    expect(new Graphics(blocked, desktop, 'low').choice).toBe('low');
+  });
+
+  it('reads the hub from the address, before and after the ticket is taken out', () => {
+    for (const hash of ['#g=low', '#t=abc.def&g=low', '#g=low&t=abc.def'])
+      expect(hubLevel(hash), hash).toBe('low');
+    for (const hash of ['', '#', '#t=abc.def', '#g=', '#g=LOW', '#g=high', '#from=g=low'])
+      expect(hubLevel(hash), hash).toBeNull();
   });
 
   const slow = (g: Graphics, ms: number, from = 0) => {

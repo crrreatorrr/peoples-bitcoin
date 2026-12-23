@@ -153,12 +153,14 @@ export class Graphics {
   private readonly stepper = new AutoStepper();
   private readonly listeners = new Set<() => void>();
 
+  /** `start`: the hub's level (`hubLevel`), for a player who has not chosen one here. Not kept. */
   constructor(
     private readonly store: Store | null,
     private readonly device: DeviceInfo,
+    start: QualityLevel | null = null,
   ) {
     this.auto = pickLevel(device);
-    this.chosen = this.read();
+    this.chosen = this.saved() ?? start ?? 'auto';
   }
 
   get choice(): QualityChoice {
@@ -214,14 +216,19 @@ export class Graphics {
     for (const fn of [...this.listeners]) fn();
   }
 
-  private read(): QualityChoice {
+  private saved(): QualityChoice | undefined {
     try {
       const saved = this.store?.getItem(GRAPHICS_STORAGE_KEY);
-      return QUALITY_CHOICES.find((c) => c === saved) ?? 'auto';
+      return QUALITY_CHOICES.find((c) => c === saved);
     } catch {
-      return 'auto';
+      return undefined;
     }
   }
+}
+
+/** The level the hub's plaza asks for in the address it opens the game with (`#g=low`), if any. */
+export function hubLevel(hash: string): QualityLevel | null {
+  return new URLSearchParams(hash.replace(/^#/, '')).get('g') === 'low' ? 'low' : null;
 }
 
 /** What this browser says about the device. */
