@@ -1,0 +1,102 @@
+/* Touch gestures (src/input/touch.ts, panelTouch.ts). `body[data-touch]` is set while the player
+   uses a finger (src/input/touchMode.ts). Phone layout and button sizes are in phone.css. */
+
+/* These handle their own drags and pinches; an empty slot still scrolls its panel. */
+.minimap,
+.inv-slot:not(:empty) {
+  touch-action: none;
+}
+
+/* The slot takes the finger, not the picture in it: pictures are redrawn as the inventory changes,
+   which would drop the touch, and Android would start its own drag of them. */
+body[data-touch] :is(.inv-slot, .bank-slot, .equip-slot, .terminal-item) > * {
+  pointer-events: none;
+}
+
+/* A long press opens our menu, not the browser's own preview or text selection. */
+body[data-touch] {
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body[data-touch] .chat-line {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The right-click menu: rows a finger can hit, and a long menu scrolls. */
+#contextmenu {
+  max-width: calc(100vw - 4px);
+  max-height: calc(100dvh - 4px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+body[data-touch] .menu-row {
+  padding: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The item under the finger while it is dragged, and the slot it would land in. */
+.touch-ghost {
+  position: fixed;
+  top: -44px;
+  left: -20px;
+  z-index: 50;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.inv-slot.dragged > * {
+  opacity: 0.35;
+}
+.inv-slot.drag-over {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+/* What a mouse reads by hovering, shown by a long press. */
+.touch-tip {
+  position: fixed;
+  z-index: 205;
+  max-width: min(320px, calc(100vw - 8px));
+  padding: 6px 10px;
+  border: 1px solid #000;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font: 18px/1.1 var(--font-body);
+  white-space: pre-line;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+}
+
+/* The first-time note. Taps fall through it to the game; only its button takes them. */
+.touch-hint {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: 50%;
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  padding: 4px 6px 4px 10px;
+  transform: translateX(-50%);
+  border: 2px solid var(--edge-light);
+  background: var(--stone-lo);
+  color: var(--text);
+  font: 16px/1.1 var(--font-body);
+  pointer-events: none;
+}
+.touch-hint button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 2px solid var(--edge-light);
+  background: var(--stone);
+  color: var(--gold);
+  font: inherit;
+  pointer-events: auto;
+}

@@ -1278,7 +1278,7 @@ body {
   background: #4d4233;
 }
 
-/* ── Small screens (full mobile layout lands in phase 6) ────────────────── */
+/* ── Small desktop windows (phones and smaller ones: ui/phone.css) ─────── */
 
 @media (max-width: 760px) {
   #ticker {
@@ -1292,23 +1292,6 @@ body {
   #chatbox {
     width: calc(100vw - 268px);
     height: 170px;
-  }
-}
-
-@media (max-width: 500px) {
-  .dialogue {
-    padding-block: 3px;
-    gap: 2px;
-  }
-
-  .dialogue-speaker,
-  .dialogue-text {
-    font-size: 16px;
-  }
-
-  .dialogue-continue {
-    padding-inline: 0;
-    font-size: clamp(12px, 3.5vw, 16px);
   }
 }
 
@@ -2388,7 +2371,7 @@ body[data-input='keys'] .world-select button.pad-focus {
 }
 
 /*
- * Phone landscape (844 × 390): the side panel reaches the top, so the minimap and orbs move to
+ * Short, wide windows: the side panel reaches the top, so the minimap and orbs move to
  * its left, in the strip between the ticker and the chatbox, with a smaller map.
  */
 @media (max-height: 560px) and (min-width: 800px) {
@@ -2405,70 +2388,6 @@ body[data-input='keys'] .world-select button.pad-focus {
     flex-wrap: wrap;
     justify-content: flex-end;
     max-width: 150px;
-  }
-}
-
-/*
- * Phones held upright and other narrow windows: a smaller map and orbs beside a narrower ticker, so
- * the Menu orb stays on screen, and the chat box takes the whole width (over the foot of the side
- * panel) while someone is speaking or the player is typing.
- */
-@media (max-width: 500px) {
-  #ticker {
-    width: min(200px, calc(100vw - 188px));
-  }
-
-  .ticker-head {
-    flex-wrap: wrap;
-    gap: 0 6px;
-  }
-
-  #tooltip.fixed {
-    top: 200px;
-    left: 8px;
-    max-width: calc(100vw - 16px);
-  }
-
-  .minimap {
-    width: 110px;
-    height: 110px;
-  }
-
-  #orbs {
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .orb {
-    width: 40px;
-    height: 40px;
-  }
-
-  .orb-menu,
-  .orb-xp {
-    width: 30px;
-    height: 30px;
-  }
-
-  #chatbox:has(.dialogue:not([hidden]), .chat-input:focus) {
-    z-index: 10;
-    width: calc(100vw - 16px);
-    height: min(200px, 60vh); /* three lines of dialogue */
-  }
-}
-
-/* Windows shorter than the side panel: it shrinks (its art has one size), map and orbs beside it. */
-@media (max-height: 377px) {
-  #sidepanel {
-    transform: scale(0.75);
-    transform-origin: bottom right;
-  }
-}
-
-@media (max-height: 355px) {
-  #sidepanel {
-    transform: scale(0.6);
   }
 }
 

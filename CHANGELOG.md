@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Touch controls, phone layout and graphics setting (2026-12-23)
+
+- The whole game can be played with fingers: tap to walk or act, hold for the menu, drag to turn the
+  camera, pinch to zoom, and drag items to rearrange the inventory. Holding a button or a skill shows
+  what a mouse reads by hovering, tapping a private message answers it, and the chat has a Send button.
+  A short note names the gestures once; it replaces the "made for a mouse and keyboard" note.
+- Phones get their own layout: the side panel is a drawer, the chat a strip, windows fit the screen
+  above them, and everything keeps clear of the notch, the home bar and the on-screen keyboard.
+- Settings has **Graphics**: Auto, Low, Medium or High. With a mouse, Auto is High and looks as before.
+
 ## Unreleased — Saves keep items they don't know (2026-12-23)
 
 - An item the running version does not know (a newer version's, in an older build or an older online

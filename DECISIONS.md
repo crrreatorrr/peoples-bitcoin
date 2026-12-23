@@ -1647,7 +1647,7 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
 - **Unreadable saves** are never overwritten before a copy exists. A readable backup replaces an
   unreadable save, and the two swap places (SIM-8).
 - **Touch:** no touch controls yet (owner). Touch-only devices get a short note that can be dismissed;
-  taps keep working (EDGE-4).
+  taps keep working (EDGE-4). Replaced on 2026-12-23: see "Touch, phones and graphics" below.
 - **One world per character:** the online row is a lease. Only its own world clears it; another world
   takes it once it is 90 s stale. A world that cannot refresh the row stops playing the character
   10 s before that (NET-3).
@@ -1696,3 +1696,40 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
   from the pack, the waiting pack items or the bank, wherever they are by then: a sale that was paid
   never leaves the item behind.
 - Unknown skills and quests are still dropped on load, as before.
+
+## Touch, phones and graphics (2026-12-23)
+
+The owner asked for full touch controls, each game with its own. The sim and the sim version are not
+part of this.
+
+- **A finger is a mouse with other habits.** Tap = left click, hold (450 ms) = right click, one-finger
+  drag = camera, pinch = zoom. Taps act on release, not on press like the mouse, so a drag or a hold
+  never walks first. All of them end in the same handlers, and so the same intents, as the mouse
+  (`src/input/touch.ts`).
+- **No on-screen joystick or action buttons.** The game is point and click; a stick would cover the
+  world and add a second way to walk.
+- **A touch that is taken away does nothing:** a cancelled touch, a hidden or blurred page, or a menu
+  opening over the game drops every finger without an action.
+- **Panels:** a long press sends the `contextmenu` event the panels already listen for
+  (`src/input/panelTouch.ts`), so each right-click menu exists once. Where there is none it shows the
+  hover text. In the menu a finger chooses on release, so a long one can scroll.
+- **The wording follows the pointer last used.** Texts are written for the mouse and reworded on
+  screen ("Click" to "Tap"); a laptop with a touch screen switches back and forth. A pen counts as a
+  mouse: it hovers and right-clicks.
+- **Phone layout** (`src/ui/phoneLayout.ts`, `phone.css`) on any touch-first screen, and in windows up
+  to 500 px wide or 440 px high. The side panel becomes a drawer: along the foot upright, down the
+  right edge sideways. The chat becomes a strip that opens. The bank and shops open the inventory
+  drawer themselves. This replaces the older rules that squeezed the desktop panels.
+- **The on-screen keyboard moves panels, never the world:** the drawing area keeps its size. A tap on
+  the world picks what is under the finger first and puts the chat and keyboard away after, because
+  that moves the view.
+- **A private message is answered by tapping it** on touch or in the phone layout, where there is no
+  Tab key. With a mouse a click on it still does nothing, and typed text is never replaced.
+- **The view shifts** so the player stands in the middle of what the panels leave free.
+- **Graphics: Auto, Low, Medium, High** (`src/render/quality.ts`), kept per browser. High is the game as
+  it was, and Auto with a mouse is always High. On a phone or tablet Auto starts from what the
+  browser says about it, steps down when frames stay slow for 5 s, and never steps back up, so the
+  picture can't flip back and forth. Levels change resolution, frame cap, fog, particles and what is
+  left out off screen; ticks are never skipped.
+- **Their numbers** are in `src/input/config.ts` and `src/render/config.ts`, not `balance.ts`, which is
+  part of the sim version: tuning a gesture must not lock players out of a world.

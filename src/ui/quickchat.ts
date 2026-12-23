@@ -62,11 +62,16 @@ export class QuickChatMenu {
       ]);
     top();
     const rect = anchor.getBoundingClientRect();
-    menu.style.left = `${Math.max(4, rect.left)}px`;
     menu.style.bottom = `${Math.max(4, window.innerHeight - rect.top + 4)}px`;
+    // It opens upward: no taller than the room there, so a long list scrolls from its first row.
+    menu.style.maxHeight = `min(60vh, calc(${rect.top - 8}px - env(safe-area-inset-top, 0px)))`;
     document.body.append(menu);
+    // On a phone the button can be near the right edge: keep the whole menu on the screen.
+    const right = window.innerWidth - menu.offsetWidth - 4;
+    menu.style.left = `${Math.max(4, Math.min(rect.left, right))}px`;
     this.menu = menu;
     setTimeout(() => document.addEventListener('click', this.outside), 0);
+    document.addEventListener('pointerdown', this.touchOutside);
     window.addEventListener('keydown', this.escape);
   }
 
@@ -74,6 +79,7 @@ export class QuickChatMenu {
     this.menu?.remove();
     this.menu = null;
     document.removeEventListener('click', this.outside);
+    document.removeEventListener('pointerdown', this.touchOutside);
     window.removeEventListener('keydown', this.escape);
   }
 
@@ -84,6 +90,11 @@ export class QuickChatMenu {
 
   private readonly outside = (e: MouseEvent) => {
     if (this.menu && !this.menu.contains(e.target as Node)) this.close();
+  };
+
+  /** iOS makes no click from a tap on the game world. */
+  private readonly touchOutside = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') this.outside(e);
   };
 
   private say(phrase: string): void {

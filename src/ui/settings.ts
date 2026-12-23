@@ -1,6 +1,8 @@
 import { UI_SOUNDS } from '../audio/config';
 import { uiSound } from '../audio/uiSound';
 import { PARODY_NOTICE } from '../config/branding';
+import type { Graphics } from '../render/quality';
+import { graphicsButton } from './graphics';
 import { standardButtons } from './menuOptions';
 import { buildTestWorldPanel } from './testworld';
 /** What the Settings tab needs to show and change the sound. */
@@ -182,13 +184,15 @@ export interface SettingsMenu {
   openDesk(): void;
   mainMenu(): void;
   controls(): void;
+  /** The graphics setting, shared with the exchange settings desk. */
+  graphics?: Graphics;
   /** Brings back an older save that got further; undefined when there is none. */
   restoreSave?(): void;
 }
 
 /**
  * Settings tab: manual save, the standard menu options (Exit to Hub, Main menu, Controller
- * settings, Full screen), feedback, sound, reset progress and a test world with AI players. The
+ * settings, Full screen), feedback, graphics, sound, reset progress and a test world with AI players. The
  * controls list moved to Controller settings, which can also remap them.
  */
 export function buildSettingsPanel(
@@ -248,6 +252,7 @@ export function buildSettingsPanel(
     el.append(desk);
   }
   el.append(save, ...standard, ...(onFeedback ? [feedback] : []));
+  if (menu?.graphics) el.append(graphicsButton(menu.graphics, 'stone-btn'));
   if (sound) el.append(buildSoundRow(sound));
   const restoreSave = menu?.restoreSave;
   if (restoreSave) {

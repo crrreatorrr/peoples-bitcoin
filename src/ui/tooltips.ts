@@ -1,8 +1,12 @@
 /**
  * Hover text: "Mine Dusty Server Rack / 2 more options". In the game world it
  * sits in the top-left of the play area like OSRS; over panels it follows the
- * cursor so details can sit beside what you're pointing at.
+ * cursor so details can sit beside what you're pointing at. For a finger
+ * (a long press) it sits above, where the hand doesn't cover it.
  */
+import { TOUCH } from '../input/config';
+import { isTouch } from '../input/touchMode';
+
 export type TargetKind = 'object' | 'npc' | 'item' | 'player';
 
 export interface TooltipContent {
@@ -40,6 +44,10 @@ export class Tooltip {
 
   constructor(private readonly el: HTMLElement) {}
 
+  get isOpen(): boolean {
+    return !this.el.hidden;
+  }
+
   /** Whether this very content is on screen (so its owner may refresh or hide it). */
   isShowing(content: TooltipContent | null): boolean {
     return content !== null && this.content === content && !this.el.hidden;
@@ -54,10 +62,19 @@ export class Tooltip {
     this.el.style.top = '0px';
     this.el.hidden = false;
 
-    const maxX = window.innerWidth - this.el.offsetWidth - 4;
-    const maxY = window.innerHeight - this.el.offsetHeight - 4;
-    this.el.style.left = `${Math.min(x + CURSOR_OFFSET_X, maxX)}px`;
-    this.el.style.top = `${Math.min(y + CURSOR_OFFSET_Y, maxY)}px`;
+    const w = this.el.offsetWidth;
+    const h = this.el.offsetHeight;
+    const maxX = window.innerWidth - w - 4;
+    const maxY = window.innerHeight - h - 4;
+    let left = x + CURSOR_OFFSET_X;
+    let top = y + CURSOR_OFFSET_Y;
+    if (isTouch()) {
+      left = Math.max(4, x - w / 2);
+      const above = y - h - TOUCH.tipGapPx;
+      top = above >= 4 ? above : y + TOUCH.tipGapPx;
+    }
+    this.el.style.left = `${Math.min(left, maxX)}px`;
+    this.el.style.top = `${Math.min(top, maxY)}px`;
   }
 
   /** In the top-left of the play area, like OSRS mouseover text (the game world). */

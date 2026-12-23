@@ -512,3 +512,162 @@ body:is([data-input='pad'], [data-input='keys']) .desk-stage button.pad-focus:no
     right: 8px;
   }
 }
+
+/* A phone is too small for the painted desk: its lettering would shrink under 9px. The same rows
+   stand in a plain green board, at sizes a finger and an eye can use. */
+@media (max-width: 500px) and (orientation: portrait), (max-height: 440px) {
+  .world-select .desk-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(100%, 560px);
+    min-height: 0;
+    aspect-ratio: auto;
+    padding: 0 12px 12px;
+    background: linear-gradient(160deg, #123a30, #0b241e);
+    border: 2px solid #b48949;
+  }
+  .desk-stage::before {
+    content: '';
+    flex: none;
+    aspect-ratio: 4;
+    margin: 0 -12px;
+    background: url('../assets/ui/exchange/desk.webp') center top / 100% auto no-repeat;
+    border-bottom: 2px solid #b48949;
+  }
+  .world-select .desk-title,
+  .desk-seal,
+  .desk-strips,
+  .world-select .desk-back {
+    position: static;
+    width: auto;
+    height: auto;
+  }
+  .world-select .desk-title {
+    font-size: 24px;
+  }
+  .desk-seal {
+    font-size: 14px;
+  }
+  .world-select .desk-strips {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: auto;
+  }
+  .world-select .desk-strips > button,
+  .desk-step {
+    min-height: 48px;
+    font-size: 16px;
+    background: linear-gradient(#e9d5a8, #cdb27c);
+    border: 2px solid #b48949;
+    border-radius: 3px;
+  }
+  .desk-step {
+    padding: 0 4px 0 12px;
+  }
+  .world-select .desk-step button {
+    width: 48px;
+    min-height: 44px;
+    font-size: 26px;
+  }
+  .desk-step output {
+    min-width: 3.4ch;
+    font-size: 18px;
+  }
+  .world-select .desk-back {
+    order: 1;
+    min-height: 44px;
+    font-size: 16px;
+    background: #17372f;
+    border: 1px solid #ad8548;
+  }
+  .world-select .exchange-tools button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  .floor-notice {
+    font-size: 13px;
+  }
+}
+
+/* A phone on its side: the worlds on the left, what to do on the right. */
+@media (max-height: 440px) {
+  .world-select.exchange-floor,
+  .world-select.exchange-desk {
+    gap: 6px;
+  }
+  .floor-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 6px;
+    width: min(100%, 760px);
+    aspect-ratio: auto;
+    padding: 8px;
+    background: #221b16;
+    border: 1px solid #82623d;
+  }
+  .world-select .floor-stage button {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 48px;
+  }
+  .world-select .exchange-pit {
+    grid-column: 1;
+    background: linear-gradient(115deg, #3c2620, #4c1d21);
+    border: 1px solid #8c6438;
+  }
+  .world-select .exchange-pit[aria-pressed='true'] {
+    border: 2px solid #ffdc85;
+  }
+  .world-select .exchange-pit.vacant {
+    display: none;
+  }
+  .exchange-pit .pit-sign {
+    position: relative;
+    left: auto;
+    top: auto;
+    justify-items: center;
+    font-size: 17px;
+    transform: none;
+  }
+  .exchange-pit .pit-sign small {
+    font-size: 13px;
+  }
+  .exchange-pit[aria-pressed='true'] .pit-sign {
+    background: none;
+    box-shadow: none;
+  }
+  .world-select .floor-stage :is(.floor-join, .floor-office, .floor-settings) {
+    grid-column: 2;
+    padding: 4px 10px;
+    color: #ffe9bb;
+    text-transform: uppercase;
+    background: #17372f;
+    border: 1px solid #ad8548;
+    font:
+      bold 15px/1.15 Georgia,
+      serif;
+  }
+  .world-select .floor-stage .floor-join {
+    grid-row: 1;
+    background: #62222b;
+    font-size: 19px;
+  }
+  .world-select .floor-stage .floor-office {
+    grid-row: 2;
+  }
+  .world-select .floor-stage .floor-settings {
+    grid-row: 3;
+  }
+  .desk-stage::before {
+    display: none;
+  }
+  .world-select .desk-stage {
+    padding-top: 8px;
+  }
+  .desk-seal {
+    display: none;
+  }
+}

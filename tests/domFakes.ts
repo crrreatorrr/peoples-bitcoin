@@ -16,6 +16,8 @@ export class FakeEl {
   nodes: (FakeEl | string)[] = [];
   readonly dataset: Record<string, string> = {};
   readonly style: Record<string, string> = {};
+  /** Removed elements (and their children) are not. */
+  isConnected = true;
   private readonly on = new Map<string, Fn[]>();
   [key: string]: unknown;
 
@@ -66,9 +68,23 @@ export class FakeEl {
   addEventListener(type: string, fn: Fn): void {
     this.on.set(type, [...(this.on.get(type) ?? []), fn]);
   }
+  removeEventListener(type: string, fn: Fn): void {
+    this.on.set(
+      type,
+      (this.on.get(type) ?? []).filter((f) => f !== fn),
+    );
+  }
   fire(type: string, e: Record<string, unknown> = {}): void {
     const event = { target: this, preventDefault() {}, stopPropagation() {}, ...e };
     for (const fn of this.on.get(type) ?? []) fn(event);
+  }
+  /** Bubbles through the parents; false when a listener prevented the default. */
+  dispatchEvent(e: { type: string; [key: string]: unknown }): boolean {
+    let prevented = false;
+    const event = Object.assign(e, { target: this, preventDefault: () => (prevented = true) });
+    for (let at: FakeEl | null = this; at; at = at.parent)
+      for (const fn of at.on.get(e.type) ?? []) fn(event);
+    return !prevented;
   }
   focus(): void {
     this.focused = true;
@@ -76,9 +92,28 @@ export class FakeEl {
   blur(): void {
     this.focused = false;
   }
+  remove(): void {
+    if (this.parent) this.parent.nodes = this.parent.nodes.filter((n) => n !== this);
+    this.parent = null;
+    for (const e of this.all()) e.isConnected = false;
+  }
+  contains(other: FakeEl | null): boolean {
+    return other !== null && this.all().includes(other);
+  }
+  toggleAttribute(name: string, on: boolean): void {
+    this[name] = on;
+  }
+  /** `.class`, `#id`, `tag` and `[title]`, alone or in a comma list. */
+  matches(selector: string): boolean {
+    return selector.split(',').some((part) => {
+      const s = part.trim();
+      if (s === '[title]') return this.title !== '';
+      if (s.startsWith('#')) return this.id === s.slice(1);
+      return s.startsWith('.') ? this.classList.contains(s.slice(1)) : this.tag === s;
+    });
+  }
   closest(selector: string): FakeEl | null {
-    if (this.classList.contains(selector.slice(1))) return this;
-    return this.parent?.closest(selector) ?? null;
+    return this.matches(selector) ? this : (this.parent?.closest(selector) ?? null);
   }
   all(): FakeEl[] {
     return [this, ...this.children.flatMap((c) => c.all())];
@@ -93,10 +128,15 @@ export class FakeEl {
 
 /** Installs the fake `document`, `window` and `ResizeObserver`; undo with vi.unstubAllGlobals(). */
 export function fakeDom(): void {
-  vi.stubGlobal('document', {
-    createElement: (tag: string) => new FakeEl(tag),
-    fonts: { addEventListener() {} },
-  });
+  vi.stubGlobal(
+    'document',
+    Object.assign(new FakeEl('document'), {
+      createElement: (tag: string) => new FakeEl(tag),
+      fonts: { addEventListener() {} },
+      body: new FakeEl('body'),
+      elementFromPoint: () => null,
+    }),
+  );
   vi.stubGlobal(
     'window',
     Object.assign(new FakeEl('window'), { innerWidth: 800, innerHeight: 600 }),

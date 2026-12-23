@@ -9,9 +9,14 @@
  * private message (a name with a space is quoted or known: src/ui/pmCommand.ts); `/r text`, or
  * Tab, answers the last one. A slash line that cannot be read is not sent: a hint shows and the
  * text stays, so a mistyped private message never goes public.
+ *
+ * In the phone layout (`setCompact`, phone.css) the box is a strip with the last lines; tapping it,
+ * or anything that focuses the typing line, opens it. It then has a Send button, and tapping a
+ * private message answers it (there is no Tab key).
  */
 import { uiSound } from '../audio/uiSound';
 import { CHAT, UI } from '../config/balance';
+import { isTouch } from '../input/touchMode';
 import type { ChatFilter, MessageKind } from '../sim/state';
 import { maskProfanity } from '../server/chatfilter';
 import { pmCommandFor, readChatLine } from './pmCommand';
@@ -42,6 +47,7 @@ export interface OnlineChat {
 const NEXT_FILTER: Record<ChatFilter, ChatFilter> = { on: 'friends', friends: 'off', off: 'on' };
 
 const STICK_TO_BOTTOM_PX = 8;
+const PLACEHOLDER = 'Press Enter or start typing to chat';
 
 export class Chat {
   /** Where the NPC dialogue box mounts, on top of the log. */
@@ -50,6 +56,11 @@ export class Chat {
   private readonly log: HTMLElement;
   private readonly nameEl: HTMLElement;
   private readonly tabs: HTMLElement;
+  private readonly toggle = document.createElement('button');
+  private compact = false;
+  private isOpen = false;
+  /** The strip opened or closed (phone layout). */
+  onOpen: ((open: boolean) => void) | null = null;
   private online: OnlineChat | null = null;
   /** Mask crude words in player chat (a setting, default on). */
   maskProfanity = true;
@@ -60,7 +71,11 @@ export class Chat {
     trade: 'on',
   };
 
-  constructor(root: HTMLElement, playerName: string, onSend: (text: string) => void) {
+  constructor(
+    private readonly root: HTMLElement,
+    playerName: string,
+    private readonly onSend: (text: string) => void,
+  ) {
     this.dialogueHost = document.createElement('div');
     this.dialogueHost.className = 'chat-main';
     this.log = document.createElement('div');
@@ -80,7 +95,11 @@ export class Chat {
     this.input = document.createElement('input');
     this.input.className = 'chat-input';
     this.input.maxLength = CHAT.maxLength;
-    this.input.placeholder = 'Press Enter or start typing to chat';
+    this.input.placeholder = PLACEHOLDER;
+    this.input.autocomplete = 'off';
+    this.input.enterKeyHint = 'send';
+    this.input.setAttribute('autocapitalize', 'sentences');
+    this.input.addEventListener('focus', () => this.setOpen(true));
     this.input.addEventListener('keydown', (e) => {
       // Handled here; don't let the window-level shortcut refocus the input.
       if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
@@ -90,26 +109,21 @@ export class Chat {
         return;
       }
       if (e.key === 'Enter') {
-        const text = this.input.value.trim();
-        const known = this.online
-          ? [...this.online.knownNames(), ...(this.replyName ? [this.replyName] : [])]
-          : [];
-        const line = readChatLine(text, this.online !== null, known);
-        if (line.do === 'hint') {
-          uiSound('ui.error_soft');
-          this.add(line.text, 'hint');
-          return; // the text stays, to be put right
-        }
-        if (line.do === 'pm') this.online?.pm(line.to, line.text);
-        else if (line.do === 'reply') this.online?.reply(line.text);
-        else if (text) onSend(this.input.value);
-        this.input.value = '';
-        this.input.blur();
+        // The Enter that picks a word in an input method is not the one that sends.
+        if (!e.isComposing) this.submit();
       } else if (e.key === 'Escape') {
         this.input.blur();
       }
     });
-    inputRow.append(name, this.input);
+    const send = document.createElement('button');
+    send.type = 'button';
+    send.className = 'chat-send';
+    send.textContent = 'Send';
+    // The press must not take focus first: the keyboard would close and the button move away.
+    send.addEventListener('pointerdown', (e) => e.preventDefault());
+    send.addEventListener('mousedown', (e) => e.preventDefault());
+    send.addEventListener('click', () => this.submit());
+    inputRow.append(name, this.input, send);
 
     const tabs = document.createElement('div');
     tabs.className = 'chat-tabs';
@@ -140,7 +154,60 @@ export class Chat {
       tabs.append(btn);
     }
 
-    root.replaceChildren(this.dialogueHost, inputRow, tabs);
+    this.toggle.type = 'button';
+    this.toggle.className = 'chat-toggle';
+    this.toggle.setAttribute('aria-label', 'Open chat');
+    this.toggle.addEventListener('click', () => {
+      uiSound('ui.click');
+      if (this.isOpen) this.close();
+      else this.setOpen(true);
+    });
+
+    root.replaceChildren(this.dialogueHost, inputRow, tabs, this.toggle);
+  }
+
+  /** Sends the typed line, or shows why not and leaves it to be put right. */
+  private submit(): void {
+    const text = this.input.value.trim();
+    const known = this.online
+      ? [...this.online.knownNames(), ...(this.replyName ? [this.replyName] : [])]
+      : [];
+    const line = readChatLine(text, this.online !== null, known);
+    if (line.do === 'hint') {
+      uiSound('ui.error_soft');
+      this.add(line.text, 'hint');
+      return; // the text stays, to be put right
+    }
+    if (line.do === 'pm') this.online?.pm(line.to, line.text);
+    else if (line.do === 'reply') this.online?.reply(line.text);
+    else if (text) this.onSend(this.input.value);
+    this.input.value = '';
+    this.input.blur();
+  }
+
+  /** Phone layout: a strip with the last lines until it is opened. */
+  setCompact(on: boolean): void {
+    if (on === this.compact) return;
+    this.compact = on;
+    this.root.classList.toggle('compact', on);
+    this.input.placeholder = on ? 'Tap to chat' : PLACEHOLDER;
+    if (!on) this.setOpen(false);
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  /** Back to the strip (phone layout). */
+  close(): void {
+    this.input.blur();
+    this.setOpen(false);
+  }
+
+  private setOpen(open: boolean): void {
+    if (open === this.isOpen || (open && !this.compact)) return;
+    this.isOpen = open;
+    this.root.classList.toggle('open', open);
+    this.toggle.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
+    this.log.scrollTop = this.log.scrollHeight;
+    this.onOpen?.(open);
   }
 
   /** Turns on the online tabs, quick-chat and PM commands. */
@@ -174,9 +241,24 @@ export class Chat {
     }
   }
 
-  add(text: string, kind: ChatKind = 'game', speaker?: string, quick = false): void {
+  /** `replyTo`: whom a tap on the line answers (private messages, phone layout). */
+  add(
+    text: string,
+    kind: ChatKind = 'game',
+    speaker?: string,
+    quick = false,
+    replyTo?: string,
+  ): void {
     const line = document.createElement('div');
     line.className = `chat-line chat-${kind}`;
+    if (replyTo) {
+      line.classList.add('chat-answerable');
+      line.addEventListener('click', () => {
+        if (!this.compact && !isTouch()) return; // a keyboard has Tab for it
+        if (!this.input.value.trim()) this.input.value = pmCommandFor(replyTo);
+        this.input.focus();
+      });
+    }
     if (quick) {
       const icon = document.createElement('span');
       icon.className = 'chat-quick-icon';

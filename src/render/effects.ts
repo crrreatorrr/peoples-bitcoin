@@ -28,6 +28,8 @@ interface Burst {
 /** Short-lived particle bursts: level-up fireworks, sludge poofs, explosions. */
 export class Bursts {
   private readonly active: Burst[] = [];
+  /** Share of the particles to draw, 0..1 (the graphics setting). */
+  share = 1;
 
   constructor(private readonly scene: THREE.Scene) {}
 
@@ -37,7 +39,7 @@ export class Bursts {
     now: number,
     opts: { count?: number; speed?: number; lift?: number; durationMs?: number } = {},
   ): void {
-    const n = opts.count ?? FIREWORKS.particles;
+    const n = Math.max(1, Math.round((opts.count ?? FIREWORKS.particles) * this.share));
     const speed = opts.speed ?? FIREWORKS.speed;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));

@@ -1,6 +1,6 @@
 /**
  * A shop window. Prices come from the Ticket table, per pack. Like an OSRS
- * shop, left-click checks the price and right-click buys. Selling happens
+ * shop, left-click checks the price and right-click (or a long press) buys. Selling happens
  * from the inventory while this window is open.
  *
  * Stock is sorted into tabs (weapons, armor, tools...). Each item shows its name,
@@ -13,6 +13,8 @@ import type { Content } from '../sim/content';
 import type { MenuOption } from './contextmenu';
 import { requirements, SHOP_CATEGORIES, shopCategory, type ShopCategoryId } from './shopCategories';
 import { span, type Tooltip, type TooltipContent } from './tooltips';
+import { onTouchMode } from '../input/touchMode';
+import { words } from './touchWords';
 
 export type ShopStatus = 'local' | 'ready' | 'offline' | 'pending';
 
@@ -76,10 +78,14 @@ export class TerminalWindow {
 
     const footer = document.createElement('div');
     footer.className = 'terminal-footer';
-    footer.append(
-      this.rate,
-      span('terminal-hint', 'Buy: right-click an item. Sell: click items in your inventory.'),
-    );
+    const hint = span('terminal-hint', '');
+    const setHint = () =>
+      (hint.textContent = words(
+        'Right-click an item to buy it, or one in your inventory to sell.',
+      ));
+    setHint();
+    onTouchMode(setHint);
+    footer.append(this.rate, hint);
     this.tabs.className = 'terminal-tabs';
     for (const c of SHOP_CATEGORIES) {
       const tab = document.createElement('button');
@@ -130,7 +136,9 @@ export class TerminalWindow {
       const value = () => {
         const cost = h.priceOf(def.id, 1) ?? 0;
         const each = pack > 1 ? ` per pack of ${pack}` : '';
-        h.message(`${def.name}: ${amount.format(cost)} Tickets${each}. Right-click to buy.`);
+        h.message(
+          `${def.name}: ${amount.format(cost)} Tickets${each}. ${words('Right-click to buy.')}`,
+        );
       };
       cell.addEventListener('click', value);
       cell.addEventListener('contextmenu', (e) => {

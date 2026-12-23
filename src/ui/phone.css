@@ -1,0 +1,692 @@
+/*
+ * The phone layout. phoneLayout.ts puts `phone` on <html> for a touch screen, or a window too small
+ * for the desktop panels, with
+ *   phone-bottom  an upright phone: the tabs and the drawer lie along the foot of the screen,
+ *   phone-side    a phone on its side, or a tablet: they stand down the right edge.
+ * `drawer-open` is set while the side panel's box is out, `typing` while the on-screen keyboard is
+ * up, `--kb` is the keyboard's height and `--page-h` the height of the page without one.
+ * Everything that touches an edge keeps clear of the notch and the home bar (safe-area insets).
+ */
+html:not(.phone) :is(.chat-toggle, .chat-send) {
+  display: none;
+}
+
+html.phone {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --tap: 44px;
+  --tab: 48px;
+  --strip: 44px;
+  --drawer: 0px;
+  /* What the side panel takes from the foot, and from the right, of the screen. */
+  --foot: calc(var(--tab) + var(--sab) + var(--drawer));
+  --side: 0px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html.phone-bottom.drawer-open {
+  --drawer: clamp(196px, 31dvh, 290px);
+}
+html.phone-side {
+  --side: calc(var(--tab) + var(--sar) + var(--drawer));
+}
+html.phone-side.drawer-open {
+  --drawer: 204px;
+}
+
+/* ── The page: no scrolling, bouncing, double-tap zoom or callouts ─────────── */
+
+html.phone,
+html.phone body {
+  overscroll-behavior: none;
+}
+html.phone body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+html.phone :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+html.phone #viewport {
+  bottom: auto;
+  height: var(--page-h, 100%);
+}
+/* What scrolls, scrolls by itself. */
+html.phone
+  :is(
+    .tab-body,
+    .chat-log,
+    .dialogue.choosing,
+    .bank-grid,
+    .terminal-grid,
+    .guide-list,
+    .build-list,
+    .journal-body,
+    .friends-list,
+    .trade-window,
+    .quickchat-menu,
+    .menu-scroll,
+    .menu-options,
+    .world-select,
+    .crash-panel,
+    .crash-panel pre
+  ) {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+/* ── Top: ticker on the left, map and orbs on the right ────────────────────── */
+
+html.phone #ticker {
+  top: calc(var(--sat) + 4px);
+  left: calc(var(--sal) + 4px);
+  width: min(200px, calc(100vw - var(--sal) - var(--sar) - var(--shifted, 0px) - 216px));
+  padding: 6px 8px;
+}
+html.phone .ticker-head {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+html.phone .ticker-symbol {
+  font: 16px/1 var(--font-body);
+}
+html.phone .ticker-price {
+  font-size: 22px;
+}
+html.phone .ticker-change {
+  font-size: 16px;
+}
+html.phone :is(.sparkline, .ticker-meta) {
+  display: none;
+}
+
+html.phone #mapcluster {
+  top: calc(var(--sat) + 4px);
+  right: calc(var(--sar) + 4px);
+  gap: 4px;
+}
+html.phone .minimap {
+  width: 100px;
+  height: 100px;
+}
+html.phone #orbs {
+  display: grid;
+  grid-template-columns: repeat(2, var(--tap));
+  gap: 4px;
+  max-width: none;
+}
+html.phone .orb {
+  width: var(--tap);
+  height: var(--tap);
+}
+html.phone .orb-xp {
+  font: 18px/1 var(--font-body);
+}
+html.phone .orb-menu {
+  font-size: 22px;
+}
+/* The padding is there to be tapped: the needle stays its size. */
+html.phone .compass {
+  top: -11px;
+  left: -11px;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 7px;
+}
+html.phone #xpcounter {
+  top: calc(var(--sat) + 150px);
+  right: calc(var(--sar) + 4px);
+  padding: 2px 8px;
+}
+html.phone .xp-label {
+  font: 16px/1 var(--font-body);
+}
+html.phone #xpdrops {
+  top: calc(var(--sat) + 184px);
+  right: calc(var(--sar) + 8px);
+}
+html.phone #tooltip.fixed {
+  top: calc(var(--sat) + 78px);
+  left: calc(var(--sal) + 8px);
+  max-width: min(240px, calc(100vw - 230px));
+}
+html.phone #banner {
+  top: 26%;
+  padding-inline: 12px;
+}
+html.phone .banner-text {
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* Beside a side panel as tall as the screen, the map moves in to its left. */
+@media (max-height: 540px) {
+  html.phone-side {
+    --shifted: calc(var(--side) - var(--sar));
+  }
+  html.phone-side :is(#mapcluster, #xpcounter, #xpdrops) {
+    right: calc(var(--side) + 4px);
+  }
+  /* No room for all three. */
+  html.phone-side.drawer-open #ticker {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (min-width: 640px) {
+  html.phone-side.drawer-open #ticker {
+    display: block;
+  }
+}
+
+/* ── Side panel: tabs that stay, and a drawer ──────────────────────────────── */
+
+html.phone #sidepanel {
+  right: 0;
+  bottom: 0;
+  display: grid;
+  overflow: visible;
+  transform: none;
+  background: linear-gradient(180deg, var(--stone), var(--stone-lo));
+  box-shadow:
+    0 0 0 2px var(--edge-dark),
+    inset 0 0 0 1px var(--edge-light);
+}
+html.phone-bottom #sidepanel {
+  left: 0;
+  width: auto;
+  height: var(--foot);
+  grid-template: 'body body' minmax(0, 1fr) 'top bottom' var(--tab) / minmax(0, 4fr) minmax(0, 3fr);
+  padding: 0 var(--sar) var(--sab) var(--sal);
+}
+html.phone-side #sidepanel {
+  width: var(--side);
+  height: min(100dvh, calc(var(--sab) + 364px));
+  grid-template: 'body top' minmax(0, 4fr) 'body bottom' minmax(0, 3fr) / minmax(0, 1fr) var(--tab);
+  padding: 0 var(--sar) var(--sab) 0;
+}
+html.phone .tab-row {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+}
+html.phone-side .tab-row {
+  flex-direction: column;
+}
+html.phone .tab-row-top {
+  grid-area: top;
+}
+html.phone .tab-row-bottom {
+  grid-area: bottom;
+}
+html.phone .tab-btn {
+  flex: 1 1 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  background-size: 100% 100%;
+}
+html.phone #sidepanel.closed .tab-btn.active {
+  background-image: url('../assets/ui/tab_top_normal.png');
+}
+html.phone #sidepanel.closed .tab-row-bottom .tab-btn.active {
+  background-image: url('../assets/ui/tab_bot_normal.png');
+}
+html.phone .tab-body {
+  position: relative;
+  grid-area: body;
+  left: auto;
+  top: auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 6px;
+}
+html.phone #sidepanel.closed .tab-body {
+  display: none;
+}
+
+/* Tab contents. Every slot shows at once: a drag moves an item, so it cannot also scroll. */
+html.phone .inventory {
+  gap: 0;
+  align-content: stretch;
+}
+html.phone-bottom .inventory {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+html.phone-side .inventory {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+}
+html.phone .item-qty {
+  top: 1px;
+  left: 3px;
+}
+html.phone .stone-btn {
+  min-height: var(--tap);
+}
+html.phone .skill-cell {
+  min-height: var(--tap);
+}
+html.phone-bottom .skills-grid {
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+}
+html.phone-bottom .style-buttons {
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+}
+html.phone .quest-name {
+  width: 100%;
+  min-height: var(--tap);
+}
+/* The paperdoll at 44/36 of its size, so its lines still join the slots. */
+html.phone .equip-grid {
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(5, 44px);
+  column-gap: 24.4px;
+  row-gap: 4.9px;
+  width: 180.9px;
+}
+html.phone .equip-lines {
+  width: 180.9px;
+  height: 239.6px;
+}
+html.phone .equip-slot {
+  width: 44px;
+  height: 44px;
+}
+html.phone .equip-view-btn {
+  min-height: var(--tap);
+  font-size: 16px;
+}
+html.phone-bottom .equip-worn {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+}
+html.phone-bottom .equip-worn .equip-grid {
+  flex: none;
+  margin: 0;
+}
+html.phone-bottom .equip-buttons {
+  grid-template-columns: minmax(0, 120px);
+}
+html.phone-bottom .settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+html.phone-bottom .settings > :is(.settings-sound-box, .testworld, .parody-notice) {
+  grid-column: 1 / -1;
+}
+html.phone .settings-level .stone-btn {
+  min-width: var(--tap);
+}
+html.phone .testworld-row :is(input, select) {
+  min-height: 40px;
+}
+html.phone .friends-panel .row {
+  flex-wrap: wrap;
+}
+html.phone .friends-panel button {
+  flex: 1 1 auto;
+  min-height: var(--tap);
+  padding: 0 8px;
+}
+html.phone .friends-list li {
+  align-items: center;
+  min-height: var(--tap);
+}
+
+/* ── Chat: a strip that opens, and the dialogue box ────────────────────────── */
+
+html.phone #chatbox {
+  gap: 0;
+  height: var(--strip);
+  padding: 0;
+  overflow: hidden;
+  background: rgba(214, 198, 156, 0.86);
+  border: 2px solid var(--edge-dark);
+  box-shadow: none;
+}
+html.phone-bottom #chatbox {
+  right: 0;
+  bottom: var(--foot);
+  left: 0;
+  width: auto;
+  border-width: 2px 0;
+  border-radius: 0;
+}
+html.phone-side #chatbox {
+  bottom: calc(var(--sab) + 4px);
+  left: calc(var(--sal) + 4px);
+  width: min(460px, calc(100vw - var(--sal) - var(--side) - 8px));
+}
+html.phone .chat-log {
+  padding: 2px 8px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  line-height: 18px;
+}
+html.phone #chatbox:not(.open) .chat-log {
+  padding-right: 40px;
+  overflow: hidden;
+  font-size: 17px;
+}
+/* The whole strip opens the chat. */
+html.phone .chat-toggle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 12px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: 18px/1 var(--font-body);
+  cursor: pointer;
+}
+html.phone .chat-toggle::after {
+  content: '▲';
+}
+/* The typing line can still take focus (a key, "Message"), which opens the chat. */
+html.phone #chatbox:not(.open) .chat-input-row {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+html.phone #chatbox:not(.open) :is(.chat-tabs, .chat-send) {
+  display: none;
+}
+
+html.phone #chatbox.open {
+  z-index: 20;
+  height: min(320px, 50dvh, calc(100dvh - var(--sat) - var(--kb, 0px) - 8px));
+  background: var(--parchment);
+}
+html.phone-bottom #chatbox.open {
+  bottom: max(var(--foot), var(--kb, 0px));
+}
+html.phone-side #chatbox.open {
+  bottom: max(calc(var(--sab) + 4px), var(--kb, 0px));
+}
+html.phone.typing #chatbox.open {
+  height: min(320px, calc(100dvh - var(--sat) - var(--kb, 0px) - 8px));
+}
+html.phone .chat-answerable {
+  padding-block: 4px;
+}
+html.phone #chatbox.open .chat-tabs {
+  order: -1;
+  height: var(--tap);
+  padding: 2px 46px 2px 2px;
+  background: var(--stone-lo);
+}
+html.phone .chat-tab {
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+}
+html.phone #chatbox.open .chat-toggle {
+  inset: 0 0 auto auto;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  color: var(--text);
+  background: linear-gradient(180deg, #8a3a23, #5b1f12);
+}
+html.phone #chatbox.open .chat-toggle::after {
+  content: '▼';
+}
+html.phone #chatbox.open .chat-input-row {
+  height: 48px;
+  padding: 0 0 0 8px;
+  background: #e6d9b4;
+  border-width: 2px 0 0;
+}
+html.phone .chat-input-name {
+  display: none;
+}
+html.phone .chat-input {
+  height: 100%;
+}
+html.phone #chatbox.open .chat-send {
+  align-self: stretch;
+  min-width: 64px;
+  color: var(--gold);
+  background: linear-gradient(180deg, #5d4a33, #3c2f20);
+  border: 0;
+  border-left: 2px solid var(--edge-dark);
+  font: 18px/1 var(--font-body);
+  cursor: pointer;
+}
+/* A phone on its side with the keyboard up has room for the line and a little of the log. */
+@media (max-height: 440px) {
+  html.phone.typing #chatbox.open .chat-tabs {
+    display: none;
+  }
+}
+
+/* Someone speaks: the box grows over the drawer; the tabs stay in reach. */
+html.phone #chatbox:not(.open):has(.dialogue:not([hidden])) {
+  z-index: 16;
+  height: min(200px, 48dvh);
+  background: var(--parchment);
+}
+html.phone-bottom #chatbox:not(.open):has(.dialogue:not([hidden])) {
+  bottom: calc(var(--tab) + var(--sab));
+}
+html.phone #chatbox:not(.open):has(.dialogue.choosing:not([hidden])) {
+  height: min(290px, 58dvh);
+}
+html.phone #chatbox:has(.dialogue:not([hidden])) :is(.chat-toggle, .chat-tabs) {
+  display: none;
+}
+html.phone .dialogue {
+  border: 0;
+}
+html.phone .dialogue.choosing {
+  justify-content: safe center;
+  padding-inline: 12px;
+  overflow-y: auto;
+}
+html.phone .dialogue-options {
+  align-self: stretch;
+}
+html.phone .dialogue-option {
+  min-height: var(--tap);
+  padding: 4px 8px;
+  line-height: 1.05;
+}
+html.phone .dialogue-continue {
+  padding-block: 4px;
+}
+html.phone .chathead {
+  width: clamp(48px, 18%, 84px);
+}
+html.phone .dialogue:not(.choosing):has(.chathead:not([hidden])) {
+  --dialogue-padding: calc(clamp(48px, 18%, 84px) + 18px);
+}
+
+/* ── Windows ───────────────────────────────────────────────────────────────── */
+
+/* They hang from the top, over the ticker and map, and end above the chat strip and the drawer:
+   the bank and the shops need the inventory beside them. */
+html.phone
+  :is(.bank, .skill-guide, .terminal-window, .build-window, .quest-journal, .trade-window) {
+  top: calc(var(--sat) + 4px);
+  left: calc(var(--sal) + 4px);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  transform: none;
+}
+html.phone-bottom
+  :is(.bank, .skill-guide, .terminal-window, .build-window, .quest-journal, .trade-window) {
+  right: calc(var(--sar) + 4px);
+  width: auto;
+  max-height: calc(100dvh - var(--sat) - var(--foot) - var(--strip) - 8px);
+}
+html.phone-side
+  :is(.bank, .skill-guide, .terminal-window, .build-window, .quest-journal, .trade-window) {
+  width: min(460px, calc(100vw - var(--sal) - var(--side) - 8px));
+  max-height: calc(100dvh - var(--sat) - var(--sab) - var(--strip) - 12px);
+}
+html.phone-side .terminal-window:not(.exchange-window) {
+  width: min(600px, calc(100vw - var(--sal) - var(--side) - 8px));
+}
+html.phone .window-header {
+  flex: none;
+}
+html.phone .window-header h2 {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+html.phone .window-close {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  font-size: 20px;
+}
+html.phone :is(.bank-grid, .terminal-grid, .guide-list, .build-list, .journal-body) {
+  flex: 0 1 auto;
+  min-height: 48px;
+  max-height: none;
+}
+html.phone :is(.bank-footer, .terminal-tabs, .terminal-footer) {
+  flex: none;
+}
+html.phone .bank-grid {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  grid-auto-rows: 46px;
+}
+html.phone .qty-btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 40px;
+}
+html.phone .deposit-all {
+  flex: 2 1 auto;
+}
+html.phone .terminal-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+}
+html.phone .terminal-tab {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 0 10px;
+}
+html.phone .terminal-grid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+html.phone .terminal-item {
+  min-height: var(--tap);
+}
+html.phone .terminal-name,
+html.phone .terminal-price {
+  font-size: 16px;
+}
+html.phone .terminal-req {
+  font-size: 14px;
+}
+html.phone .build-row {
+  flex: none;
+}
+html.phone .trade-window {
+  overflow-y: auto;
+}
+html.phone .trade-cols li {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+html.phone .trade-cols ul {
+  min-height: 48px;
+}
+html.phone .trade-actions {
+  position: sticky;
+  bottom: -8px;
+  z-index: 1;
+  flex: none;
+  padding-block: 4px;
+  background: var(--stone);
+}
+html.phone .trade-window button {
+  min-height: var(--tap);
+  padding: 0 14px;
+}
+
+/* ── Menus over the game ───────────────────────────────────────────────────── */
+
+html.phone body .menu-row {
+  min-height: var(--tap);
+  padding: 13px 12px;
+}
+html.phone .menu-title {
+  padding: 6px 12px;
+}
+html.phone .quickchat-menu button {
+  min-height: var(--tap);
+  padding: 0 12px;
+}
+html.phone .world-select {
+  padding: max(8px, var(--sat)) max(8px, var(--sar)) max(8px, var(--sab)) max(8px, var(--sal));
+}
+html.phone .world-select button {
+  min-height: var(--tap);
+}
+html.phone .world-select tr.world-row {
+  height: var(--tap);
+}
+html.phone .world-select .notice {
+  font-size: 16px;
+}
+html.phone .controls-screen .panel {
+  width: 100%;
+}
+html.phone .world-select .bind-btn {
+  min-width: min(120px, 34vw);
+}
+html.phone .crash-overlay {
+  padding: max(8px, var(--sat)) max(8px, var(--sar)) max(8px, var(--sab)) max(8px, var(--sal));
+}
+html.phone .crash-overlay .crash-panel {
+  max-height: 100%;
+}
+html.phone :is(.crash-panel button, .crash-panel summary, .tab-lock-take) {
+  min-height: var(--tap);
+}
+
+/* ── The on-screen keyboard: whatever holds the field sits on top of it ────── */
+
+html.phone.typing #sidepanel:focus-within {
+  bottom: var(--kb, 0px);
+  max-height: calc(100dvh - var(--sat) - var(--kb, 0px));
+}
+html.phone.typing .world-select {
+  bottom: var(--kb, 0px);
+}

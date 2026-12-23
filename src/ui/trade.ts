@@ -1,6 +1,6 @@
 /**
  * The two trade screens. Offer: both sides' items, your inventory to offer
- * from (click 1, right-click for 5 / 10 / All), Accept and Decline; any change
+ * from (click 1, right-click or long-press for All), Accept and Decline; any change
  * resets both accepts. Confirm: a read-only list with each side's Terminal
  * value as a scam check. Items only, never Tickets.
  *
@@ -9,6 +9,8 @@
  * (src/audio/uiTriggers.ts `chatTriggers`).
  */
 import { uiSound } from '../audio/uiSound';
+import { TOUCH } from '../input/config';
+import { isTouch, onTouchMode } from '../input/touchMode';
 import type { Content } from '../sim/content';
 import type { Inventory } from '../sim/state';
 import type { TradeIn, TradeOut } from '../net/protocol';
@@ -32,14 +34,28 @@ export class TradeWindow {
     this.el.hidden = true;
     this.el.role = 'dialog';
     host.append(this.el);
-    this.el.addEventListener('pointerdown', () => (this.pressed = true));
-    const released = () => {
+    let redraw: ReturnType<typeof setTimeout> | undefined;
+    this.el.addEventListener('pointerdown', () => {
+      clearTimeout(redraw);
+      this.pressed = true;
+    });
+    // Redraws after the click this release makes: at once for a mouse, a moment later for a finger.
+    const released = (e?: PointerEvent) => {
       if (!this.pressed) return;
-      this.pressed = false;
-      setTimeout(() => this.render()); // after the click this release makes
+      const touch = e?.pointerType === 'touch';
+      if (!touch) this.pressed = false;
+      clearTimeout(redraw);
+      redraw = setTimeout(
+        () => {
+          this.pressed = false;
+          this.render();
+        },
+        touch ? TOUCH.clickWaitMs : 0,
+      );
     };
     window.addEventListener('pointerup', released);
     window.addEventListener('pointercancel', released);
+    onTouchMode(() => this.refresh()); // the heading names the gesture
   }
 
   get isOpen(): boolean {
@@ -78,7 +94,7 @@ export class TradeWindow {
   private render(): void {
     const t = this.current;
     if (!t || this.pressed) return;
-    const shows = JSON.stringify([t, t.stage === 'offer' ? this.inventory() : null]);
+    const shows = JSON.stringify([t, t.stage === 'offer' ? [this.inventory(), isTouch()] : null]);
     if (shows === this.drawn) return;
     this.drawn = shows;
     this.el.hidden = false;
@@ -150,7 +166,9 @@ export class TradeWindow {
   private bag(): HTMLElement {
     const box = document.createElement('div');
     const h = document.createElement('h4');
-    h.textContent = 'Your inventory (click: offer 1, right-click: all)';
+    h.textContent = isTouch()
+      ? 'Your inventory (tap: offer 1, hold: all)'
+      : 'Your inventory (click: offer 1, right-click: all)';
     const ul = document.createElement('ul');
     this.inventory().forEach((s, slot) => {
       if (!s) return;

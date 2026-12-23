@@ -1,6 +1,8 @@
 import type { UiTrigger } from '../audio/catalog.ui';
 import type { Controls } from '../input/controls';
+import type { Graphics } from '../render/quality';
 import { fullscreenButton } from './fullscreen';
+import { graphicsButton } from './graphics';
 import { hoverSound, pressSound } from './menuSound';
 import type { Overlay, OverlayStack } from './overlay';
 import {
@@ -77,6 +79,8 @@ interface DeskSettingsDeps {
   overlays: OverlayStack;
   sound: SoundControls;
   controls: Controls;
+  /** The graphics setting, shared with the Settings tab. */
+  graphics: Graphics;
   bindings(): void;
 }
 
@@ -94,8 +98,10 @@ export class ExchangeSettings implements Overlay {
   private onLevels = false;
   private seal = '';
   private more: (() => void) | undefined;
+  private readonly graphics: HTMLButtonElement;
 
   constructor(private readonly deps: DeskSettingsDeps) {
+    this.graphics = graphicsButton(deps.graphics);
     this.root.classList.add('exchange-settings');
     // Once, not per open: SoundControls has no unsubscribe. Catches changes made elsewhere
     // (the Settings tab) while the desk is open.
@@ -157,6 +163,7 @@ export class ExchangeSettings implements Overlay {
     tools.push(
       brassButton('Controller settings', this.deps.bindings, 'controls'),
       fullscreenButton(''),
+      this.graphics,
     );
     const more = this.more;
     if (more)
