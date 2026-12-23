@@ -525,6 +525,9 @@ text). The owner granted full agency; the plan's QA defaults are recorded here.
   already did. The dev hub serves game builds from its `public/play/<slug>/`, and its
   `server/scripts/dev-env.sh` keeps the stock key, so a local build no longer loses its hub session
   to a 401. Any other host still needs the build-time key. The rule is in `src/hub/serverKey.ts`.
+- Since 2026-12-23 a build that has its own key leaves the stock one out, and fails if any value the
+  hub's `check-dist-secrets.sh` refuses is still in its output (`noDevValues` in `vite.config.ts`,
+  list in `scripts/devValues.mjs`). A build without a key is not checked: it is for local play.
 
 ## Click-to-walk smoothing (2026-11-05)
 

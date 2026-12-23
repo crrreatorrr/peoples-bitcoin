@@ -236,7 +236,8 @@ src/
   game/     drivers: local tick loop (offline) and the online driver; world select flow;
             feedback.ts (wallet fraction, low-health prompt)
   main.ts   wires it together and runs the frame loop
-scripts/    build-sim-bundle.mjs (npm run build:sim), simHash.mjs, pb-bots.mjs (load test)
+scripts/    build-sim-bundle.mjs (npm run build:sim), simHash.mjs, pb-bots.mjs (load test),
+            devValues.mjs (values a build with a server key must not hold)
 tests/      Vitest tests for src/sim, src/server and src/net
 tools/      shrink_glb.py, turn_glb.py and blender/ (headless prop processing, idle clips) for
             the GLB pipeline (see ART_GUIDE.md)

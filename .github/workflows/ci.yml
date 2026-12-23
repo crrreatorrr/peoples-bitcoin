@@ -23,8 +23,12 @@ jobs:
       # CI and local checks stay the same command.
       - name: Typecheck
         run: npm run typecheck
+      # With a made-up key, as a release has a real one: the build then fails if it still holds a
+      # development credential (noDevValues in vite.config.ts).
       - name: Build
         run: npx vite build
+        env:
+          VITE_NAKAMA_SERVER_KEY: ci-build-placeholder-not-a-server-key
 
   test:
     runs-on: ubuntu-latest

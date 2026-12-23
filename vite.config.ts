@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { loadEnv } from 'vite';
+import { resolve } from 'node:path';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { devValuesIn } from './scripts/devValues.mjs';
 import { simHash } from './scripts/simHash.mjs';
 
 /**
@@ -41,11 +43,34 @@ function shortCommit(): string {
   }
 }
 
+/** Fails a build that was given a server key but still holds a development credential. */
+function noDevValues(): Plugin {
+  let outDir = '';
+  let keyed = false;
+  return {
+    name: 'no-dev-values',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+      keyed = Boolean(config.env.VITE_NAKAMA_SERVER_KEY);
+    },
+    writeBundle() {
+      const hits = keyed ? devValuesIn(outDir) : [];
+      if (hits.length) {
+        throw new Error(
+          `This build has a server key but also development values:\n${hits.join('\n')}`,
+        );
+      }
+    },
+  };
+}
+
 const packageVersion = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string })
   .version;
 
 export default defineConfig(({ command, mode }) => ({
   base: appBase(command, mode),
+  plugins: [noDevValues()],
   // The client and the server bundle (npm run build:sim) must agree on this.
   define: {
     __PB_SIM_VERSION__: JSON.stringify(simHash()),

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Release builds no longer hold the practice server key (2026-12-23)
+
+- A build given `VITE_NAKAMA_SERVER_KEY` no longer contains Nakama's stock `defaultkey`, which the
+  hub's publish script refuses. Such a build now fails if any development credential is left in it,
+  and CI builds with a made-up key to check that. `npm run dev` and a build without a key opened on
+  this computer still use the stock key. No sim change.
+
 ## Unreleased — Touch controls, phone layout and graphics setting (2026-12-23)
 
 - The whole game can be played with fingers: tap to walk or act, hold for the menu, drag to turn the
