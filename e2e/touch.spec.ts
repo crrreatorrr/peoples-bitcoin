@@ -211,11 +211,7 @@ test('a phone can play with fingers alone', async ({ browser }) => {
     await expect(menu(page)).toBeHidden();
     expect((await items())[0]).toBe('item_rounds');
 
-    await quick(
-      finger.down(from),
-      finger.move({ x: from.x + 15, y: from.y + 5 }),
-      finger.move(to),
-    );
+    await quick(finger.down(from), finger.move({ x: from.x + 15, y: from.y + 5 }), finger.move(to));
     await expect(page.locator('.touch-ghost')).toBeVisible();
     await expect(page.locator(slot(5))).toHaveClass(/drag-over/);
     await shot('drag');
