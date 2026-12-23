@@ -53,7 +53,14 @@ import { watchContextLoss } from './render/contextLoss';
 import { eventsToShow } from './game/backlog';
 import { createLowResRenderer, type Fit, fitToContainer, ViewShift } from './render/lowres';
 import type { PickResult } from './render/picking';
-import { FramePacer, Graphics, readDevice, renderScale, viewFov } from './render/quality';
+import {
+  FramePacer,
+  frameSeconds,
+  Graphics,
+  readDevice,
+  renderScale,
+  viewFov,
+} from './render/quality';
 import { ZoneView } from './render/zoneview';
 import { buildProblem, builtOption } from './sim/bunker';
 import { combatLevel } from './sim/combat';
@@ -1427,7 +1434,7 @@ async function boot(): Promise<void> {
     // their events above have run.
     if (!pacer.due(now, graphics.settings.maxFps)) return good;
     const alpha = driver.alpha(now);
-    const dt = Math.min(0.1, (now - lastFrameAt) / 1000);
+    const dt = frameSeconds(lastFrameAt, now);
     lastFrameAt = now;
     const p = state.player;
 

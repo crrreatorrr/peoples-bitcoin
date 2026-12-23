@@ -107,6 +107,11 @@ export class AutoStepper {
   }
 }
 
+/** Seconds between two pictures, for everything that eases or turns with time. */
+export function frameSeconds(last: number, now: number): number {
+  return Math.min(0.1, (now - last) / 1000);
+}
+
 /** A frame that comes this much early (screen jitter) still counts as on time. */
 const EARLY_MS = 5;
 
