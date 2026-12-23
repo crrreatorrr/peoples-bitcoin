@@ -221,6 +221,22 @@ bring, and the death message says the pile is lost on reload.
 - [ ] Attacking an enemy another player left 9 to 16 ticks ago may answer "Someone else is fighting
       that." (seen in the code only: `tickPlayerAttack` could call `provoke`)
 
+## With the next sim change (2026-12-23)
+
+Any change to the sim gives it a new version, and then the game and the hub's server have to be
+released together. So these three wait for the next one. They come from the review of metaverse-hub
+pull request 266; the last two are in the hub's tests.
+
+- [ ] Leave the ids of waiting items out of the player's own messages. `deserialize` (`src/sim/save.ts`)
+      also keeps the cooldown of an item in `unknownItems`, and `selfPatch` (`src/server/aoi.ts`) sends
+      `cooldowns` whole, so the owner's client gets an id it does not know. Only the owner gets it, and
+      nothing breaks. The save must keep the cooldown. Add a test that fails first
+- [ ] Hub, `server/test/games/pb_future.ts`: give a waiting item a cooldown in `addFuture` and check it in
+      `assertFutureKept`. The two tests that look for unknown ids in messages miss this without it
+- [ ] Hub, `server/test/dup/pb_worlds.ts`: wait until the character has left (its `pb_online/status` row is
+      gone) before the SQL edit. On a stack that has been running, the logout save can still overwrite
+      the edit, and the test then fails for no reason. A fresh CI stack does not hit it
+
 ## Later phases
 
 See DESIGN.md §15 for Phases 3–6.
