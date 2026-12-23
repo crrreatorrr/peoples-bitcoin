@@ -79,6 +79,8 @@ interface Picks {
   pick(x: number, y: number): { entityIds: string[]; tile: { x: number; y: number } | null };
 }
 
+type Tapped = ReturnType<Picks['pick']>;
+
 const setInterface = (page: Page, value: unknown) =>
   page.evaluate((v) => {
     window.__game!.state.player.interface = v as never;
@@ -428,9 +430,9 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
     await finger('touchStart', spot);
     await page.waitForTimeout(250); // a slow tap
     await finger('touchEnd');
-    expect(await page.evaluate(() => (window as unknown as { tapped: unknown }).tapped)).toEqual(
-      spot.at,
-    );
+    // The ground only: a passer-by may have walked in since.
+    const tapped = await page.evaluate(() => (window as unknown as { tapped?: Tapped }).tapped);
+    expect(tapped?.tile, `${size}: the tile under the finger`).toEqual(spot.at.tile);
     await expect(input).not.toBeFocused();
     await setKeyboard(page, 0);
     await expect(page.locator('.chat-tabs')).toBeHidden();
