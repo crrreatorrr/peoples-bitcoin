@@ -82,7 +82,7 @@ import { buyPrice } from './sim/terminal';
 import { entityActions } from './sim/tick';
 import { browserEngineContext, createAudioSystem } from './audio/system';
 import { buildTriggerContext, hitDelays } from './audio/triggers';
-import { createFrameLoop, crashGuard } from './game/crash';
+import { createFrameLoop, crashGuard, pacedStep } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
 import { LocalDriver, type GameDriver } from './game/driver';
@@ -1407,9 +1407,7 @@ async function boot(): Promise<void> {
   let lateCheckAt = 0;
   // Returns whether the frame counts as good for the crash guard: offline, only a frame in which a
   // tick ran cleanly does, so a tick that always throws (one frame in ~36) still trips the panel.
-  const step = (now: number): boolean => {
-    audio.setPaused(frozen || pauseClock.paused);
-    if (frozen || pauseClock.paused) return true;
+  const tick = (now: number): boolean => {
     const ticks = driver.advance(now);
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
@@ -1429,10 +1427,9 @@ async function boot(): Promise<void> {
     }
     if (godmode) applyGodmode(state);
     if (failure) throw failure.error;
-    const good = ticks.length > 0 || !local || local.frozen;
-    // The graphics level may cap the pictures per second. Only the picture waits: the ticks and
-    // their events above have run.
-    if (!pacer.due(now, graphics.settings.maxFps)) return good;
+    return ticks.length > 0 || !local || local.frozen;
+  };
+  const draw = (now: number): void => {
     const alpha = driver.alpha(now);
     const dt = frameSeconds(lastFrameAt, now);
     lastFrameAt = now;
@@ -1546,7 +1543,12 @@ async function boot(): Promise<void> {
     quests.update(state, currentHint(state, ctx));
     journal.update(state);
     view.draw(renderer, cam.camera);
-    return good;
+  };
+  // The graphics level may cap the pictures per second. Only the picture waits, never the ticks.
+  const run = pacedStep({ tick, due: (now) => pacer.due(now, graphics.settings.maxFps), draw });
+  const step = (now: number): boolean => {
+    audio.setPaused(frozen || pauseClock.paused);
+    return frozen || pauseClock.paused ? true : run(now);
   };
   // Always reschedules, even when a frame throws (game/crash.ts); a failing tick ends that frame.
   // A tab lock (frozen) is a deliberate stop.

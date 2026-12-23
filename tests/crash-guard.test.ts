@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TICK_MS } from '../src/config/balance';
-import { CrashGuard, createFrameLoop, type CrashReport } from '../src/game/crash';
+import { CrashGuard, createFrameLoop, pacedStep, type CrashReport } from '../src/game/crash';
 import { LocalDriver } from '../src/game/driver';
+import { QUALITY } from '../src/render/config';
+import { FramePacer } from '../src/render/quality';
 import type { GameState, Intent, SimContext } from '../src/sim/state';
 
 // The driver's ticks: tick `throwAt` throws (or every tick, with throwAt 0), as a broken system
@@ -204,6 +206,102 @@ describe('crash-proof main loop', () => {
     for (let i = 0; i < 10; i++) guard.report(new Error(`e${i}`), 'frame');
     expect(log).toHaveBeenCalledTimes(2);
     expect(guard.suppressed).toBe(8);
+  });
+});
+
+describe('pictures left out by the graphics setting', () => {
+  /** Runs a minute of the game's loop. `tick` gets the frame's number, `draw` the picture's. */
+  function play(
+    hz: number,
+    fps: number,
+    tick: (frame: number) => boolean,
+    draw: (picture: number) => void,
+  ) {
+    const guard = new CrashGuard({ threshold: 3, log: () => {}, surface: null });
+    const pacer = new FramePacer();
+    const queue: ((now: number) => void)[] = [];
+    const count = { frames: 0, pictures: 0 };
+    const step = pacedStep({
+      tick: () => tick(count.frames),
+      due: (now) => pacer.due(now, fps),
+      draw: () => draw(++count.pictures),
+    });
+    createFrameLoop(
+      (now) => {
+        count.frames++;
+        return step(now);
+      },
+      { guard, raf: (cb) => queue.push(cb) },
+    )(0);
+    for (let i = 1; i < hz * 60; i++) queue.shift()?.((i * 1000) / hz);
+    return { guard, ...count };
+  }
+  const broken = () => {
+    throw new Error('the picture threw');
+  };
+  // As main.ts judges ticks: always fine online; offline only a frame in which one ran.
+  const online = () => true;
+  const offline = (hz: number, at = 0) => {
+    const every = Math.round((hz * TICK_MS) / 1000);
+    return (frame: number) => frame % every === at;
+  };
+
+  for (const [name, hz, level] of [
+    ['Low at 60 Hz', 60, 'low'],
+    ['Medium at 120 Hz', 120, 'medium'],
+    ['High at 60 Hz', 60, 'high'],
+  ] as const) {
+    const fps = QUALITY[level].maxFps;
+    it(`${name}: pictures that always fail open the panel, online and offline`, () => {
+      for (const tick of [online, offline(hz)]) {
+        const { guard, pictures } = play(hz, fps, tick, broken);
+        expect(guard.paused).toBe(true);
+        expect(guard.errors).toBe(3);
+        expect(pictures).toBe(3);
+      }
+    });
+
+    it(`${name}: a picture that fails now and then does not`, () => {
+      const nowAndThen = (picture: number) => {
+        if (picture % 200 === 100) broken();
+      };
+      // Offline the ticks may all fall on frames that are left out, or all on drawn ones.
+      for (const tick of [online, offline(hz, 0), offline(hz, 1)]) {
+        const { guard } = play(hz, fps, tick, nowAndThen);
+        expect(guard.errors).toBeGreaterThan(5);
+        expect(guard.paused).toBe(false);
+      }
+    });
+
+    it(`${name}: a tick that always fails opens it, whatever the pictures do`, () => {
+      const every = Math.round((hz * TICK_MS) / 1000);
+      for (const at of [0, 1]) {
+        const failing = (frame: number) => {
+          if (frame % every === at) throw new Error('the tick threw');
+          return false;
+        };
+        const { guard } = play(hz, fps, failing, () => {});
+        expect(guard.paused).toBe(true);
+        expect(guard.errors).toBe(3);
+      }
+    });
+  }
+
+  it('a tick that ran cleanly before a failure does not make up for it', () => {
+    // A clean tick on a frame that is left out, then a failing one, over and over.
+    let n = 0;
+    const guard = new CrashGuard({ threshold: 3, log: () => {}, surface: null });
+    const frames: ((now: number) => boolean)[] = [() => true, broken, () => false];
+    const step = pacedStep({
+      tick: (now) => frames[n++ % 3](now),
+      due: () => n % 3 === 0,
+      draw: () => {},
+    });
+    const queue: ((now: number) => void)[] = [];
+    createFrameLoop(step, { guard, raf: (cb) => queue.push(cb) })(0);
+    for (let i = 1; i < 9; i++) queue.shift()?.(i);
+    expect(guard.errors).toBe(3);
+    expect(guard.paused).toBe(true);
   });
 });
 
