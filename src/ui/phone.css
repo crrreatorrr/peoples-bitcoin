@@ -562,11 +562,15 @@ html.phone-side .terminal-window:not(.exchange-window) {
 html.phone .window-header {
   flex: none;
 }
+/* The title keeps whole words; a long wallet beside it wraps instead. */
 html.phone .window-header h2 {
-  min-width: 0;
+  min-width: min-content;
   font-size: 12px;
   line-height: 1.3;
-  overflow-wrap: break-word;
+}
+html.phone .terminal-wallet {
+  min-width: 0;
+  text-align: right;
 }
 html.phone .window-close {
   flex: none;
@@ -605,6 +609,10 @@ html.phone .terminal-tab {
   flex: 1 0 auto;
   min-height: 40px;
   padding: 0 10px;
+}
+html.phone .terminal-footer {
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 html.phone .terminal-grid {
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

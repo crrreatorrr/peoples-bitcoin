@@ -235,6 +235,7 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
     const ids = [...content.items.keys()];
     state.player.inventory = state.player.inventory.map((_, i) => ({ itemId: ids[i], qty: 1 }));
     state.player.bank = ids.slice(0, 60).map((itemId) => ({ itemId, qty: 5 }));
+    state.player.currencies.tickets = 12_345_678; // a long wallet line
   });
   const windows: [string, () => Promise<void>][] = [
     ['.bank', () => setInterface(page, { kind: 'bank' })],
@@ -264,6 +265,13 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
       expect(box.x + box.width, at).toBeLessThanOrEqual(view.width);
       expect(box.y + box.height, at).toBeLessThanOrEqual(view.height);
       expect(await faults(page, selector), at).toEqual([]);
+      const spills = await page.locator(selector).evaluate((el) => {
+        const own = el.getBoundingClientRect();
+        return [...el.children]
+          .filter((c) => c.getBoundingClientRect().bottom > own.bottom + 1)
+          .map((c) => c.className);
+      });
+      expect(spills, `${at}: all inside it`).toEqual([]);
       await expect(page.locator(`${selector} .window-close`)).toBeInViewport({ ratio: 1 });
       if (selector === '.bank' || selector.startsWith('.terminal')) {
         // The inventory is beside it, and neither covers the other.
