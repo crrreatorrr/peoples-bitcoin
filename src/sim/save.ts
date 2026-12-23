@@ -562,8 +562,10 @@ export function takeSold(p: PlayerState, itemId: string, qty: number): void {
       left -= n;
     }
   };
-  take(p.unknownItems.filter((s) => s.from === 'pack'));
+  const waiting = (from: UnknownItem['from']) => p.unknownItems.filter((s) => s.from === from);
+  take(waiting('pack'));
   take(p.bank);
+  take(waiting('bank')); // `putBack` sent it there, and then the item was unknown again
   p.unknownItems = p.unknownItems.filter((s) => s.qty > 0);
   p.bank = p.bank.filter((s) => s.qty > 0);
 }

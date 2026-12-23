@@ -131,4 +131,34 @@ describe('online characters with items the world does not know', () => {
     expect(p.ledger.sale).toBeNull();
     expect(p.bank).toEqual([{ itemId: HASH, qty: 41 }]); // 43, less the two that were paid for
   });
+
+  it('and from what waits for the bank: old world, full pack in a new one, old world again', () => {
+    const io = selling();
+    const answer = io.sellItem;
+    io.sellItem = () => {
+      throw new Error('the hub is down');
+    };
+    const old = testWorld({ io, content: without(HASH), matchId: 'm2' });
+    old.join('a');
+    const bag = old.host.viewOf('a')!.player.inventory;
+    for (let i = 0; i < bag.length; i++) bag[i] ??= { itemId: PICK, qty: 1 };
+    old.host.shutdown();
+    const now = testWorld({ io, matchId: 'm3' });
+    now.join('a');
+    expect(now.host.viewOf('a')!.player.bank).toEqual([{ itemId: HASH, qty: 43 }]);
+    now.host.shutdown();
+    io.sellItem = answer;
+
+    const again = testWorld({ io, content: without(HASH), matchId: 'm4' });
+    again.join('a');
+    again.ticks(2);
+    expect(io.balances.get('a')).toBe(2);
+    const p = again.host.viewOf('a')!.player;
+    expect(p.ledger.sale).toBeNull();
+    expect(p.unknownItems).toEqual([{ itemId: HASH, qty: 41, from: 'bank' }]);
+    again.host.shutdown();
+    const last = testWorld({ io, matchId: 'm5' });
+    last.join('a');
+    expect(last.host.viewOf('a')!.player.bank).toEqual([{ itemId: HASH, qty: 41 }]);
+  });
 });
