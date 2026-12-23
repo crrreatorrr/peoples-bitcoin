@@ -38,6 +38,9 @@ class Fingers {
   cancel = () => this.send('touchCancel', []);
 }
 
+/** One quick gesture, all sent at once: with waits between, a slow machine makes it a hold. */
+const quick = (...sent: Promise<unknown>[]) => Promise.all(sent);
+
 const camera = (page: Page) =>
   page.evaluate(() => {
     const { cam } = window.__game as unknown as { cam: { yawRad: number; distance: number } };
@@ -102,10 +105,10 @@ test('a phone can play with fingers alone', async ({ browser }) => {
 
   await test.step('a tap walks, on release', async () => {
     const before = await position(page);
-    await finger.down(spot);
-    await finger.cancel(); // pressed, then taken away: nothing
+    await quick(finger.down(spot), finger.cancel()); // pressed, then taken away: nothing
     await pass(page);
     expect(await position(page)).toEqual(before);
+    await expect(menu(page)).toBeHidden();
     await page.touchscreen.tap(spot.x, spot.y);
     await pass(page);
     expect(await position(page)).not.toEqual(before);
@@ -114,10 +117,12 @@ test('a phone can play with fingers alone', async ({ browser }) => {
   await test.step('one finger turns the camera, and does not walk', async () => {
     await pass(page, 12_000); // arrive
     const [before, at] = [await camera(page), await position(page)];
-    await finger.down(spot);
-    await finger.move({ x: spot.x + 40, y: spot.y });
-    await finger.move({ x: spot.x + 100, y: spot.y });
-    await finger.up();
+    await quick(
+      finger.down(spot),
+      finger.move({ x: spot.x + 40, y: spot.y }),
+      finger.move({ x: spot.x + 100, y: spot.y }),
+      finger.up(),
+    );
     await pass(page);
     expect((await camera(page)).yaw).not.toBeCloseTo(before.yaw, 2);
     expect(await position(page)).toEqual(at);
@@ -127,9 +132,7 @@ test('a phone can play with fingers alone', async ({ browser }) => {
     const at = await position(page);
     const [a, b] = [spot, { x: spot.x + 60, y: spot.y + 10 }];
     const before = await camera(page);
-    await finger.down(a);
-    await finger.down(a, b);
-    await finger.move(a, { x: b.x + 60, y: b.y });
+    await quick(finger.down(a), finger.down(a, b), finger.move(a, { x: b.x + 60, y: b.y }));
     const near = await camera(page);
     expect(near.distance).toBeLessThan(before.distance);
     await finger.up(a);
@@ -169,8 +172,7 @@ test('a phone can play with fingers alone', async ({ browser }) => {
   });
 
   await test.step('losing the page in mid-drag leaves nothing stuck', async () => {
-    await finger.down(spot);
-    await finger.move({ x: spot.x + 60, y: spot.y });
+    await quick(finger.down(spot), finger.move({ x: spot.x + 60, y: spot.y }));
     const turned = await camera(page);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     await finger.move({ x: spot.x + 120, y: spot.y });
@@ -181,9 +183,7 @@ test('a phone can play with fingers alone', async ({ browser }) => {
     expect(await camera(page)).toEqual(turned);
     expect(await position(page)).toEqual(at);
     await expect(menu(page)).toBeHidden();
-    await finger.down(spot);
-    await finger.move({ x: spot.x + 60, y: spot.y });
-    await finger.up();
+    await quick(finger.down(spot), finger.move({ x: spot.x + 60, y: spot.y }), finger.up());
     expect((await camera(page)).yaw).not.toBeCloseTo(turned.yaw, 2);
   });
 
@@ -211,9 +211,11 @@ test('a phone can play with fingers alone', async ({ browser }) => {
     await expect(menu(page)).toBeHidden();
     expect((await items())[0]).toBe('item_rounds');
 
-    await finger.down(from);
-    await finger.move({ x: from.x + 15, y: from.y + 5 });
-    await finger.move(to);
+    await quick(
+      finger.down(from),
+      finger.move({ x: from.x + 15, y: from.y + 5 }),
+      finger.move(to),
+    );
     await expect(page.locator('.touch-ghost')).toBeVisible();
     await expect(page.locator(slot(5))).toHaveClass(/drag-over/);
     await shot('drag');
