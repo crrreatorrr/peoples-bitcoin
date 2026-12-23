@@ -26,8 +26,12 @@ declare module 'node:child_process' {
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options?: { encoding: 'utf8' },
+    options?: { encoding: 'utf8'; env?: Record<string, string | undefined> },
   ): { status: number | null; stdout: string; stderr: string; error?: Error };
+}
+
+declare module 'node:process' {
+  export const env: Record<string, string | undefined>;
 }
 
 declare module 'node:crypto' {

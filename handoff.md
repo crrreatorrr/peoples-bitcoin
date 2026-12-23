@@ -37,15 +37,20 @@ committed on the branches below.
 
 ## 3. Before advertising more than about 50 players per world
 
-Run the bot load test against staging (or the VPS) and pick the node size:
+Run the bot load test against a **temporary test server, never the live one**: every bot is a guest
+account that stays in the server's database for good. Give the test server the same node size as the
+live one, its own database and its own server key, and delete it, database included, afterwards.
 ```bash
-NAKAMA_URL=https://<domain> NAKAMA_SERVER_KEY=<server key> BOTS=100 SECONDS=120 node scripts/pb-bots.mjs
+NAKAMA_URL=https://<test host> TEST_SERVER=<test host> NAKAMA_SERVER_KEY=<test server's key> \
+  BOTS=100 SECONDS=120 node scripts/pb-bots.mjs
 ```
+The script runs without a question only against this computer (localhost, 127.0.0.0/8, `[::1]`). For
+any other address it stops before the first request unless `TEST_SERVER` repeats the exact host.
+
 On a dev machine in Docker, 100 bots clicking 30 times a tick used about 440 ms of the 600 ms tick
-(loop avg 146 ms). If the logged loop average on your node stays above about 180 ms with a full
-world, keep worlds smaller: lower `NET.overflowAt` / `NET.maxPlayersPerWorld` in
-`src/config/balance.ts`, rebuild the bundle (step 1.2) and redeploy. Bots are guest accounts; they
-add rows to the hub database.
+(loop avg 146 ms). If the logged loop average on the test server stays above about 180 ms with a
+full world, keep worlds smaller: lower `NET.overflowAt` / `NET.maxPlayersPerWorld` in
+`src/config/balance.ts`, rebuild the bundle (step 1.2) and redeploy.
 
 ## 4. Optional
 

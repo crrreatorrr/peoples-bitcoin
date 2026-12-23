@@ -202,6 +202,10 @@ fresh and saved on the server (offline saves stay offline).
   `submitScore`; see DECISIONS.md "Online hub parity"). Without them the world skips each one.
 - **Load test:** `NAKAMA_URL=http://127.0.0.1:7350 BOTS=100 node scripts/pb-bots.mjs` runs guest
   bots through the portal (`CHAT=0` keeps them from chatting); the world logs its loop time about once a minute.
+  **Never against the live server:** every bot is a guest account that stays in the database for good.
+  Only this computer (localhost, 127.0.0.0/8, `[::1]`) works without a question. For any other address
+  the script stops before the first request unless `TEST_SERVER=<host>` repeats the exact host; do that
+  only for a temporary test server, with its own database that you throw away afterwards.
 
 Online controls (RuneScape-style):
 
@@ -237,6 +241,7 @@ src/
             feedback.ts (wallet fraction, low-health prompt)
   main.ts   wires it together and runs the frame loop
 scripts/    build-sim-bundle.mjs (npm run build:sim), simHash.mjs, pb-bots.mjs (load test),
+            botTarget.mjs (keeps the load test off the live server),
             devValues.mjs (values a build with a server key must not hold)
 tests/      Vitest tests for src/sim, src/server and src/net
 tools/      shrink_glb.py, turn_glb.py and blender/ (headless prop processing, idle clips) for
