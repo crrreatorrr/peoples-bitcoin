@@ -16,7 +16,7 @@
  *   visibility change resets the streak.
  * - A step may return `false` for "nothing to judge this frame": the streak neither grows nor
  *   resets, so a fixed tick that throws every time it runs still pauses the game even when most
- *   frames run no tick.
+ *   frames run no tick. The same goes for a frame whose picture is left out (`pacedStep`).
  * - `onCrash(fn)` is the hook for the opt-in Diagnostics crash reporter. Nothing is sent anywhere.
  */
 
@@ -222,6 +222,35 @@ export const crashGuard = new CrashGuard();
 /** Hook for the opt-in Diagnostics crash reporter. Nothing is sent anywhere yet. */
 export function onCrash(fn: (r: CrashReport) => void): () => void {
   return crashGuard.onCrash(fn);
+}
+
+export interface PacedStep {
+  /** The fixed ticks. Returns whether this frame shows that they work. Throws what they threw. */
+  tick: (now: number) => boolean;
+  /** Whether to draw this frame: the graphics setting may cap the pictures per second. */
+  due: (now: number) => boolean;
+  draw: (now: number) => void;
+}
+
+/**
+ * One frame for `createFrameLoop`: ticks always run, pictures only when due. A frame without its
+ * picture is neither good nor failed: counted as good, it would end the streak between two pictures
+ * that both fail, and the player would be left with a frozen one and no panel. A tick that ran
+ * cleanly in it counts with the next picture, so ticks that only fall on such frames still do.
+ */
+export function pacedStep({ tick, due, draw }: PacedStep): (now: number) => boolean {
+  let ticked = false;
+  return (now) => {
+    const before = ticked;
+    ticked = false; // a failing tick or picture leaves nothing to count
+    const good = tick(now) || before;
+    if (!due(now)) {
+      ticked = good;
+      return false;
+    }
+    draw(now);
+    return good;
+  };
 }
 
 export interface FrameLoopOptions {

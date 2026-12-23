@@ -11,6 +11,8 @@
  * The speakers' gibberish voices come from the dialogue state diff (src/audio/uiTriggers.ts).
  */
 import { uiSound } from '../audio/uiSound';
+import { words } from './touchWords';
+
 export interface DialogueLine {
   key: string;
   speaker: string;
@@ -52,7 +54,7 @@ export class DialogueBox {
     this.speaker.className = 'dialogue-speaker';
     this.text.className = 'dialogue-text';
     this.more.className = 'dialogue-continue';
-    this.more.textContent = 'Click to continue';
+    this.more.textContent = words('Click to continue');
     this.menu.className = 'dialogue-options';
     this.head.className = 'chathead';
     this.head.alt = '';
@@ -173,7 +175,7 @@ export class DialogueBox {
       return;
     }
     this.speaker.textContent = line.speaker;
-    this.fullText = line.text.trim().replace(/\s+/g, ' ');
+    this.fullText = words(line.text.trim().replace(/\s+/g, ' '));
     this.unreadText = this.fullText;
     this.showPage();
   }

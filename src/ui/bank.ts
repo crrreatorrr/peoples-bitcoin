@@ -1,6 +1,6 @@
 /**
  * Bank window. Left-click withdraws the selected quantity (1/5/10/All buttons),
- * right-click lists every option. While open, the inventory deposits instead.
+ * right-click (or a long press) lists every option. While open, the inventory deposits instead.
  * Open, close, deposit and withdraw sounds come from the state diff (src/audio/uiTriggers.ts).
  */
 import { uiSound } from '../audio/uiSound';

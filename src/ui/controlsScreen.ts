@@ -19,6 +19,7 @@ import {
 } from '../input/bindings';
 import type { Controls } from '../input/controls';
 import type { GamepadInput } from '../input/gamepad';
+import { isTouch } from '../input/touchMode';
 import { uiSound } from '../audio/uiSound';
 import { fullscreenButton } from './fullscreen';
 import { backedRecently, playBack } from './menuSound';
@@ -37,6 +38,14 @@ const FIXED_KEYS: readonly [string, string][] = [
   ['Arrows, Enter / Space', 'Move and choose in menus and windows'],
   ['Esc', 'Close windows, then the game menu'],
   ['N twice (not typing)', 'Send feedback'],
+];
+
+const TOUCHES: readonly [string, string][] = [
+  ['Tap', 'Walk / default action'],
+  ['Hold', 'All options; what a button does'],
+  ['Drag', 'Camera'],
+  ['Pinch', 'Zoom (the map too)'],
+  ['Drag an item', 'Move it in your inventory'],
 ];
 
 const FIXED_PAD: readonly [string, string][] = [
@@ -98,6 +107,11 @@ export class ControlsScreen implements Overlay {
     }
     for (const [what, does] of FIXED_PAD) pads.append(row(does, fixed(what)));
     scroll.append(pads);
+
+    scroll.append(heading('Touch screen'));
+    const touches = table();
+    for (const [what, does] of TOUCHES) touches.append(row(does, fixed(what)));
+    scroll.append(touches);
 
     const dz = document.createElement('div');
     dz.className = 'deadzone-row';
@@ -186,12 +200,11 @@ export class ControlsScreen implements Overlay {
     uiSound('ui.select');
     this.waiting = next;
     const label = labelOf(next);
-    const backButton = buttonLabel(this.deps.controls.pad.back);
-    this.say(
-      next.kind === 'key'
-        ? `Press a key for "${label}" (Esc or ${backButton} cancels).`
-        : `Press a controller button for "${label}" (Esc or ${backButton} cancels).`,
-    );
+    const cancel = isTouch()
+      ? 'tap it again to cancel'
+      : `Esc or ${buttonLabel(this.deps.controls.pad.back)} cancels`;
+    const what = next.kind === 'key' ? 'key' : 'controller button';
+    this.say(`Press a ${what} for "${label}" (${cancel}).`);
     this.paint();
     this.deps.pad.beginCapture({
       key: (e) => this.onKey(e),

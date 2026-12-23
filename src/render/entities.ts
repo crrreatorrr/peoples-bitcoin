@@ -64,6 +64,11 @@ const WORK_BEAT_MAX_GAP_S = 0.25;
 /** At most this many footfalls are reported for one frame (a long frame mid-run). */
 const MAX_FOOTFALLS_PER_FRAME = 2;
 const PLAYER_TURN_SPEED = RENDER.turnSpeed * 1.55;
+/** Tiles an actor may reach past its own height (a held weapon, a lunge, a fall), and a prop. */
+const ACTOR_REACH = 1.5;
+const PROP_REACH = 0.5;
+const sphere = new THREE.Sphere();
+const box = new THREE.Box3();
 
 interface ActorView {
   /** Positioned on the tile, turned to face. */
@@ -91,6 +96,8 @@ interface Doing {
 
 interface ObjectView {
   root: THREE.Group;
+  /** How far the model reaches from `root`, measured when first needed (0: not yet). */
+  reach: number;
   model: THREE.Group;
   modelId: string;
   instance: ObjectInstance;
@@ -158,6 +165,7 @@ export class EntityRenderer {
       this.pickables.push(root);
       this.objects.push({
         root,
+        reach: 0,
         model,
         modelId,
         instance: obj,
@@ -193,6 +201,32 @@ export class EntityRenderer {
         face: facing ? state.player.pos : null,
       });
     }
+  }
+
+  /**
+   * Hides what `frustum` does not touch (the lower graphics levels), and returns it: show it again
+   * once the picture is drawn, since `visible` also says whether something is there at all.
+   */
+  hideOutside(frustum: THREE.Frustum): THREE.Object3D[] {
+    const hidden: THREE.Object3D[] = [];
+    const check = (root: THREE.Object3D, reach: number) => {
+      if (!root.visible) return;
+      sphere.center.copy(root.position);
+      sphere.radius = reach;
+      if (frustum.intersectsSphere(sphere)) return;
+      root.visible = false;
+      hidden.push(root);
+    };
+    for (const views of [this.npcs, this.enemies, this.others])
+      for (const v of views.values()) check(v.root, v.actor.height + ACTOR_REACH);
+    for (const v of this.objects) {
+      if (v.reach === 0) {
+        box.setFromObject(v.root).getBoundingSphere(sphere);
+        v.reach = sphere.center.distanceTo(v.root.position) + sphere.radius + PROP_REACH;
+      }
+      check(v.root, v.reach);
+    }
+    return hidden;
   }
 
   /** Something was hit: show its HP bar and play a flinch. */
@@ -359,6 +393,7 @@ export class EntityRenderer {
         view.model = this.assets.create(modelId);
         view.root.add(view.model);
         view.modelId = modelId;
+        view.reach = 0;
       }
       const depleted = view.instance.depletedUntil !== null;
       if (depleted !== view.depleted) {

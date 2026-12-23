@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Touch controls, phone layout and graphics setting (2026-12-23)
+
+- The whole game can be played with fingers: tap to walk or act, hold for the menu, drag to turn the
+  camera, pinch to zoom, and drag items to rearrange the inventory. Holding a button or a skill shows
+  what a mouse reads by hovering, tapping a private message answers it, and the chat has a Send button.
+  A short note names the gestures once; it replaces the "made for a mouse and keyboard" note.
+- Phones get their own layout: the side panel is a drawer, the chat a strip, windows fit the screen
+  above them, and everything keeps clear of the notch, the home bar and the on-screen keyboard.
+- Settings has **Graphics**: Auto, Low, Medium or High. With a mouse, Auto is High and looks as before.
+- Opened from the hub's plaza in Low graphics, the game starts in Low too, unless you chose a level here.
+- **Restart test world** also works when nothing was changed and the game was opened from the hub in
+  Low graphics.
+
+## Unreleased — Saves keep items, quests and skills they don't know (2026-12-23)
+
+- An item the running version does not know (a newer version's, in an older build or an older online
+  world) is no longer deleted when the save loads. It is kept aside, out of reach, and goes back where
+  it was once the version knows it. The sim version changes, so online worlds need a fresh
+  `dist-sim/pb-sim.js` in the hub; until then the online path still drops such items.
+- The same for quests and skills: a finished quest can't be finished again for a second reward after a
+  visit to an older version, and skill XP is not lost.
+
 ## Unreleased — hub-sdk 0.16.1 (2026-12-22)
 
 - hub-sdk 0.16.1 from hub main at `b67ac08` (metaverse-hub #257), up from 0.13.0. A sign-in that got

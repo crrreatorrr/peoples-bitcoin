@@ -60,6 +60,10 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   Option", the bank, the Terminal or another window open, the arrow keys move a yellow focus ring
   (W / S / A / D too in the menus, world select and "Select an Option"; in windows letters still
   start a chat message), and Enter or Space chooses. Esc closes, as before.
+- **Touch:** tap to walk or act (on release), hold for the right-click menu, drag to turn the camera,
+  pinch to zoom (the minimap too), drag an item to move it in the inventory. Holding a button or a
+  skill shows its hover text. On phones a tab opens the drawer and the same tab closes it; tap the
+  chat strip to talk, tap a private message to answer it.
 - **Shift (tap it on its own):** toggle run, like the Motion orb. Shift-click still drops.
 - **Inventory:** left-click uses (Wield, Wear, Drink, Recite, Summon, Read...), shift-click drops,
   drag to rearrange, right-click for options. **Use** an item, then click an object or NPC to use
@@ -71,6 +75,9 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   Right-click a Treasury terminal and choose Exchange to turn Tickets into Verse (hub session).
 - **Settings → Exit to Hub** leaves for the hub (`VITE_HUB_URL`, default `/hub/`); the Settings
   tab also has Main menu, Controller settings and Full screen
+- **Settings → Graphics:** Auto, Low, Medium or High, remembered in this browser. Lower is faster.
+  With a mouse Auto is High; on a phone it suits itself to the device and steps down if it is slow.
+  Opened from the hub's plaza in Low, it starts in Low until you choose.
 - **Settings → Sound:** Sound on/off (mute) and − / + for Master, Music, Effects, Voices and
   Ambience, remembered in this browser. Each step plays a short preview on that channel. Sound
   starts after your first click or key press, which also starts loading the sound files; until

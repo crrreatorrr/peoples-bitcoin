@@ -11,6 +11,7 @@ import {
   type Presence,
 } from '../../src/server/host';
 import { NET } from '../../src/config/balance';
+import type { Content } from '../../src/sim/content';
 import { content } from '../helpers';
 
 export interface FakeIO extends HostIO {
@@ -120,14 +121,16 @@ export interface Received {
 }
 
 /** A host plus helpers to join users and read what each one received. */
-export function testWorld(opts: { worldNo?: number; matchId?: string; io?: FakeIO } = {}) {
+export function testWorld(
+  opts: { worldNo?: number; matchId?: string; io?: FakeIO; content?: Content } = {},
+) {
   const io = opts.io ?? fakeIO();
   const host = createWorldHost({
     worldNo: opts.worldNo ?? 1,
     matchId: opts.matchId ?? 'm1',
     seed: 42,
     io,
-    content: content(),
+    content: opts.content ?? content(),
   });
   const inbox = new Map<string, Received[]>();
   const kicked: string[] = [];

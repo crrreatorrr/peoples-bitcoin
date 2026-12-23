@@ -5,6 +5,7 @@
  */
 import { uiSound } from '../audio/uiSound';
 import { DEATH, SUMMONING, TICK_MS } from '../config/balance';
+import { isTouch } from '../input/touchMode';
 import { combatLevel } from '../sim/combat';
 import type { Content } from '../sim/content';
 import {
@@ -21,6 +22,7 @@ import { levelForXp } from '../sim/xp';
 import type { MenuOption } from './contextmenu';
 import { qtyBadge } from './format';
 import { span } from './tooltips';
+import { words } from './touchWords';
 
 const STYLE_INFO: Record<CombatStyle, string> = {
   accurate: 'Accurate: +accuracy and damage. Shooting XP.',
@@ -452,14 +454,16 @@ export class SummoningTab {
     this.points.textContent = `Summoning points: ${Math.floor(p.summoning.points)} / ${SUMMONING.pointsMax}`;
 
     const relics = s && def ? [] : ownedRelicSprotos(state, this.content);
-    const id = s && def ? s.defId : `none|${relics.map((r) => r.id).join(',')}`;
+    const id = s && def ? s.defId : `none|${relics.map((r) => r.id).join(',')}|${isTouch()}`;
     if (id !== this.shown) {
       this.shown = id;
       if (!s || !def) {
         this.body.replaceChildren(
           span(
             'coming-soon',
-            'No Sproto with you. Buy a contract at the Terminal, then click it in your inventory to summon.',
+            words(
+              'No Sproto with you. Buy a contract at the Terminal, then click it in your inventory to summon.',
+            ),
           ),
           ...relics.map((r) => this.relicCard(r)),
         );

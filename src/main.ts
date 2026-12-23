@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import {
+  CAMERA,
   GODMODE,
   INVENTORY_SIZE,
   START_ZONE_ID,
@@ -27,7 +28,10 @@ import { GamepadInput, type InputDevice } from './input/gamepad';
 import { BTN } from './input/padlogic';
 import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
-import { attachMouse } from './input/mouse';
+import { attachMouse, type MouseHandlers } from './input/mouse';
+import { PanelTouch } from './input/panelTouch';
+import { attachTouch, releaseTouches } from './input/touch';
+import { isTouch, onTouchMode, watchTouchMode } from './input/touchMode';
 import {
   backupWorthRestoring,
   clearSavedGame,
@@ -47,14 +51,24 @@ import { AssetLoader } from './render/loader';
 import { loadZoneModels, zoneModelIds } from './render/zoneAssets';
 import { watchContextLoss } from './render/contextLoss';
 import { eventsToShow } from './game/backlog';
-import { createLowResRenderer, fitToContainer } from './render/lowres';
+import { createLowResRenderer, type Fit, fitToContainer, ViewShift } from './render/lowres';
 import type { PickResult } from './render/picking';
+import {
+  FramePacer,
+  frameSeconds,
+  Graphics,
+  hubLevel,
+  readDevice,
+  renderScale,
+  viewFov,
+} from './render/quality';
 import { ZoneView } from './render/zoneview';
 import { buildProblem, builtOption } from './sim/bunker';
 import { combatLevel } from './sim/combat';
 import { loadContent, type Content } from './sim/content';
 import { buildGrids } from './sim/grid';
 import { currentHint } from './sim/quests';
+import { hasKept, KEPT_NOTICE } from './sim/save';
 import {
   createGameState,
   findEntity,
@@ -69,7 +83,7 @@ import { buyPrice } from './sim/terminal';
 import { entityActions } from './sim/tick';
 import { browserEngineContext, createAudioSystem } from './audio/system';
 import { buildTriggerContext, hitDelays } from './audio/triggers';
-import { createFrameLoop, crashGuard } from './game/crash';
+import { createFrameLoop, crashGuard, pacedStep } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
 import { LocalDriver, type GameDriver } from './game/driver';
@@ -101,6 +115,8 @@ import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
 import { buildSettingsPanel, scheduleSoundHint } from './ui/settings';
+import { CoverWatch } from './ui/cover';
+import { PhoneScreen, worldCentre, type PhoneLayout } from './ui/phoneLayout';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
@@ -119,10 +135,12 @@ import { QuestJournal, QuestList } from './ui/quests';
 import { CombatTab, EquipmentTab, SummoningTab } from './ui/tabs';
 import { TerminalWindow } from './ui/terminal';
 import { Tooltip, type TargetKind } from './ui/tooltips';
-import { showTouchNotice } from './ui/touchNotice';
+import { showTouchHint } from './ui/touchHint';
+import { words } from './ui/touchWords';
 import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
+import './ui/phone.css';
 
 interface EntityInfo {
   id: string;
@@ -172,7 +190,9 @@ async function boot(): Promise<void> {
   const controls = new Controls(controlsStore());
   pad = new GamepadInput(controls);
   pad.start();
-  showTouchNotice();
+  // Fingers: which wording and info text the player gets, and the long press on every panel.
+  watchTouchMode();
+  const panelTouch = new PanelTouch();
 
   // Full-screen menus (the game menu, Controller settings): Esc and B go back through these.
   const overlays = new OverlayStack();
@@ -194,8 +214,14 @@ async function boot(): Promise<void> {
   // The engine listens for the unlocking gesture itself (document pointer/key/touch events, one
   // path); a controller press is polled in the frame loop (`pollGamepads`).
   const sound = audio.controls;
+  // The graphics setting (render/quality.ts) and the phone layout (ui/phoneLayout.ts) are the
+  // browser's own, so both are ready before world select.
+  const graphics = new Graphics(browserStorage(), readDevice(), hubLevel(location.hash));
+  const phone = new PhoneScreen();
+  phone.start();
   const exchangeSettings = new ExchangeSettings({
     overlays,
+    graphics,
     controls,
     sound,
     bindings: openControls,
@@ -294,7 +320,7 @@ async function boot(): Promise<void> {
   const renderer = createLowResRenderer(viewport);
   const cam = new OrbitCamera();
   const canvas = renderer.domElement;
-  let view = new ZoneView(state, content, assets, cam.camera, canvas);
+  let view = new ZoneView(state, content, assets, cam.camera, canvas, graphics.settings);
   // The closures read `view` when called, so they follow zone rebuilds. The listener is read
   // every frame: one object, refilled.
   const audioListener = { x: 0, z: 0, yawRad: 0 };
@@ -341,13 +367,42 @@ async function boot(): Promise<void> {
       if (pauseClock.paused) renderer.render(view.scene, cam.camera); // the loop draws nothing
     },
   });
+  const pacer = new FramePacer();
+  const shift = new ViewShift();
+  const cover = new CoverWatch($('#hud'));
+  const fit: Fit = {
+    scale: (w, h) => renderScale(graphics.settings, w, h, phone.touch),
+    fov: (aspect) => (phone.layout === 'off' ? CAMERA.fovDeg : viewFov(aspect)),
+  };
+  let picture = { w: 0, h: 0 };
+  /** Keeps the player in the part of the screen the phone layout leaves free. */
+  const frameWorld = (dt: number) => {
+    const { w, h } = picture;
+    if (phone.layout === 'off') shift.aim(null, w, h);
+    else {
+      const covered = cover.read(w, h, phone.layout === 'side');
+      if (covered) shift.aim(worldCentre(w, h, covered), w, h);
+    }
+    shift.update(cam.camera, w, h, dt);
+  };
   const resize = () => {
-    fitToContainer(renderer, cam.camera, viewport);
+    picture = { w: viewport.clientWidth, h: viewport.clientHeight };
+    fitToContainer(renderer, cam.camera, viewport, fit);
+    cover.touch();
+    frameWorld(Infinity);
+    // The canvas is cleared now: draw on the very next frame, whatever the frame cap says.
+    pacer.reset();
     // Paused, the loop draws nothing: redraw so a resized (cleared) canvas isn't left blank.
     if (pauseClock.paused) renderer.render(view.scene, cam.camera);
   };
-  resize();
-  window.addEventListener('resize', resize);
+  const applyGraphics = () => {
+    const q = graphics.settings;
+    cam.camera.far = q.far;
+    view.setQuality(q);
+    resize();
+  };
+  applyGraphics();
+  graphics.onChange(applyGraphics);
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const describe = (entityId: string) =>
@@ -611,7 +666,12 @@ async function boot(): Promise<void> {
             private: f.private,
             trade: f.trade,
           }),
-        quickChat: (anchor) => quick.open(anchor),
+        quickChat: (anchor) => {
+          // The menu opens upward from its button: put the keyboard, and the chat on it, down first.
+          chat.input.blur();
+          phone.update();
+          quick.open(anchor);
+        },
         knownNames: () => [
           ...friendNames,
           ...[...online.replica.others.values()].flatMap((o) => (o.kind === 'p' ? [o.name] : [])),
@@ -746,6 +806,7 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
+              graphics,
               restoreSave: oldSave
                 ? () => {
                     resetting = true; // or leaving would save this game over the restored one
@@ -764,6 +825,32 @@ async function boot(): Promise<void> {
     ],
   );
   sidePanel.select('inventory', false);
+
+  // ── Phone layout (ui/phoneLayout.ts, ui/phone.css) ─────────────────────────
+  // The side panel is a drawer and the chat a strip. Upright they share the foot of the screen, so
+  // one opens at a time; the drawer comes back when the chat is put away.
+  sidePanel.onDrawer = () => {
+    document.documentElement.classList.toggle('drawer-open', sidePanel.isOpen);
+    if (sidePanel.isOpen && phone.layout === 'bottom') chat.close();
+  };
+  chat.onOpen = (open) => {
+    if (!open) sidePanel.comeBack();
+    else if (phone.layout === 'bottom') sidePanel.makeWay();
+  };
+  let shown = { layout: 'off' as PhoneLayout, width: 0, height: 0 };
+  const applyLayout = () => {
+    const { layout } = phone;
+    const { width, height } = phone.size;
+    sidePanel.setDrawer(layout !== 'off');
+    chat.setCompact(layout !== 'off');
+    if (layout === 'bottom' && chat.isOpen) sidePanel.makeWay(); // both were open sideways
+    // The keyboard only moves panels; the drawing area stays as it is, so it never blinks.
+    if (shown.layout !== layout || shown.width !== width || shown.height !== height) resize();
+    else cover.touch();
+    shown = { layout, width, height };
+  };
+  applyLayout();
+  phone.onChange(applyLayout);
 
   // ── Game menu (Esc, the Menu orb, Menu on a controller) ───────────────────
   /** Main menu: save, then reload into world select (the main menu). Exit to Hub: as before. */
@@ -820,20 +907,25 @@ async function boot(): Promise<void> {
     if (!hover) tooltip.hide();
   };
 
-  attachMouse(canvas, {
+  const pointer: MouseHandlers = {
     onPress: () => {
-      chat.input.blur();
+      // A finger acts when it lifts. Until then the chat and the keyboard stay: putting them away
+      // moves the view, and the finger would land on something else.
+      if (!isTouch()) chat.input.blur();
       if (!menu.isOpen) return false;
       menu.close();
       return true;
     },
     onClick: (x, y) => {
       clickAt = { x, y };
-      menuOptions(view.picker.pick(x, y))[0]?.run?.();
+      const [first] = menuOptions(view.picker.pick(x, y));
+      chat.close(); // the world gets the screen back
+      first?.run?.();
     },
     onContextMenu: (x, y) => {
       clickAt = { x, y };
       const options = menuOptions(view.picker.pick(x, y));
+      chat.close();
       if (options.length > 0) openMenu(options, x, y);
     },
     onHover: (x, y) => (hover = { x, y }),
@@ -846,10 +938,14 @@ async function boot(): Promise<void> {
       cam.zoom(dy);
       if (dx !== 0) cam.drag(-dx, 0); // sideways trackpad swipe rotates
     },
-  });
-  // No browser context menu anywhere in the game (OSRS has its own), except in text fields.
+  };
+  attachMouse(canvas, pointer);
+  attachTouch(canvas, pointer);
+  panelTouch.attach({ menu, tooltip });
+  // No browser context menu anywhere in the game (OSRS has its own), except in text fields. The
+  // ones a long press sends are left alone: that is how it learns whether a panel used them.
   document.addEventListener('contextmenu', (e) => {
-    if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+    if (e.isTrusted && !isEditable(e.composedPath()[0] as Element)) e.preventDefault();
   });
 
   chat.input.addEventListener('keydown', (e) => {
@@ -890,7 +986,7 @@ async function boot(): Promise<void> {
     buildWindow.close();
     guide.close();
     journal.close();
-    sidePanel.select('inventory', !closing);
+    sidePanel.rest(!closing);
   };
   window.addEventListener('keydown', (e) => {
     if (overlays.isOpen) return; // the game menu or Controller settings has the keyboard
@@ -918,7 +1014,7 @@ async function boot(): Promise<void> {
       case 'escape': {
         // In browser full screen this Esc leaves full screen; the game does nothing with it.
         if (escapeLeavesFullscreen(document) || frozen) return;
-        const busy = usingSlot() !== null || windowOpen() || sidePanel.currentId !== 'inventory';
+        const busy = usingSlot() !== null || windowOpen() || !sidePanel.atRest;
         escapeAll();
         // Nothing left to close: Esc opens the game menu.
         if (!busy) pauseMenu.open();
@@ -949,7 +1045,7 @@ async function boot(): Promise<void> {
   function continuePrompt(): void {
     const a = buttonLabel(physicalFor(controls.pad, BTN.A));
     dialogue.setContinuePrompt(
-      padDevice === 'pad' ? `Press ${a} to continue` : 'Click to continue',
+      padDevice === 'pad' ? `Press ${a} to continue` : words('Click to continue'),
     );
   }
   const padMarker = hudRoot.appendChild(
@@ -1021,6 +1117,9 @@ async function boot(): Promise<void> {
     openMenu: () => pauseMenu.toggle(),
   });
   controls.onChange(continuePrompt);
+  onTouchMode(continuePrompt);
+  continuePrompt();
+  showTouchHint();
 
   // The mouseover text raycasts every model under the cursor. Redo it only when the cursor, the
   // camera, the tick or the view changed, or the last pick is older than HOVER_REPICK_MS
@@ -1232,8 +1331,9 @@ async function boot(): Promise<void> {
         }
         case 'zoneChanged': {
           const old = view;
-          view = new ZoneView(state, content, assets, cam.camera, canvas);
+          view = new ZoneView(state, content, assets, cam.camera, canvas, graphics.settings);
           old.dispose();
+          graphics.settle();
           // Models of the new zone not loaded yet: load them first, then redraw with them.
           const zoneIds = zoneModelIds(content, e.zoneId);
           if (!assets.ready(zoneIds)) {
@@ -1308,9 +1408,7 @@ async function boot(): Promise<void> {
   let lateCheckAt = 0;
   // Returns whether the frame counts as good for the crash guard: offline, only a frame in which a
   // tick ran cleanly does, so a tick that always throws (one frame in ~36) still trips the panel.
-  const step = (now: number): boolean => {
-    audio.setPaused(frozen || pauseClock.paused);
-    if (frozen || pauseClock.paused) return true;
+  const tick = (now: number): boolean => {
     const ticks = driver.advance(now);
     // Ticks that ran before a failing one keep their events; the failure ends the frame after them.
     const failure = driver.takeFailure();
@@ -1330,8 +1428,11 @@ async function boot(): Promise<void> {
     }
     if (godmode) applyGodmode(state);
     if (failure) throw failure.error;
+    return ticks.length > 0 || !local || local.frozen;
+  };
+  const draw = (now: number): void => {
     const alpha = driver.alpha(now);
-    const dt = Math.min(0.1, (now - lastFrameAt) / 1000);
+    const dt = frameSeconds(lastFrameAt, now);
     lastFrameAt = now;
     const p = state.player;
 
@@ -1363,6 +1464,7 @@ async function boot(): Promise<void> {
       { yaw: both(keys.yaw, stick.yaw), pitch: both(keys.pitch, stick.pitch) },
       view.entities.playerPosition,
     );
+    frameWorld(dt);
     audio.frame(now);
     audio.pollGamepads();
     cross.update(now);
@@ -1414,6 +1516,8 @@ async function boot(): Promise<void> {
       players: others.filter((o) => o.kind === 'p'),
       destination: pendingDestination ?? p.path.at(-1) ?? null,
     });
+    // Both trade with the inventory, which the phone layout keeps in a drawer.
+    sidePanel.needInventory(p.interface?.kind === 'bank' || p.interface?.kind === 'terminal');
     dialogue.update(currentDialogue());
     if (driver.settled()) dialogue.settle();
     bank.update(p.interface?.kind === 'bank', p.bank);
@@ -1439,12 +1543,23 @@ async function boot(): Promise<void> {
     summoning.update(state);
     quests.update(state, currentHint(state, ctx));
     journal.update(state);
-    renderer.render(view.scene, cam.camera);
-    return ticks.length > 0 || !local || local.frozen;
+    view.draw(renderer, cam.camera);
+  };
+  // The graphics level may cap the pictures per second. Only the picture waits, never the ticks.
+  const run = pacedStep({ tick, due: (now) => pacer.due(now, graphics.settings.maxFps), draw });
+  const step = (now: number): boolean => {
+    audio.setPaused(frozen || pauseClock.paused);
+    return frozen || pauseClock.paused ? true : run(now);
   };
   // Always reschedules, even when a frame throws (game/crash.ts); a failing tick ends that frame.
   // A tab lock (frozen) is a deliberate stop.
-  const frame = createFrameLoop((t) => step(t + clockOffset), { stop: () => frozen });
+  const frame = createFrameLoop(
+    (t) => {
+      graphics.frame(t);
+      return step(t + clockOffset);
+    },
+    { stop: () => frozen },
+  );
 
   feedback.attach({
     state,
@@ -1462,6 +1577,7 @@ async function boot(): Promise<void> {
     inputHeld: (held) => {
       if (!held) return pad.resume();
       keyboard.release(); // a key held when the window opened never gets its keyup
+      releaseTouches();
       hover = null;
       tooltip.hide();
       pad.suspend(() => feedback.handle.close());
@@ -1486,8 +1602,9 @@ async function boot(): Promise<void> {
   function rebuildForModels(): void {
     if (assets.takeMissed().size === 0) return;
     const old = view;
-    view = new ZoneView(state, content, assets, cam.camera, canvas);
+    view = new ZoneView(state, content, assets, cam.camera, canvas, graphics.settings);
     old.dispose();
+    graphics.settle();
     heads.clear();
     hitsplats.clear();
   }
@@ -1579,11 +1696,17 @@ function showChat(chat: Chat, c: ChatOut, me: string): void {
       chat.add(c.text, 'public', c.from || me, c.quick);
       return;
     case 'pm_in':
-      chat.add(c.text, 'private', `From ${c.from}${c.world ? ` (world ${c.world})` : ''}`, c.quick);
+      chat.add(
+        c.text,
+        'private',
+        `From ${c.from}${c.world ? ` (world ${c.world})` : ''}`,
+        c.quick,
+        c.from,
+      );
       chat.replyName = c.from;
       return;
     case 'pm_out':
-      chat.add(c.text, 'private', `To ${c.to}`, c.quick);
+      chat.add(c.text, 'private', `To ${c.to}`, c.quick, c.to);
       return;
     case 'trade':
       chat.add(c.text, 'trade');
@@ -1634,8 +1757,11 @@ function showKick(reason: string, menu: { hub(): void; controls(): void }): void
 function greetOnline(chat: Chat, session: OnlineSession): void {
   chat.add(PARODY_NOTICE, 'examine');
   chat.add(`Welcome to world ${session.world}, ${session.driver.welcome?.name ?? PRESIDENT_NAME}.`);
+  const [talk, reply] = isTouch()
+    ? ['tap the chat line to talk', 'tap a message to reply']
+    : ['Enter to talk', 'Tab to reply'];
   chat.add(
-    'Chat: Enter to talk, /m name text for a private message (a name with a space goes in quotes), Tab to reply. Right-click a player to trade, message or add them as a friend.',
+    `Chat: ${talk}, /m name text for a private message (a name with a space goes in quotes), ${reply}. ${words('Right-click a player to trade, message or add them as a friend.')}`,
   );
 }
 
@@ -1651,6 +1777,7 @@ function greet(chat: Chat, load: LoadResult, owner: SaveOwner, oldSave: boolean)
     chat.add(`Welcome back, ${PRESIDENT_NAME}. Your progress has been restored.`);
     if (load.restored)
       chat.add('Your last save could not be read, so an older one was loaded.', 'warning');
+    if (load.state && hasKept(load.state.player)) chat.add(KEPT_NOTICE, 'warning');
     if (oldSave) chat.add(OLD_SAVE, 'warning');
     return;
   }

@@ -5,8 +5,10 @@
  * screen with it; the menu stays (fullscreen.ts `escapeLeavesFullscreen`).
  */
 import { PAD_BACK_EVENT } from '../input/gamepad';
+import { releaseTouches } from '../input/touch';
 import { escapeLeavesFullscreen } from './fullscreen';
 import { playBack, playMenuClose, playMenuSound } from './menuSound';
+import { coarsePointer, isTextField } from './phoneLayout';
 
 export interface Overlay {
   readonly root: HTMLElement;
@@ -35,9 +37,12 @@ export class OverlayStack {
 
   open(overlay: Overlay): void {
     if (this.has(overlay)) return;
+    releaseTouches(); // a finger still on the game does nothing more
     this.listen();
-    if (document.activeElement instanceof HTMLElement)
-      this.openers.set(overlay, document.activeElement);
+    const opener = document.activeElement;
+    // On a touch screen a text field is not given focus back: that would pop up the keyboard.
+    if (opener instanceof HTMLElement && !(isTextField(opener) && coarsePointer()))
+      this.openers.set(overlay, opener);
     overlay.root.addEventListener(PAD_BACK_EVENT, this.onBack);
     this.stack.push(overlay);
     playMenuSound('ui.menu_open');

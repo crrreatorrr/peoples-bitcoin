@@ -1,8 +1,9 @@
-/** Skills tab: level per skill, total level, XP details on hover, click for the skill guide. */
+/** Skills tab: level per skill, total level, XP details on hover (or long press), click for the skill guide. */
 import type { Content } from '../sim/content';
 import { levelForXp, xpForLevel } from '../sim/xp';
 import { XP_CURVE } from '../config/balance';
 import { span, type Tooltip } from './tooltips';
+import { words } from './touchWords';
 
 const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 
@@ -40,7 +41,7 @@ export class SkillsPanel {
         const locked = skill.locked && !this.unlocks.includes(skill.locked);
         const note = locked
           ? '\nLocked: finish the Bunker Down quest'
-          : '\nClick for the skill guide';
+          : words('\nClick for the skill guide');
         tooltip.show({ action: skill.name, detail: `${detail}${note}` }, e.clientX, e.clientY);
       });
       cell.addEventListener('mouseleave', () => tooltip.hide());

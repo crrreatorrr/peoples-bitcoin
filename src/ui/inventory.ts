@@ -1,12 +1,14 @@
 /**
  * 28-slot inventory grid. Left-click runs the top option, right-click lists
- * them all, shift-click drops, dragging swaps slots. Options depend on context:
+ * them all, shift-click drops, dragging swaps slots (a finger too: browsers only drag and drop
+ * with a mouse, so touch has its own drag here). Options depend on context:
  * normally the item's verb (Wield/Wear/Recite/Drink/Teleport/Summon), Use, Drop,
  * Examine; with the bank open, Deposit-1/5/10/All; at the Terminal, Value and
  * Sell-1/5/10/All. "Use" selects the item; the next click uses it on something.
  * Changes go out as intents; the grid re-renders from state.
  */
 import { uiSound } from '../audio/uiSound';
+import { bindTouch, swallowNextClick, TouchGestures } from '../input/touch';
 import type { Content } from '../sim/content';
 import type { ItemDef } from '../sim/schemas';
 import type { Inventory, Quantity } from '../sim/state';
@@ -123,14 +125,70 @@ export class InventoryPanel {
       const target = (e.target as HTMLElement).closest<HTMLElement>('.inv-slot');
       if (!target || !Number.isInteger(from)) return;
       e.preventDefault();
-      const to = Number(target.dataset.slot);
-      if (from === to) return;
-      uiSound('ui.item_place');
-      this.h.move(from, to);
-      const preview = [...this.items];
-      [preview[from], preview[to]] = [preview[to], preview[from]];
-      this.render(preview);
+      this.swap(from, Number(target.dataset.slot));
     });
+    this.dragByTouch();
+  }
+
+  /** Swaps two slots, shown at once. */
+  private swap(from: number, to: number): void {
+    if (from === to) return;
+    uiSound('ui.item_place');
+    this.h.move(from, to);
+    const preview = [...this.items];
+    [preview[from], preview[to]] = [preview[to], preview[from]];
+    this.render(preview);
+  }
+
+  /** The same drag with a finger: the item follows it, and lifting off a slot puts it back. */
+  private dragByTouch(): void {
+    /** The drag under way: the slot it came from, the picture under the finger, the slot aimed at. */
+    let drag: { from: number; ghost: HTMLElement; over: HTMLElement | null } | null = null;
+    const slotAt = (x: number, y: number) => {
+      const slot = document.elementFromPoint(x, y)?.closest<HTMLElement>('.inv-slot');
+      return slot && this.slots.includes(slot) ? slot : null;
+    };
+    const end = () => {
+      if (!drag) return;
+      drag.over?.classList.remove('drag-over');
+      drag.ghost.remove();
+      this.slots[drag.from].classList.remove('dragged');
+      drag = null;
+      swallowNextClick(); // a short drag can still count as a tap for the browser
+    };
+    bindTouch(
+      this.el,
+      new TouchGestures({
+        dragStart: (x, y) => {
+          const from = Number(slotAt(x, y)?.dataset.slot ?? -1);
+          const item = this.items[from];
+          if (!item) return;
+          uiSound('ui.item_lift');
+          this.slots[from].classList.add('dragged');
+          const ghost = document.createElement('img');
+          ghost.src = this.iconUrl(this.content.items.get(item.itemId)?.model ?? '');
+          ghost.alt = '';
+          ghost.className = 'touch-ghost';
+          document.body.append(ghost);
+          drag = { from, ghost, over: null };
+        },
+        drag: (_dx, _dy, x, y) => {
+          if (!drag) return;
+          drag.ghost.style.transform = `translate(${x}px, ${y}px)`;
+          drag.over?.classList.remove('drag-over');
+          drag.over = slotAt(x, y);
+          drag.over?.classList.add('drag-over');
+        },
+        dragEnd: () => {
+          if (!drag) return;
+          const { from, over } = drag;
+          end();
+          if (over) this.swap(from, Number(over.dataset.slot));
+        },
+        dragCancel: end,
+      }),
+      { accept: (e) => this.slotOf(e) !== null },
+    );
   }
 
   update(inventory: Inventory): void {

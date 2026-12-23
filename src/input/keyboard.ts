@@ -55,7 +55,9 @@ export class Keyboard {
     });
     // A click while Shift is held is a shift-click (drop), not a tap.
     window.addEventListener('pointerdown', () => this.shiftTap.cancel(), { capture: true });
-    window.addEventListener('blur', () => this.release());
+    // `visibilitychange` bubbles from the document to the window.
+    for (const type of ['blur', 'pagehide', 'visibilitychange'])
+      window.addEventListener(type, () => this.release());
   }
 
   private isCameraKey(key: string): boolean {

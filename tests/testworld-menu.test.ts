@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AWAKENING } from '../src/config/balance';
-import { choiceFromUrl, leaveTestWorldUrl, testWorldUrl } from '../src/ui/testworld';
+import {
+  buildTestWorldPanel,
+  choiceFromUrl,
+  leaveTestWorldUrl,
+  testWorldUrl,
+} from '../src/ui/testworld';
+import { fakeDom, type FakeEl } from './domFakes';
 
 const base = 'http://localhost:5173/play/peoples-bitcoin/?hub=1';
 
@@ -37,5 +43,51 @@ describe('test world menu URLs', () => {
     expect(choiceFromUrl(`${base}&net=loopback&chat=0`)?.mode).toBe('silent');
     expect(choiceFromUrl(base)).toBeNull();
     expect(leaveTestWorldUrl(`${url}&act=4`)).toBe(base);
+  });
+});
+
+describe('test world buttons', () => {
+  /** What a launch from the hub's plaza leaves in the address in Low graphics. */
+  const here = 'http://localhost:5173/play/peoples-bitcoin/?net=loopback&bots=3#g=low';
+
+  /** The panel on a page at `href`, and how that page was told to load. */
+  function open(href: string) {
+    fakeDom();
+    const loads: string[] = [];
+    vi.stubGlobal('location', {
+      href,
+      // A browser only jumps within the page when nothing but the fragment could differ.
+      assign: (url: string) => loads.push(url === href ? 'jump within the page' : url),
+      reload: () => loads.push('reload'),
+    });
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
+    const panel = buildTestWorldPanel(false) as unknown as FakeEl;
+    const parts = panel.all();
+    const [mode, pace] = parts.filter((e) => e.tag === 'select');
+    mode.value = 'quick';
+    pace.value = '1';
+    const count = parts.find((e) => e.tag === 'input')!;
+    const press = (text: string) => parts.find((e) => e.textContent === text)!.fire('click');
+    return { loads, count, press };
+  }
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('restarts with the same choices from an address that ends in a fragment', () => {
+    const { loads, press } = open(here);
+    press('Restart test world');
+    expect(loads).toEqual(['reload']);
+  });
+
+  it('goes to the new address when a choice changed', () => {
+    const { loads, count, press } = open(here);
+    count.value = '7';
+    press('Restart test world');
+    expect(loads).toEqual([here.replace('bots=3', 'bots=7')]);
+  });
+
+  it('leaves for an address without the test world, so that always loads', () => {
+    const { loads, press } = open(here);
+    press('Leave test world');
+    expect(loads).toEqual(['http://localhost:5173/play/peoples-bitcoin/#g=low']);
   });
 });

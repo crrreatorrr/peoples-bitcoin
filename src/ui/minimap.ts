@@ -2,9 +2,12 @@
  * Minimap: a top-down 2D render of the zone's tile grid that turns with the
  * camera. Yellow dots are NPCs, red dots ground items, the white square is the
  * player and the red pin is the walk destination. Pressing the map walks there;
- * the wheel zooms it; clicking the compass turns the camera north.
+ * the wheel zooms it; clicking the compass turns the camera north. A finger
+ * walks on release, and two pinch to zoom.
  */
 import { UI } from '../config/balance';
+import { bindTouch, TouchGestures } from '../input/touch';
+import { isFinger } from '../input/touchMode';
 import type { Content } from '../sim/content';
 import type { ZoneDef } from '../sim/schemas';
 import type { Tile } from '../sim/state';
@@ -61,24 +64,41 @@ export class Minimap {
 
     root.replaceChildren(map, compass);
 
-    map.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+    /** `x`, `y`: inside the map's border, as MouseEvent.offsetX gives them. */
+    const walk = (x: number, y: number) => {
       // Short windows draw the map smaller (styles.css): map CSS pixels back to canvas pixels.
       const k = map.clientWidth > 0 ? UI.minimapSize / map.clientWidth : 1;
-      const tile = this.tileAt(e.offsetX * k, e.offsetY * k);
+      const tile = this.tileAt(x * k, y * k);
       if (tile) handlers.walk(tile);
+    };
+    map.addEventListener('pointerdown', (e) => {
+      if (e.button === 0 && !isFinger(e)) walk(e.offsetX, e.offsetY);
     });
+    bindTouch(
+      map,
+      new TouchGestures({
+        tap: (x, y) => {
+          const box = map.getBoundingClientRect();
+          walk(x - box.left - map.clientLeft, y - box.top - map.clientTop);
+        },
+        pinch: (ratio) => this.zoom(ratio),
+      }),
+    );
     map.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const [min, max] = UI.minimapZoomPx;
-        this.px = Math.min(max, Math.max(min, this.px * (e.deltaY < 0 ? 1.25 : 0.8)));
+        this.zoom(e.deltaY < 0 ? 1.25 : 0.8);
       },
       { passive: false },
     );
     map.addEventListener('contextmenu', (e) => e.preventDefault());
     compass.addEventListener('click', () => handlers.faceNorth());
+  }
+
+  private zoom(by: number): void {
+    const [min, max] = UI.minimapZoomPx;
+    this.px = Math.min(max, Math.max(min, this.px * by));
   }
 
   /** Redraws the static map for a zone (call on zone change). */

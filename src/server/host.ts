@@ -22,7 +22,7 @@ import type { Content } from '../sim/content';
 import { loadContent } from '../sim/content';
 import { buildGrids, type Grid } from '../sim/grid';
 import { formatNumber } from '../sim/format';
-import { addItem, canAdd, countItem, removeItem } from '../sim/inventory';
+import { addItem, canAdd } from '../sim/inventory';
 import { mailbox } from '../sim/combat';
 import { progressQuests } from '../sim/quests';
 import {
@@ -32,7 +32,7 @@ import {
   setTicketBalance,
   undoStreamBatch,
 } from '../sim/ledger';
-import { deserializePlayer, serialize } from '../sim/save';
+import { deserializePlayer, hasKept, KEPT_NOTICE, serialize, takeSold } from '../sim/save';
 import {
   addPlayerToWorld,
   createPlayer,
@@ -624,8 +624,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       return say(`Your ${what} did not go through.`);
     }
     const units = known ?? (typeof r.units === 'number' ? r.units : packs);
-    if (sale)
-      removeItem(player.inventory, itemId, Math.min(units, countItem(player.inventory, itemId)));
+    if (sale) takeSold(player, itemId, units);
     else addItem(player.inventory, item!, units);
     refreshBalance(s); // the answer holds the balance of back then
     const events = mailbox(s.view);
@@ -634,7 +633,9 @@ export function createWorldHost(opts: HostOptions): WorldHost {
       progressQuests(s.view, ctx, { type: 'buy', item: itemId }, events);
       progressQuests(s.view, ctx, { type: 'obtain', item: itemId }, events);
     }
-    say(`Your ${what} went through: ${formatNumber(units)} × ${item?.name ?? itemId}.`);
+    // An item this world does not know has no name to show.
+    const goods = item ? `: ${formatNumber(units)} × ${item.name}` : '';
+    say(`Your ${what} went through${goods}.`);
   }
 
   // ── Persistence ────────────────────────────────────────────────────────────
@@ -1667,6 +1668,7 @@ export function createWorldHost(opts: HostOptions): WorldHost {
     loadHubProfile(s);
     if (keepLease(s) === 'lost') return;
     welcome(s);
+    if (hasKept(player)) send(s.uid, OP.CHAT_OUT, { ch: 'system', text: KEPT_NOTICE });
     settleOrders(s);
     reportQuests(s, world.tick);
     io.log('info', `join ${s.uid} as ${name} (world ${worldNo}, ${sessions.size} online)`);

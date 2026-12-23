@@ -79,7 +79,7 @@ describe('save / load', () => {
     expect(deserialize({ ...serialize(state, 1), zoneId: 'zone_atlantis' }, content())).toBeNull();
   });
 
-  it('drops unknown items and skills, and fills in new skills', () => {
+  it('drops unknown skills, keeps unknown items aside, and fills in new skills', () => {
     const { state } = newGame();
     const save = serialize(state, 1);
     save.player.inventory[0] = { itemId: 'item_deleted_thing', qty: 1 };
@@ -87,6 +87,9 @@ describe('save / load', () => {
     save.player.skills = { mining: 500, retired_skill: 999 };
     const loaded = deserialize(roundTrip(save), content())!;
     expect(loaded.player.inventory[0]).toBeNull();
+    expect(loaded.player.unknownItems).toEqual([
+      { itemId: 'item_deleted_thing', qty: 1, from: 'pack', slot: 0 },
+    ]);
     expect(loaded.player.inventory[1]).toEqual({ itemId: 'item_scrap_hash', qty: 1 });
     expect(loaded.player.skills.mining).toBe(500);
     expect(loaded.player.skills.retired_skill).toBeUndefined();

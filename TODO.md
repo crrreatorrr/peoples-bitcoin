@@ -122,7 +122,7 @@ bring, and the death message says the pile is lost on reload.
 - [x] S9 Server-side `pb_total_xp` and the `pb.quest_complete` relic event for online characters
       (2026-11-19; live once the hub's `pb_world` shell passes `reportEvent` / `submitScore`)
 - [ ] S10 Follow a player, emotes, world hopping with a cooldown, friends' column in world select
-- [ ] S11 Mobile layout for world select, the trade window and the friends list
+- [x] S11 Mobile layout for world select, the trade window and the friends list (2026-12-23)
 - [ ] Save import ("Bring your offline President online"): off by decision; would need an HTTP RPC
 - [x] Exchange (Tickets → Verse) online (2026-11-19; needs the hub shell's `loadProfile` or
       `getRelics` so the client knows the world read its profile)
@@ -142,7 +142,8 @@ bring, and the death message says the pile is lost on reload.
 
 ## OSRS QA leftovers (0.4.0 audit)
 
-- [ ] Inventory drag with pointer events and a drag delay (now native drag and drop)
+- [ ] Inventory drag with pointer events and a drag delay for the mouse (still native drag and drop;
+      fingers have their own drag since 2026-12-23)
 - [ ] Withdraw-X / Deposit-X with an "Enter amount" prompt; Deposit worn items
 - [ ] Multi-tile bosses (footprint for reach, pathing and blocking) instead of scaled-down models
 - [ ] Right-click menus on orbs (Toggle Run) and tab buttons
@@ -152,9 +153,9 @@ bring, and the death message says the pile is lost on reload.
 
 - [ ] Draw calls: props are a dozen meshes each, over the Phase 6 budget of 300. Fix: merge
       static meshes per prop by material (or instance racks/trees).
-- [ ] Mobile: long-press menu, one-finger camera drag, bottom-drawer panels (Phase 6). Taps already work.
-      Put off by the owner (2026-12-21; on 2026-12-22: much later, for all games). Touch-only devices
-      get a short note instead.
+- [x] Mobile: long-press menu, one-finger camera drag, bottom-drawer panels (2026-12-23)
+- [ ] Try the touch controls, the notch, the on-screen keyboard and the graphics levels on real phones
+      (iPhone Safari, a mid-range and a cheap Android). So far only Chromium's phone emulation.
 - [ ] Bundle: Three.js is its own chunk now (648 KB, 164 KB gzip, 2026-11-19); the game chunk
       is still 982 KB (364 KB gzip) and Vite warns at 500 KB. Split it further or raise the limit.
 - [x] Character GLBs load per zone and are meshopt-compressed (2026-11-19). Still open: the

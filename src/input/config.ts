@@ -1,8 +1,8 @@
 /**
- * Controller and keyboard tunables. Client-only, like the walk glide in render/stepping.ts: they
- * live here and not in config/balance.ts because src/config feeds the sim version hash, and a
- * change there would need a world server rebuild for online play (DECISIONS.md "Controller and
- * keyboard (2026-11-09)").
+ * Controller, keyboard and touch tunables. Client-only, like the walk glide in
+ * render/stepping.ts: they live here and not in config/balance.ts because src/config feeds the sim
+ * version hash, and a change there would need a world server rebuild for online play (DECISIONS.md
+ * "Controller and keyboard (2026-11-09)").
  */
 export const PAD = {
   /** Radial deadzone of the left stick (walking); motion is rescaled to start from 0 past it. */
@@ -54,4 +54,26 @@ export const CONTROLS = {
   deadzoneMin: 0.05,
   deadzoneMax: 0.5,
   deadzoneStep: 0.05,
+} as const;
+
+/**
+ * Touch gestures (src/input/touch.ts). Client-only, so they stay out of config/balance.ts for the
+ * reason given at the top of this file.
+ */
+export const TOUCH = {
+  /** A finger may wobble this far (CSS px) and still be a tap or a long press; past it, a drag. */
+  slopPx: 10,
+  /** A finger held still this long opens the menu: just under Android's own long press (500 ms). */
+  longPressMs: 450,
+  /**
+   * A long-press timer this late means the page was busy: it waits one more turn, so a release
+   * that is already queued still counts as a tap.
+   */
+  lateTimerMs: 60,
+  /** Long-press info text stays up this long after the finger lifts, to be read without the hand. */
+  tipLingerMs: 2500,
+  /** Gap between the finger and the info text above it. */
+  tipGapPx: 28,
+  /** A window waits this long after a finger lifts for the click the browser then makes. */
+  clickWaitMs: 300,
 } as const;
