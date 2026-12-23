@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EntityRenderer } from '../src/render/entities';
+import { ZoneView } from '../src/render/zoneview';
 
 /** An entity renderer with bare views: only what `hideOutside` reads. */
 function withViews(at: Record<string, [number, number]>, hiddenEnemy = false) {
@@ -49,6 +50,27 @@ describe('leaving out what the picture does not show', () => {
     expect(hidden.every((o) => !o.visible)).toBe(true);
     // A long prop counts from end to end.
     expect(t.prop.visible).toBe(true);
+  });
+
+  it('shows everything again after the picture, also when drawing it fails', () => {
+    const t = withViews({ near: [0, 0], behind: [0, 20] });
+    const view = Object.create(ZoneView.prototype) as ZoneView;
+    Object.assign(view, { cull: true, scene: new THREE.Scene(), entities: t.renderer });
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 48);
+    camera.position.set(0, 1, 10);
+    const seen: boolean[] = [];
+    const render = (fails: boolean) =>
+      ({
+        render: () => {
+          seen.push(t.root('behind').visible);
+          if (fails) throw new Error('the picture threw');
+        },
+      }) as unknown as THREE.WebGLRenderer;
+    view.draw(render(false), camera);
+    expect(t.root('behind').visible).toBe(true);
+    expect(() => view.draw(render(true), camera)).toThrow('the picture threw');
+    expect(t.root('behind').visible).toBe(true);
+    expect(seen).toEqual([false, false]); // it was left out of both
   });
 
   it('does not list what was not there to begin with', () => {

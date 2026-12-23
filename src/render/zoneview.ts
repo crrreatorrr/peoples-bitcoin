@@ -65,8 +65,12 @@ export class ZoneView {
     camera.updateMatrixWorld();
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const hidden = this.entities.hideOutside(frustum.setFromProjectionMatrix(projection));
-    renderer.render(this.scene, camera);
-    for (const root of hidden) root.visible = true;
+    try {
+      renderer.render(this.scene, camera);
+    } finally {
+      // Also after a picture that failed: what is hidden is never looked at again.
+      for (const root of hidden) root.visible = true;
+    }
   }
 
   /** Frees this zone's GPU memory once another zone replaces it. */
