@@ -376,6 +376,13 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
         .locator('.chat-log')
         .evaluate((el) => el.scrollHeight - el.clientHeight - Math.ceil(el.scrollTop));
     await expect.poll(below, `${size}: the newest line shows`).toBeLessThanOrEqual(1);
+    // A press on a button puts the keyboard away, and still counts though the panel then moves.
+    const tab = (name: string) => page.locator('.chat-tab', { hasText: name });
+    await tab('Game').tap();
+    await expect(tab('Game'), `${size}: a tab above the keyboard`).toHaveClass(/active/);
+    await tab('All').tap();
+    await input.tap();
+    await expect(input).toBeFocused();
     expect(
       parseFloat(await input.evaluate((el) => getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16); // or iOS zooms in

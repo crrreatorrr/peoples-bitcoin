@@ -154,9 +154,10 @@ export class PhoneScreen {
     this.coarse.addEventListener('change', update);
     window.visualViewport?.addEventListener('resize', update);
     window.visualViewport?.addEventListener('scroll', update);
-    document.addEventListener('focusin', update);
-    // Focus moves in two steps (out, then in): look once it has landed.
-    document.addEventListener('focusout', () => setTimeout(update));
+    // Look once the press that moved the focus has landed. Android gives a pressed button the focus
+    // before its click: if the panel dropped with the keyboard in between, the click would miss it.
+    for (const type of ['focusin', 'focusout'])
+      document.addEventListener(type, () => setTimeout(update));
     document.addEventListener('visibilitychange', () => {
       // The keyboard goes with the page, but its field would keep the panels up for it.
       if (document.hidden && this.coarse.matches) focusedField()?.blur();

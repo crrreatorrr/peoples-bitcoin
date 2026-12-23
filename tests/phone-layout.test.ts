@@ -7,6 +7,7 @@ import {
   isKeyboardResize,
   keyboardInset,
   layoutFor,
+  PhoneScreen,
   worldCentre,
   type Cover,
 } from '../src/ui/phoneLayout';
@@ -14,7 +15,10 @@ import { SidePanel, type TabDef } from '../src/ui/sidepanel';
 import { el, fake, fakeDom } from './domFakes';
 
 beforeEach(fakeDom);
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('which layout a screen gets', () => {
   it('a mouse on an ordinary window keeps the desktop layout', () => {
@@ -52,6 +56,44 @@ describe('which layout a screen gets', () => {
 });
 
 describe('the on-screen keyboard', () => {
+  it('leaves the panels where they are until the press that puts it away has landed', () => {
+    vi.useFakeTimers();
+    const root = Object.assign(el('html'), { clientWidth: 390 });
+    Object.defineProperty(root, 'clientHeight', { value: 844 });
+    const kb: string[] = [];
+    Object.assign(root.style, {
+      setProperty: (name: string, value: string) => name === '--kb' && kb.push(value),
+    });
+    const line = Object.assign(el('input'), {
+      tagName: 'INPUT',
+      type: 'text',
+      scrollIntoView() {},
+    });
+    const coarse = { matches: true, addEventListener() {} };
+    Object.assign(document, { documentElement: root, activeElement: line });
+    Object.assign(window, {
+      scrollY: 0,
+      matchMedia: () => coarse,
+      visualViewport: Object.assign(el(), { height: 464, offsetTop: 0, scale: 1 }),
+    });
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        observe(): void {}
+      },
+    );
+    new PhoneScreen().start();
+    expect(kb.at(-1)).toBe('380px');
+
+    // Android gives a pressed button the focus before its click: moved now, it would miss it.
+    Object.assign(document, { activeElement: Object.assign(el('button'), { tagName: 'BUTTON' }) });
+    fake(document).fire('focusout');
+    fake(document).fire('focusin');
+    expect(kb.at(-1)).toBe('380px');
+    vi.runAllTimers();
+    expect(kb.at(-1)).toBe('0px');
+  });
+
   it('is as tall as what it hides of the page', () => {
     // iOS: the page keeps its size, the visible part shrinks and may slide down.
     expect(keyboardInset(844, { height: 508, offsetTop: 0, scale: 1 }, true)).toBe(336);
