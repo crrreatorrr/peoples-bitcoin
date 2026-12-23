@@ -1722,7 +1722,8 @@ part of this.
   drawer themselves. This replaces the older rules that squeezed the desktop panels.
 - **The on-screen keyboard moves panels, never the world:** the drawing area keeps its size. A tap on
   the world picks what is under the finger first and puts the chat and keyboard away after, because
-  that moves the view.
+  that moves the view. A press on a button takes the focus, and so the keyboard, before its click:
+  panels wait for the press to land, or the button would move out from under it.
 - **A private message is answered by tapping it** on touch or in the phone layout, where there is no
   Tab key. With a mouse a click on it still does nothing, and typed text is never replaced.
 - **The view shifts** so the player stands in the middle of what the panels leave free.
