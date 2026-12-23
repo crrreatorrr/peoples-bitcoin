@@ -59,6 +59,8 @@ export class Chat {
   private readonly toggle = document.createElement('button');
   private compact = false;
   private opened = false;
+  /** Nobody has scrolled back in the log. */
+  private atNewest = true;
   /** What tapping a private message put on the line: another name may replace it. */
   private prefill = '';
   /** The strip opened or closed (phone layout). */
@@ -165,6 +167,12 @@ export class Chat {
       else this.setOpen(true);
     });
 
+    // Turning the phone, or its keyboard, resizes the log: the newest line stays in view.
+    this.log.addEventListener('scroll', () => (this.atNewest = this.showsNewest()));
+    new ResizeObserver(() => {
+      if (this.atNewest) this.log.scrollTop = this.log.scrollHeight;
+    }).observe(this.log);
+
     root.replaceChildren(this.dialogueHost, inputRow, tabs, this.toggle);
   }
 
@@ -201,6 +209,11 @@ export class Chat {
   close(): void {
     this.input.blur();
     this.setOpen(false);
+  }
+
+  private showsNewest(): boolean {
+    const { scrollTop, clientHeight, scrollHeight } = this.log;
+    return scrollTop + clientHeight >= scrollHeight - STICK_TO_BOTTOM_PX;
   }
 
   /** The strip is open (phone layout). */
@@ -285,7 +298,7 @@ export class Chat {
     line.append(playerText && this.maskProfanity ? maskProfanity(text) : text);
 
     const log = this.log;
-    const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - STICK_TO_BOTTOM_PX;
+    const atBottom = this.showsNewest();
     log.append(line);
     while (log.childElementCount > UI.chatMaxLines) log.firstElementChild?.remove();
     // A hint answers what was just typed: always in view.

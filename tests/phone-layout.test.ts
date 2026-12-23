@@ -321,6 +321,37 @@ describe('chat on a touch screen', () => {
     return { sent, root, chat, q, input: fake(chat.input) };
   };
 
+  it('keeps the newest line in view when a turn or the keyboard resizes the log', () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(): void {}
+      },
+    );
+    const { chat, q } = setup();
+    chat.setCompact(true);
+    for (let i = 0; i < 20; i++) chat.add(`line ${i}`, 'game');
+    const log = q('.chat-log');
+    let height = 60;
+    Object.defineProperty(log, 'clientHeight', { get: () => height });
+    log.fire('scroll');
+
+    height = 20; // the keyboard opened
+    log.scrollTop = 40;
+    resized();
+    expect(log.scrollTop).toBe(log.scrollHeight);
+
+    log.scrollTop = 5; // reading back: stay there
+    log.fire('scroll');
+    height = 40;
+    resized();
+    expect(log.scrollTop).toBe(5);
+  });
+
   it('has a Send button that does what Enter does', () => {
     const t = setup();
     t.input.value = 'hello';

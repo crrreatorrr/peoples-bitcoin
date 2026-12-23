@@ -150,7 +150,10 @@ test('turned upright with both open, the drawer waits for the chat', async ({ pa
   await expect(drawer).toBeVisible();
 });
 
-test('quick chat has room above its button, even from behind the keyboard', async ({ page }) => {
+test('quick chat has room above its button, even from behind the keyboard', async ({
+  page,
+  context,
+}) => {
   await page.goto('?net=loopback&bots=1&chat=0');
   await page.waitForFunction(
     () => !!(window.__game as unknown as { online?: unknown })?.online,
@@ -164,14 +167,36 @@ test('quick chat has room above its button, even from behind the keyboard', asyn
     await page.locator('.chat-input').tap();
     await setKeyboard(page, Math.round(page.viewportSize()!.height * 0.45));
     await page.locator('.chat-quick').tap();
+    await expect(menu).toBeVisible();
     await setKeyboard(page, 0);
     await expect(menu.locator('button').first()).toBeInViewport({ ratio: 1 });
     const [box, button] = [await rect(page, '.quickchat-menu'), await rect(page, '.chat-quick')];
     expect(box!.height, `${size}: three rows at least`).toBeGreaterThanOrEqual(3 * TARGET);
     expect(box!.y + box!.height, `${size}: above its button`).toBeLessThanOrEqual(button!.y);
+    // The longest list, every skill: it starts at its first row and scrolls to its last.
+    await menu.getByText('About me').tap();
+    await menu.getByText('My … level is ….').tap();
+    await expect(menu.locator('button').first()).toBeInViewport({ ratio: 1 });
+    expect(await faults(page, '.quickchat-menu'), size).toEqual([]);
+    await menu.getByText('‹ Back').tap();
     await menu.getByText('Close').tap();
     await page.locator('.chat-toggle').tap();
   });
+
+  // A finger on the world closes the menu as it lands: iOS sends no click there.
+  await page.locator('.chat-toggle').tap();
+  await page.locator('.chat-quick').tap();
+  await expect(menu).toBeVisible();
+  const spot = await page.evaluate(() => {
+    for (let y = 60; y < innerHeight; y += 10)
+      for (let x = 10; x < innerWidth; x += 10)
+        if (document.elementFromPoint(x, y)?.classList.contains('game-canvas')) return { x, y };
+    throw new Error('no world in sight');
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] });
+  await expect(menu).toHaveCount(0);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
 });
 
 test('the player stays in view beside an open drawer', async ({ page }) => {
@@ -261,13 +286,12 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
   });
 });
 
-test('the windows of an online world fit too', async ({ page, context }) => {
+test('the trade window fits too', async ({ page }) => {
   await playOffline(page);
-  // Offline has no trades and no quick chat: open the real windows by hand.
+  // Offline has no trades: open the real window by hand.
   await page.evaluate(async () => {
-    const load = (file: string) => import(`/play/peoples-bitcoin/src/ui/${file}.ts`);
-    const { TradeWindow } = await load('trade');
-    const { QuickChatMenu } = await load('quickchat');
+    const file = '/play/peoples-bitcoin/src/ui/trade.ts';
+    const { TradeWindow } = await import(file);
     const { content } = window.__game as unknown as { content: { items: Map<string, unknown> } };
     const rows = [...content.items.keys()].slice(0, 28).map((itemId) => ({ itemId, qty: 2 }));
     const trade = new TradeWindow(
@@ -287,17 +311,13 @@ test('the windows of an online world fit too', async ({ page, context }) => {
           theirFree: 3,
           value: { mine: 1200, theirs: 3 },
         }),
-      quick: () =>
-        new QuickChatMenu(content, () => undefined).open(document.querySelector('.chat-tabs')!),
     });
   });
-  const call = (fn: string, arg?: string) =>
-    page.evaluate(
-      ([fn, arg]) => (window as unknown as Record<string, (a?: string) => void>)[fn!](arg),
-      [fn, arg],
-    );
   for (const stage of ['offer', 'confirm']) {
-    await call('trade', stage);
+    await page.evaluate(
+      (s) => (window as unknown as { trade(stage: string): void }).trade(s),
+      stage,
+    );
     await eachSize(page, async (size) => {
       const box = (await rect(page, '.trade-window'))!;
       const view = page.viewportSize()!;
@@ -309,37 +329,6 @@ test('the windows of an online world fit too', async ({ page, context }) => {
         await expect(page.locator('.trade-window').getByRole('button', { name })).toBeInViewport();
     });
   }
-  await call('trade', 'closed');
-
-  await eachSize(page, async (size) => {
-    await page.locator('.chat-toggle').tap();
-    await call('quick');
-    const menu = page.locator('.quickchat-menu');
-    const count = await menu.locator('button').count();
-    for (let i = 0; i < count - 1; i++) {
-      await menu.locator('button').nth(i).tap();
-      // The first row is on the screen, and the rest can be scrolled to.
-      await expect(menu.locator('button').first()).toBeInViewport({ ratio: 1 });
-      expect(await faults(page, '.quickchat-menu'), `list ${i} at ${size}`).toEqual([]);
-      await menu.getByText('‹ Back').tap();
-    }
-    await menu.getByText('Close').tap();
-    await page.locator('.chat-toggle').tap();
-  });
-
-  // A finger on the world closes the menu as it lands: iOS sends no click there.
-  await call('quick');
-  await expect(page.locator('.quickchat-menu')).toBeVisible();
-  const spot = await page.evaluate(() => {
-    for (let y = 60; y < innerHeight; y += 10)
-      for (let x = 10; x < innerWidth; x += 10)
-        if (document.elementFromPoint(x, y)?.classList.contains('game-canvas')) return { x, y };
-    throw new Error('no world in sight');
-  });
-  const cdp = await context.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] });
-  await expect(page.locator('.quickchat-menu')).toHaveCount(0);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
 });
 
 test('the chat opens, and its line sits on top of the keyboard', async ({ page, context }) => {
@@ -357,6 +346,17 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
   await eachSize(page, async (size) => {
     const { height } = page.viewportSize()!;
     expect((await log.boundingBox())!.height, `${size}: a strip`).toBeLessThanOrEqual(48);
+    const sliced = await page.evaluate(() => {
+      const box = document.querySelector('.chat-log')!.getBoundingClientRect();
+      const line = document.createRange();
+      return [...document.querySelectorAll('.chat-line')].flatMap((el) => {
+        line.selectNodeContents(el);
+        return [...line.getClientRects()]
+          .filter((r) => r.bottom > box.top + 1 && r.top < box.top - 1)
+          .map(() => el.textContent);
+      });
+    });
+    expect(sliced, `${size}: whole lines only`).toEqual([]);
     await page.locator('.chat-toggle').tap();
     await expect(page.locator('.chat-send')).toBeVisible();
     expect(await faults(page, '#chatbox'), size).toEqual([]);
@@ -371,6 +371,11 @@ test('the chat opens, and its line sits on top of the keyboard', async ({ page, 
       expect(box.y, `${size} ${part}`).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height, `${size} ${part}`).toBeLessThanOrEqual(height - kb + 1);
     }
+    const below = () =>
+      page
+        .locator('.chat-log')
+        .evaluate((el) => el.scrollHeight - el.clientHeight - Math.ceil(el.scrollTop));
+    await expect.poll(below, `${size}: the newest line shows`).toBeLessThanOrEqual(1);
     expect(
       parseFloat(await input.evaluate((el) => getComputedStyle(el).fontSize)),
     ).toBeGreaterThanOrEqual(16); // or iOS zooms in
