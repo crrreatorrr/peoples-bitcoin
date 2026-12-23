@@ -9,15 +9,18 @@
 - Phones get their own layout: the side panel is a drawer, the chat a strip, windows fit the screen
   above them, and everything keeps clear of the notch, the home bar and the on-screen keyboard.
 - Settings has **Graphics**: Auto, Low, Medium or High. With a mouse, Auto is High and looks as before.
+- Opened from the hub's plaza in Low graphics, the game starts in Low too, unless you chose a level here.
 - **Restart test world** also works when nothing was changed and the game was opened from the hub in
   Low graphics.
 
-## Unreleased — Saves keep items they don't know (2026-12-23)
+## Unreleased — Saves keep items, quests and skills they don't know (2026-12-23)
 
 - An item the running version does not know (a newer version's, in an older build or an older online
   world) is no longer deleted when the save loads. It is kept aside, out of reach, and goes back where
   it was once the version knows it. The sim version changes, so online worlds need a fresh
   `dist-sim/pb-sim.js` in the hub; until then the online path still drops such items.
+- The same for quests and skills: a finished quest can't be finished again for a second reward after a
+  visit to an older version, and skill XP is not lost.
 
 ## Unreleased — hub-sdk 0.16.1 (2026-12-22)
 

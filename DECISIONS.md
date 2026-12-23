@@ -1677,7 +1677,7 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
   the lowest level for each enemy, if the drops are picked up. Not picking them up still loses money.
   `tests/shooting-income.test.ts` holds this for the pistol up to the Treasury Rifle.
 
-## Items a build does not know (2026-12-23)
+## Items, quests and skills a build does not know (2026-12-23)
 
 - **Never dropped.** Loading used to delete every item whose id the running build did not have, so an
   older build (or a world on an older sim) wiped newer items at its next save. They now wait in
@@ -1693,9 +1693,17 @@ Fixes for the 2026-12-21 QA findings. IDs in brackets are the QA plan's.
 - **No version bump:** it is one more optional v7 field, like SIM-9. A build from before this change
   still ignores the field and drops the items, so this protects saves only from here on.
 - **A sale the hub had not answered** when the item became unknown still settles, and takes its units
-  from the pack, the waiting pack items or the bank, wherever they are by then: a sale that was paid
+  from the pack, the bank, or what waits for either, wherever they are by then: a sale that was paid
   never leaves the item behind.
-- Unknown skills and quests are still dropped on load, as before.
+- **Quests and skills are kept too.** They used to be dropped, so a finished quest could be finished
+  again for a second reward, and the XP in such a skill was lost. They wait in `player.unknownQuests` and
+  `player.unknownSkills`, apart from the ones the game's rules go through. In the save they stand among
+  the others, by id: they have no slot to go back to, so the format does not change. They count for
+  nothing while unknown (total level and XP, the hub's XP board, quest points). A drink's boost to an
+  unknown skill is not kept: it lasts minutes.
+- **What the game itself takes out** is not "unknown". The migration that removes a quest or a skill
+  must delete it from the save, as the step to version 3 does for the five retired skills. Otherwise the
+  player is told for ever that something waits.
 
 ## Touch, phones and graphics (2026-12-23)
 
@@ -1732,5 +1740,11 @@ part of this.
   browser says about it, steps down when frames stay slow for 5 s, and never steps back up, so the
   picture can't flip back and forth. Levels change resolution, frame cap, fog, particles and what is
   left out off screen; ticks are never skipped.
+- **The hub's Low carries over.** Its plaza opens a game with `#g=low` when it runs in Low graphics
+  (metaverse-hub #263). The game then starts in Low unless the player has saved a choice here, Auto
+  included. The hub's choice is not saved, and picking Auto goes by the device again.
+- **A frame without its picture tells the crash guard nothing** (`pacedStep` in `src/game/crash.ts`).
+  Counted as good, it ended the streak between two failing pictures, and the player kept a frozen one
+  with no "Something broke" panel. A tick that ran cleanly in it counts with the next picture.
 - **Their numbers** are in `src/input/config.ts` and `src/render/config.ts`, not `balance.ts`, which is
   part of the sim version: tuning a gesture must not lock players out of a world.
