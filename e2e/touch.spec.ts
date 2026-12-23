@@ -154,9 +154,9 @@ test('a phone can play with fingers alone', async ({ browser }) => {
     expect(await position(page)).toEqual(at);
     await shot('menu');
 
-    // A tap elsewhere only closes it.
-    const box = (await menu(page).boundingBox())!;
-    await page.touchscreen.tap(spot.x, Math.min(box.y + box.height + 30, 600));
+    // A tap elsewhere only closes it. (`ground` finds a spot the menu leaves free, however long.)
+    const elsewhere = await ground(page);
+    await page.touchscreen.tap(elsewhere.x, elsewhere.y);
     await expect(menu(page)).toBeHidden();
     await pass(page);
     expect(await position(page)).toEqual(at);
