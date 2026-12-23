@@ -59,9 +59,13 @@ export class ViewShift {
     this.targetY = centre ? h / 2 - centre.y : 0;
   }
 
-  /** Every drawn frame, and after a resize (`dt` in seconds; Infinity to arrive at once). */
+  /**
+   * Every drawn frame, and after a resize (`dt` in seconds; Infinity to arrive at once). The first
+   * frame's time can be before the clock reading it is compared with, when the page was busy: a
+   * negative `dt` would throw the picture far off instead of easing it.
+   */
   update(camera: THREE.PerspectiveCamera, w: number, h: number, dt: number): void {
-    const step = 1 - Math.exp(-dt / VIEW_SHIFT.easeSec);
+    const step = 1 - Math.exp(-Math.max(0, dt) / VIEW_SHIFT.easeSec);
     const move = (from: number, to: number) =>
       Math.abs(to - from) < 0.5 ? to : from + (to - from) * step;
     this.x = move(this.x, this.targetX);

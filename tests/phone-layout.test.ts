@@ -141,6 +141,17 @@ describe('the view shift', () => {
     expect(t.camera.view?.enabled).toBe(false);
   });
 
+  it('stays put when the clock steps back, as in the first frame of a busy start', () => {
+    const t = setup();
+    t.shift.aim({ x: 195, y: 260 }, w, h);
+    t.shift.update(t.camera, w, h, -0.5);
+    expect(t.player()).toEqual([195, 422]);
+    t.shift.update(t.camera, w, h, 1 / 60);
+    const [, y] = t.player();
+    expect(y).toBeLessThan(422);
+    expect(y).toBeGreaterThan(260);
+  });
+
   it('slides there over a few frames, and arrives', () => {
     const t = setup();
     t.shift.aim({ x: 195, y: 260 }, w, h);
