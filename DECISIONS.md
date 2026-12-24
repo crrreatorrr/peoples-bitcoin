@@ -1762,6 +1762,19 @@ part of this.
   the live server. The message and the docs say what `TEST_SERVER` is for.
 - **Redirects are not followed**, so an allowed server can't pass the bots on to another one.
 
+## Words over other players' heads (2026-12-23)
+
+- **Why:** an ignore or the Public filter kept a player's chat line away, but the words still came with
+  the picture of the world, and the page drew them.
+- **The rule** (`src/ui/heardSpeech.ts`): another player's words show only when their public line came
+  too, with the same player id and the same text. A line counts from the next picture that arrives for
+  `CHAT.overheadTicks`, as on the server, so the same words said again need a line of their own.
+- **This also hides** words said just before you joined or walked up, words said while your connection
+  was lost, and those of somebody 16 or 17 tiles away, whom you see but don't hear. No line came, and
+  the page can't tell why.
+- **The server still sends the words** to everyone in view. Leaving them out there would change the sim
+  version.
+
 ## One hub account: signing in from the game (2026-12-23)
 
 Needs hub-sdk 0.17.0, which is not vendored yet. `src/hub/sdkNext.ts` checks for every new member, so

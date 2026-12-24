@@ -97,6 +97,7 @@ import { chooseOnline, type OnlineSession } from './game/online';
 import type { ChatOut } from './net/protocol';
 import type { RemoteActor } from './net/replica';
 import { FriendsPanel } from './ui/friends';
+import { HeardSpeech } from './ui/heardSpeech';
 import { Nameplates } from './ui/nameplates';
 import { QuickChatMenu } from './ui/quickchat';
 import { TradeWindow } from './ui/trade';
@@ -653,6 +654,7 @@ async function boot(): Promise<void> {
   const nameplateLayer = Object.assign(document.createElement('div'), { className: 'nameplates' });
   hudRoot.prepend(nameplateLayer);
   const nameplates = new Nameplates(nameplateLayer);
+  const heard = new HeardSpeech();
   const friends = online
     ? new FriendsPanel(
         (op) => online.sendSocial(op),
@@ -706,6 +708,8 @@ async function boot(): Promise<void> {
       myName,
     );
     online.chat.add((c: ChatOut) => showChat(chat, c, myName));
+    online.chat.add((c: ChatOut) => heard.hear(c));
+    online.pictured.add((tick) => heard.picture(tick));
     online.chat.add((c: ChatOut) => audio.chat(c, online.replica.selfId));
     online.social.add((s) => {
       friendNames = s.friends.map((f) => f.name);
@@ -1498,7 +1502,7 @@ async function boot(): Promise<void> {
             return {
               id: o.id,
               name: o.name,
-              say: o.overhead,
+              say: heard.above(o.id, o.overhead, online.replica.tick),
               at: pos ? view.entities.toScreen(pos, lift, cam.camera, canvas) : null,
             };
           }),

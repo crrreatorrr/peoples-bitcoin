@@ -16,6 +16,9 @@
  * its own database that you throw away afterwards (the rule is in botTarget.mjs).
  *
  * WORLD picks a world number (default 1). CHAT=0 keeps the bots silent (walk only). Node 22 (global fetch and WebSocket).
+ *
+ * The last line says how many bots got into the world, and why the others did not. The exit code is
+ * 1 when any bot did not get in, was kicked or lost its connection.
  */
 import { botTarget } from './botTarget.mjs';
 
@@ -87,8 +90,8 @@ const world = listed.worlds.find((w) => w.world === WORLD) ?? listed.worlds[0];
 console.log(`world ${world.world} (${world.matchId}), sim ${listed.sim}, ${BOTS} bots`);
 
 let bytes = 0;
-let kicked = 0;
-const socks = [];
+/** One per bot. It is in the world once its HELLO was answered with a first picture (op 102). */
+const bots = [];
 for (const token of tokens) {
   const ws = new WebSocket(
     `${BASE.replace(/^http/, 'ws')}/ws?lang=en&status=false&token=${encodeURIComponent(token)}`,
@@ -97,19 +100,30 @@ for (const token of tokens) {
     ws.onopen = resolve;
     ws.onerror = reject;
   });
+  const bot = { ws, session: null, inWorld: false, refused: null, kicked: null };
   ws.onmessage = (e) => {
     bytes += String(e.data).length;
-    if (String(e.data).includes('"op_code":"107"')) kicked++;
+    const msg = JSON.parse(String(e.data));
+    const data = msg.match_data;
+    if (msg.cid === '1') {
+      bot.session = msg.match?.self?.session_id ?? null;
+      if (msg.error) bot.refused = msg.error.message || `error ${msg.error.code}`;
+    } else if (data?.op_code === '102') bot.inWorld = true;
+    else if (data?.op_code === '107')
+      bot.kicked ??= JSON.parse(Buffer.from(data.data, 'base64').toString()).reason;
+    // Thrown out without a KICK: the world failed on this bot, and only its leaving is told.
+    else if (msg.match_presence_event?.leaves?.some((p) => p.session_id === bot.session))
+      bot.kicked ??= 'no reason given';
   };
   ws.send(JSON.stringify({ cid: '1', match_join: { match_id: world.matchId } }));
-  socks.push(ws);
+  bots.push(bot);
 }
 await sleep(1000);
-for (const ws of socks) send(ws, world.matchId, 1, { proto: 1, sim: listed.sim, client: 'bot' });
+for (const { ws } of bots) send(ws, world.matchId, 1, { proto: 1, sim: listed.sim, client: 'bot' });
 const start = Date.now();
 let seq = 0;
 while (Date.now() - start < SECONDS * 1000) {
-  for (const ws of socks) {
+  for (const { ws } of bots) {
     if (ws.readyState !== WebSocket.OPEN) continue;
     if (Math.random() < WALK) {
       const walk = {
@@ -123,9 +137,26 @@ while (Date.now() - start < SECONDS * 1000) {
   }
   await sleep(600);
 }
-const open = socks.filter((ws) => ws.readyState === WebSocket.OPEN).length;
+const gotIn = bots.filter((bot) => bot.inWorld);
+const refused = bots.filter((bot) => !bot.inWorld);
+const kicked = gotIn.filter((bot) => bot.kicked);
+const stayed = gotIn.filter((bot) => !bot.kicked);
+const open = stayed.filter((bot) => bot.ws.readyState === WebSocket.OPEN).length;
+const lost = stayed.length - open;
+/** " (2 world_full, 1 no answer)", or nothing. */
+const reasons = (list) => {
+  const count = new Map();
+  for (const bot of list) {
+    const why = bot.refused ?? bot.kicked ?? 'no answer';
+    count.set(why, (count.get(why) ?? 0) + 1);
+  }
+  return count.size > 0 ? ` (${[...count].map(([why, n]) => `${n} ${why}`).join(', ')})` : '';
+};
+const rate = bytes / Math.max(1, gotIn.length) / SECONDS / 1024;
 console.log(
-  `${open}/${BOTS} still connected, ${kicked} kicks, ${(bytes / BOTS / SECONDS / 1024).toFixed(1)} KB/s per client`,
+  `${gotIn.length}/${BOTS} got into world ${world.world}, ${refused.length} refused${reasons(refused)}, ` +
+    `${kicked.length} kicked${reasons(kicked)}, ${lost} lost the connection, ${open} still connected, ` +
+    `${rate.toFixed(1)} KB/s per client`,
 );
-for (const ws of socks) ws.close();
-process.exit(0);
+for (const { ws } of bots) ws.close();
+process.exit(open === BOTS ? 0 : 1);
