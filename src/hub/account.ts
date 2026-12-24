@@ -120,13 +120,14 @@ export class HubAccount {
   }
 
   /**
-   * The browser's Back button can bring this page back from the sign-in as it was left, without
-   * loading it. Then it loads again, as the SDK looks only then at how a visit began. Call it before
-   * the main menu opens.
+   * The browser's Back button can bring this page back as it was left, without loading it: from the
+   * sign-in, or after somebody else has opened a game in this tab. Then it loads again, as the SDK
+   * looks only then at how a visit began and who plays. A page that had no account and did not leave
+   * for the sign-in goes on as it was. Call it before the main menu opens.
    */
   reloadOnReturn(win: Window): void {
     win.addEventListener('pageshow', (e) => {
-      if (e.persisted && this.left) win.location.reload();
+      if (e.persisted && (this.left || this.bridge.accountId())) win.location.reload();
     });
   }
 

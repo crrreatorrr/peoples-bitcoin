@@ -236,9 +236,6 @@ async function boot(): Promise<void> {
     sound,
     bindings: openControls,
   });
-  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
-  const openHubItems = hubItemsOpener({ sdk: bridge.sdk, overlays, content });
-
   // The test world runs in this page and has no account, so it offers no sign-in.
   const account = accountFor(bridge, location.href);
   account?.reloadOnReturn(window);
@@ -250,6 +247,13 @@ async function boot(): Promise<void> {
         run: () => account.signIn(),
       }
     : undefined;
+  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
+  const openHubItems = hubItemsOpener({
+    sdk: bridge.sdk,
+    overlays,
+    content,
+    signIn: accountButton?.run,
+  });
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -1591,6 +1595,7 @@ async function boot(): Promise<void> {
       onlineExchange ? onlineExchange.isPending() : p.ledger.exchange !== null,
       state.hubSession.verseCapLeft,
       onlineExchange ? onlineExchange.available() : false,
+      onlineExchange?.ended(),
     );
     const build = buildState(content, ctx, state);
     buildWindow.update(build.name, build.choices);

@@ -34,6 +34,8 @@ import { OverlayStack } from '../src/ui/overlay';
 import { buildSettingsPanel } from '../src/ui/settings';
 import { WorldSelect } from '../src/ui/worldselect';
 import { fake, fakeDom, FakeEl } from './domFakes';
+import { sessionEndedText } from '../src/hub/account';
+import type { SessionState } from '../src/hub/sdkNext';
 import { content } from './helpers';
 
 const HERE = 'peoples-bitcoin';
@@ -98,7 +100,14 @@ const CATALOG = [
   def({ id: 'tinubu_crown', name: "Archmage's Crown", type: 'relic', sort: 130 }),
   def({ id: 'duel_staff_nobu', name: 'Nobu Staff', sort: 630 }),
   def({ id: 'test_soon', name: 'Soon', sort: 1, status: 'unreleased', uses: { hub: follows } }),
-  def({ id: 'test_gone', name: 'Gone', sort: 2, status: 'retired', uses: { hub: follows } }),
+  def({
+    id: 'test_gone',
+    name: 'Gone',
+    sort: 2,
+    status: 'retired',
+    sourceGame: HERE,
+    uses: { hub: follows },
+  }),
 ];
 const PLACES = {
   hub: 'the plaza',
@@ -126,6 +135,15 @@ class FakeHub {
   asked = 0;
   /** Calls of the SDK's own sign-in, which leaves the page at once. */
   signedIn: string[] = [];
+  state: SessionState = { status: 'live' };
+  private readonly listeners: ((state: SessionState) => void)[] = [];
+
+  /** How the session stands now, told to whoever listens. */
+  become(state: SessionState): void {
+    this.state = state;
+    if (state.status === 'ended' && !state.savesContinue) this.playerId = null;
+    for (const listener of this.listeners) listener(state);
+  }
 
   constructor(...answers: FakeHub['answers']) {
     this.answers = answers;
@@ -141,9 +159,12 @@ class FakeHub {
         return answer;
       },
       signIn: (game: string) => this.signedIn.push(game),
+      sessionState: () => this.state,
+      onSessionState: (listener: (state: SessionState) => void) => this.listeners.push(listener),
     } as unknown as HubSdk;
   }
 }
+const ENDED_STATE: SessionState = { status: 'ended', reason: 'expired', savesContinue: true };
 /** The vendored 0.16.1: a session, and no shared items. */
 const oldSdk = { getSession: () => ({ playerId: 'player' }) } as unknown as HubSdk;
 
@@ -223,10 +244,16 @@ describe('the rows', () => {
     expect(ids(unknown)).not.toContain('pb_gavel');
   });
 
-  it('leaves out what is not out yet, what is gone, and ids the catalog does not have', () => {
+  it('leaves out what is not out yet, and ids the catalog does not have', () => {
     const shown = ids(inventory([...EVERYTHING, 'test_unknown']));
-    for (const id of ['test_soon', 'test_gone', 'test_unknown']) expect(shown).not.toContain(id);
+    for (const id of ['test_soon', 'test_unknown']) expect(shown).not.toContain(id);
     expect(shown).toContain('pet_scrapjaw');
+  });
+
+  it('has an item that is no longer given for its owner alone, marked as retired', () => {
+    expect(ids(inventory([]))).not.toContain('test_gone');
+    const rows = itemRows(inventory(['test_gone', 'pet_scrapjaw']), summons);
+    expect(rows.filter((r) => r.retired).map((r) => r.id)).toEqual(['test_gone']);
   });
 
   it("marks the summons from the game's own list", () => {
@@ -437,7 +464,62 @@ describe('the window', () => {
     await settle();
     expect(w.names()).toContain('Scrapjaw');
     expect(w.status()).toBe(`${ENDED.saved} ${OLD_LIST}`);
+    expect(ENDED.saved).toBe(sessionEndedText('world'));
     expect(w.button('Sign in')).toBeDefined();
+  });
+
+  it('notices by itself that the session ends, and offers Sign in beside a list that still loads', async () => {
+    const hub = new FakeHub(inventory(['pet_scrapjaw']));
+    const w = setup(hub, { signIn() {} });
+    w.open();
+    await settle();
+    expect(w.button('Sign in')).toBeUndefined();
+    w.row('Scrapjaw').focus();
+    hub.become(ENDED_STATE);
+    await settle();
+    expect(w.status()).toBe(ENDED.saved);
+    expect(w.names()).toContain('Scrapjaw');
+    expect(w.focused()).toBe(w.row('Scrapjaw'));
+    expect(w.button('Sign in')).toBeDefined();
+    expect(w.button('Try again')).toBeUndefined();
+  });
+
+  it("takes the list away when the player signs out elsewhere: it is that account's", async () => {
+    const hub = new FakeHub(inventory(['pet_scrapjaw']));
+    const w = setup(hub, { signIn() {} });
+    w.open();
+    await settle();
+    hub.become({ status: 'ended', reason: 'signed_out', savesContinue: false });
+    await settle();
+    expect(w.names()).toEqual([]);
+    expect(w.status()).toBe(SIGN_IN);
+    expect(w.focused().textContent).toBe('Sign in');
+  });
+
+  it('gets the list when a slow hub signs the player in, and asks nothing while it is closed', async () => {
+    const hub = new FakeHub(inventory(['pet_scrapjaw']));
+    hub.playerId = null;
+    const w = setup(hub, { signIn() {} });
+    w.open();
+    await settle();
+    expect(w.status()).toBe(SIGN_IN);
+    hub.playerId = 'player';
+    hub.become({ status: 'live' });
+    await settle();
+    expect(w.status()).toBe(READY);
+    expect(w.names()).toContain('Scrapjaw');
+    w.button('Back')!.fire('click');
+    hub.become(ENDED_STATE);
+    await settle();
+    expect(hub.asked).toBe(1);
+  });
+
+  it('marks what is no longer given', async () => {
+    const w = setup(new FakeHub(inventory(['test_gone', 'pet_scrapjaw'])));
+    w.open();
+    await settle();
+    expect(w.row('Gone').textContent).toContain('Retired');
+    expect(w.row('Scrapjaw').textContent).not.toContain('Retired');
   });
 
   it('says so when 18+ items are left out, and how to see them', async () => {
@@ -548,6 +630,7 @@ interface MockHub {
   enter(game: string): Promise<string>;
   page(game: string, at: { hash: string }): { env: Parameters<typeof sdkModule.createHubSdk>[0] };
   fail(rpc: string, how: string): void;
+  advance(ms: number): void;
 }
 const createMockHub = (mockModule as { createMockHub?: () => MockHub }).createMockHub;
 
@@ -568,7 +651,7 @@ describe.skipIf(!createMockHub)('against the mock hub (needs hub SDK 0.17.0)', (
     const page = hub.page(HERE, { hash: await hub.enter(HERE) });
     const sdk = sdkModule.createHubSdk(page.env);
     await sdk.init(HERE);
-    return { hub, items: HubItems.from(sdk)! };
+    return { hub, sdk, items: HubItems.from(sdk)! };
   };
 
   it('names every item and place, and never an id', async () => {
@@ -603,5 +686,29 @@ describe.skipIf(!createMockHub)('against the mock hub (needs hub SDK 0.17.0)', (
     hub.fail('inventory.get', 'session_closed');
     expect(await items.read()).toBe('ended');
     expect(items.last).toBe(before);
+  });
+
+  it('a session that ran out still reads the list, and says that it has ended', async () => {
+    const { hub, sdk, items } = await visit(true);
+    await items.read();
+    const before = items.last;
+    hub.advance(7 * 3_600_000);
+    await sdk.getTicketBalance().catch(() => undefined);
+    await sdk.exchange(10, 'after-the-end').catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await items.read()).toBe('over');
+    expect(items.last).not.toBe(before);
+    expect(items.last!.items.length).toBe(before!.items.length);
+  });
+
+  it('shows a retired Relic and what came with it to their owner', async () => {
+    const { hub, items } = await visit(true);
+    const retired = async () => {
+      expect(await items.read()).toBeNull();
+      return itemRows(items.last!, summons).flatMap((r) => (r.retired ? [r.name] : []));
+    };
+    expect(await retired()).toEqual([]);
+    hub.player().give('dragon_scale');
+    expect(await retired()).toEqual(['Dragon Scale', 'Soldier Pet', 'Shooter Staff']);
   });
 });

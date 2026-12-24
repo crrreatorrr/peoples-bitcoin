@@ -7,8 +7,7 @@
  * list and scroll it. While the hub is asked, the last list stays up; when it does not answer, the
  * window says so and offers Try again. It never shows a list that did not load as an empty one.
  */
-import * as hubSdk from '@metaverse/hub-sdk';
-import type { HubSdk } from '@metaverse/hub-sdk';
+import { sessionEndedText } from '../hub/account';
 import {
   HubItems,
   itemRows,
@@ -17,6 +16,7 @@ import {
   type ItemRow,
   type ReadProblem,
 } from '../hub/items';
+import type { HubSdkNext } from '../hub/sdkNext';
 import type { Content } from '../sim/content';
 import { brassButton } from './exchangeDesk';
 import { HUB_ITEMS_LABEL } from './menuOptions';
@@ -32,10 +32,13 @@ export const LOADING = 'Asking the hub for your items…';
 export const READY = 'Choose an item to see what it does.';
 export const FAILED = 'Your items did not load. Nothing is lost.';
 export const OLD_LIST = 'This is your list from before.';
+/** Only a session that still saves gets as far as `ended`: a signed-out one is no session here. */
+const ENDED = sessionEndedText('world');
 const PROBLEM_TEXT: Readonly<Record<Exclude<ReadProblem, 'signed_out'>, string>> = {
   failed: 'The hub did not answer.',
   busy: 'The hub was asked too often. Wait a moment.',
-  ended: endedText(),
+  ended: ENDED,
+  over: ENDED,
   unsupported: 'This hub does not share items with games yet.',
 };
 export const SIGN_IN = 'Sign in to see your items from the other games.';
@@ -43,21 +46,14 @@ export const ENTER_FROM_HUB = 'Enter from the hub to see your items from the oth
 export const MATURE_LEFT_OUT =
   '18+ items are not listed until you say in the plaza that you are 18 or older.';
 
-/**
- * The words every game shows when a session ends (0.17.0, read by name to keep the bundle small).
- * `saved` is the right one: only a session that still saves gets this far, one that was signed out
- * reads as no session at all.
- */
-function endedText(): string {
-  const words = (hubSdk as { SESSION_ENDED_TEXT?: { saved: string } }).SESSION_ENDED_TEXT;
-  return words?.saved ?? 'Your hub session has ended.';
-}
+/** What signing in helps with. */
+const SIGNS_IN: ReadonlySet<ReadProblem | null> = new Set(['signed_out', 'ended', 'over']);
 
 /** Opens the window. `pause` holds the offline game while it is up, as for Exchange settings. */
 export type OpenHubItems = (pause?: () => () => void) => void;
 
 export interface HubItemsDeps {
-  sdk: HubSdk;
+  sdk: HubSdkNext;
   overlays: OverlayStack;
   content: Pick<Content, 'sprotos'>;
   /**
@@ -122,6 +118,11 @@ export class HubItemsWindow implements Overlay {
     head.append(title, actions);
     panel.append(head, this.status, this.list);
     this.root.append(panel);
+    // A session that begins or ends while the window is up: asked again, so what it says and
+    // whether it offers Sign in are never from before.
+    deps.sdk.onSessionState?.(() => {
+      if (deps.overlays.has(this)) void this.load();
+    });
   }
 
   open(pause?: () => () => void): void {
@@ -160,7 +161,7 @@ export class HubItemsWindow implements Overlay {
     const wasEmpty = this.buttons.size === 0;
     this.paintList();
     this.retry.hidden = problem !== 'failed' && problem !== 'busy';
-    if (this.signIn) this.signIn.hidden = problem !== 'signed_out' && problem !== 'ended';
+    if (this.signIn) this.signIn.hidden = !SIGNS_IN.has(problem);
     this.status.textContent = this.statusText(problem);
 
     // The same item keeps the focus. The first row (or what there is to press) gets it when its
@@ -179,7 +180,7 @@ export class HubItemsWindow implements Overlay {
   private statusText(problem: ReadProblem | null): string {
     if (!problem) return READY;
     if (problem === 'signed_out') return this.signIn ? SIGN_IN : ENTER_FROM_HUB;
-    if (problem === 'unsupported') return PROBLEM_TEXT.unsupported;
+    if (problem === 'unsupported' || problem === 'over') return PROBLEM_TEXT[problem];
     const rest = this.items.last ? OLD_LIST : FAILED;
     return `${PROBLEM_TEXT[problem]} ${rest}`;
   }
@@ -232,7 +233,7 @@ export class HubItemsWindow implements Overlay {
     show(this.opened.has(row.id));
     button.className = row.owned ? 'item-row' : 'item-row locked';
     const name = line('strong', 'item-name', row.name);
-    const note = !row.owned ? 'Not yours yet' : row.worn ? 'Worn' : '';
+    const note = !row.owned ? 'Not yours yet' : row.worn ? 'Worn' : row.retired ? 'Retired' : '';
     button.append(
       ...(note ? [name, line('span', 'item-note', note)] : [name]),
       line('span', 'item-where', row.where),

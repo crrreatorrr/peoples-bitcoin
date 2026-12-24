@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
 import { HubBridge } from '../src/hub/bridge';
 import { OnlineExchange } from '../src/game/onlineExchange';
+import { sessionEndedText } from '../src/hub/account';
+import type { SessionState } from '../src/hub/sdkNext';
+import { ExchangeWindow } from '../src/ui/exchange';
+import { fake, fakeDom } from './domFakes';
 import { newGame } from './helpers';
 
 function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
   const calls: { tickets: number; key: string }[] = [];
+  let session: SessionState = { status: 'live' };
   const sdk = {
+    sessionState: () => session,
     exchange: (tickets: number, key: string) => {
       calls.push({ tickets, key });
       return answer(tickets, key);
@@ -27,7 +33,8 @@ function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
     () => refreshes++,
     () => `key-${++n}`,
   );
-  return { ex, calls, said, state, refreshes: () => refreshes };
+  const become = (next: SessionState) => (session = next);
+  return { ex, calls, said, state, become, refreshes: () => refreshes };
 }
 
 describe('online exchange', () => {
@@ -190,5 +197,53 @@ describe('online exchange', () => {
     await t.ex.request(10);
     expect(t.calls).toEqual([]);
     expect(t.said).toContain('The exchange needs the hub.');
+  });
+});
+
+describe('the exchange window when the hub session ends while it is open', () => {
+  const ENDED: SessionState = { status: 'ended', reason: 'expired', savesContinue: true };
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The window, drawn as main.ts draws it in every frame. */
+  function open(t: ReturnType<typeof setup>) {
+    fakeDom();
+    const w = new ExchangeWindow(
+      document.createElement('div'),
+      (tickets) => void t.ex.request(tickets),
+      () => {},
+    );
+    const left = () => t.state.hubSession.verseCapLeft;
+    return () => {
+      const { tickets } = t.state.player.currencies;
+      const { ex } = t;
+      w.update(true, tickets, ex.amounts(), ex.isPending(), left(), ex.available(), ex.ended());
+      return {
+        status: fake(w.el).querySelector('.exchange-status')!.textContent,
+        amounts: fake(w.el)
+          .querySelector('.exchange-amounts')!
+          .children.map((b) => b.textContent),
+      };
+    };
+  }
+
+  it('says so and offers no amount: the hub takes no new exchange', () => {
+    const t = setup(async () => ({}));
+    const draw = open(t);
+    expect(draw().amounts).toHaveLength(12);
+    expect(draw().status).toMatch(/^Choose an amount\./);
+    t.become(ENDED);
+    expect(draw()).toEqual({ status: sessionEndedText('world', ENDED), amounts: [] });
+  });
+
+  it('can still ask about one that is not confirmed, and about no other', async () => {
+    const t = setup(async () => {
+      throw new HubSdkError('timeout', 'lost');
+    });
+    const draw = open(t);
+    await t.ex.request(50);
+    t.become(ENDED);
+    expect(draw().amounts).toEqual(['50']);
+    await t.ex.request(50);
+    expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
   });
 });

@@ -7,10 +7,17 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
 import { accountFor, chooseOnline, type MainMenuOptions } from '../src/game/online';
-import { HubAccount, OFFLINE_STAYS, sessionEndedText, sessionIsOver } from '../src/hub/account';
+import {
+  HubAccount,
+  OFFLINE_STAYS,
+  sessionEndedText,
+  sessionIsOver,
+  type Playing,
+} from '../src/hub/account';
 import { absoluteHubUrl, createGameHub, HubBridge } from '../src/hub/bridge';
 import type { SessionState } from '../src/hub/sdkNext';
 import { ExchangeDesk } from '../src/ui/exchangeDesk';
+import { hubItemsOpener } from '../src/ui/hubItems';
 import { OverlayStack } from '../src/ui/overlay';
 import { PauseMenu } from '../src/ui/pausemenu';
 import { SIM_VERSION } from '../src/net/simVersion';
@@ -288,7 +295,17 @@ describe('Back from the sign-in page', () => {
     expect(loads()).toBe(1);
   });
 
-  it('leaves a page alone that did not go to the sign-in, or that was loaded anew', () => {
+  it('loads a page of an account again: somebody else may have played in this tab since', async () => {
+    const hub = fakeHub();
+    await hub.bridge.init();
+    const { show, loads } = page(hub);
+    show(false);
+    expect(loads()).toBe(0);
+    show(true);
+    expect(loads()).toBe(1);
+  });
+
+  it('leaves a page without an account alone that stayed, and one that was loaded anew', () => {
     const stayed = page(fakeHub());
     stayed.show(true);
     expect(stayed.loads()).toBe(0);
@@ -575,6 +592,55 @@ describe('leaving a game that is not being saved', () => {
   });
 });
 
+describe('Sign in on the Hub items window', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The window as main.ts opens it, over a game under way that nobody is signed in to. */
+  async function open(game: Partial<Playing>) {
+    fakeDom();
+    vi.stubGlobal('HTMLElement', class {});
+    const hub = fakeHub({ state: { status: 'none' } });
+    Object.assign(hub.bridge.sdk, { getInventory: async () => ({ defs: new Map(), items: [] }) });
+    await hub.bridge.init();
+    const asked: string[] = [];
+    hub.account.playing = {
+      leaveWorld: null,
+      takenOver: () => false,
+      save: () => true,
+      ask: (run, question) => (question ? asked.push(question) : run()),
+      ...game,
+    };
+    hubItemsOpener({
+      sdk: hub.bridge.sdk,
+      overlays: new OverlayStack(),
+      content: content(),
+      signIn: () => hub.account.signIn(),
+    })!();
+    await settle();
+    const buttons = fake(document.body)
+      .all()
+      .filter((el) => el.tag === 'button');
+    buttons.find((b) => b.textContent === 'Sign in' && !b.hidden)!.fire('click');
+    return { asked, signIns: hub.signIns };
+  }
+
+  it('saves the offline game first, and asks when it cannot be saved', async () => {
+    const save = vi.fn(() => true);
+    const saved = await open({ save });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(saved.signIns).toEqual(['peoples-bitcoin']);
+    const lost = await open({ save: () => false });
+    expect(lost.asked).toEqual(['This game is not being saved. Sign in and lose it?']);
+    expect(lost.signIns).toEqual([]);
+  });
+
+  it('leaves an online world first', async () => {
+    const leaveWorld = vi.fn();
+    expect((await open({ leaveWorld })).signIns).toEqual(['peoples-bitcoin']);
+    expect(leaveWorld).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the wiring in main.ts', () => {
   const main = new TextDecoder().decode(readFileSync('src/main.ts'));
   const boot = main.slice(main.indexOf('async function boot()'));
@@ -600,7 +666,24 @@ describe('the wiring in main.ts', () => {
     expect(main).toMatch(/takenOver: \(\) => frozen,\s+save: persist,/);
   });
 
+  it('gives the Hub items window that same way, and none in the test world', () => {
+    // `accountButton` is undefined there, and then the window has no Sign in (hub-items.test.ts).
+    const opener = boot.indexOf('hubItemsOpener({');
+    expect(boot.slice(opener, boot.indexOf('});', opener))).toMatch(
+      /^ {4}signIn: accountButton\?\.run,$/m,
+    );
+    expect(opener).toBeGreaterThan(boot.indexOf('const accountButton'));
+  });
+
+  it('tells the exchange window when the session is over', () => {
+    expect(main).toMatch(/onlineExchange\?\.ended\(\),\s+\);/);
+  });
+
   it('keeps no second copy of the words for an ended session', () => {
-    expect(main).not.toMatch(/session has ended/i);
+    const copies = ['main.ts', 'ui/hubItems.ts', 'ui/exchange.ts', 'game/onlineExchange.ts'];
+    for (const file of copies)
+      expect(new TextDecoder().decode(readFileSync(`src/${file}`)), file).not.toMatch(
+        /session has ended/i,
+      );
   });
 });

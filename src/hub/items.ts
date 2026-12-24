@@ -10,9 +10,9 @@
  * Needs hub SDK 0.17.0. The vendored 0.16.1 has no `getInventory`: `HubItems.from` is then null,
  * and no menu offers the window.
  */
-import type { HubSdk } from '@metaverse/hub-sdk';
 import { GAME_TITLE } from '../config/branding';
 import { errorCode, HUB_GAME_ID } from './bridge';
+import type { HubSdkNext } from './sdkNext';
 
 /** One row of the hub's catalog, as far as the window reads it. It holds the 18+ rows too. */
 export interface ItemDef {
@@ -39,10 +39,10 @@ export interface HubInventory {
   shown: Readonly<Record<string, string>>;
 }
 
-type ItemsSdk = HubSdk & { getInventory(): Promise<HubInventory> };
+type ItemsSdk = HubSdkNext & { getInventory(): Promise<HubInventory> };
 
-/** Why a read gave no list. */
-export type ReadProblem = 'signed_out' | 'ended' | 'unsupported' | 'busy' | 'failed';
+/** Why a read gave no list. `over`: it did, but the session has ended and the player should know. */
+export type ReadProblem = 'signed_out' | 'ended' | 'over' | 'unsupported' | 'busy' | 'failed';
 
 const PROBLEMS: Readonly<Record<string, ReadProblem>> = {
   session_closed: 'ended',
@@ -58,7 +58,7 @@ export class HubItems {
   private constructor(private readonly sdk: ItemsSdk) {}
 
   /** Null when this SDK knows nothing of shared items. */
-  static from(sdk: HubSdk): HubItems | null {
+  static from(sdk: HubSdkNext): HubItems | null {
     const has = typeof (sdk as Partial<ItemsSdk>).getInventory === 'function';
     return has ? new HubItems(sdk as ItemsSdk) : null;
   }
@@ -68,7 +68,7 @@ export class HubItems {
     return this.copy && this.copy.owner === this.owner() ? this.copy.inventory : null;
   }
 
-  /** Asks the hub. Null: `last` is new. Otherwise `last` is what it was. Never rejects. */
+  /** Asks the hub. Null or `over`: `last` is new. Otherwise it is what it was. Never rejects. */
   async read(): Promise<ReadProblem | null> {
     const owner = this.owner();
     if (!owner) return 'signed_out';
@@ -84,7 +84,10 @@ export class HubItems {
     } catch (err) {
       problem = PROBLEMS[errorCode(err)] ?? 'failed';
     }
-    return this.owner() ? problem : 'signed_out';
+    if (!this.owner()) return 'signed_out';
+    // An ended session can still read, as it can still save.
+    if (this.sdk.sessionState?.().status !== 'ended') return problem;
+    return problem ? 'ended' : 'over';
   }
 
   private owner(): string | null {
@@ -102,6 +105,8 @@ export interface ItemRow {
   owned: boolean;
   /** The title worn with the player's name. */
   worn: boolean;
+  /** No longer given: only its owners see it. */
+  retired: boolean;
   /** Where it works, in one line. */
   where: string;
   /** What it does at each place, and how to get it. */
@@ -132,15 +137,17 @@ const SUMMON_PREFIX = 'pb_summon_';
  * items that unlock a Sproto; the catalog does not have that use.
  *
  * Left out: 18+ items unless the account said yes (the window then says so: `leavesOutMature`),
- * items that are not out yet or no longer given, and ids the catalog does not have (an id is never
- * shown as a name).
+ * items that are not out yet, those no longer given unless the player owns them, and ids the
+ * catalog does not have (an id is never shown as a name).
  */
 export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>): ItemRow[] {
   const owned = new Set(inventory.items.map((item) => item.id));
   const rows: ItemRow[] = [];
   for (const def of [...inventory.defs.values()].sort((a, b) => a.sort - b.sort)) {
-    if (def.status !== 'live' || (def.mature && inventory.matureOk !== true)) continue;
     const mine = owned.has(def.id);
+    const retired = def.status === 'retired';
+    if (def.status !== 'live' && !(retired && mine)) continue;
+    if (def.mature && inventory.matureOk !== true) continue;
     const group = groupOf(def, summons);
     // What only comes with something else, and has no use to name, is no goal of its own.
     const goal = def.type === 'relic' || Object.keys(def.uses).length > 0;
@@ -151,6 +158,7 @@ export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>):
       group,
       owned: mine,
       worn: mine && inventory.shown?.title === def.id,
+      retired,
       where: whereOf(def, inventory.targetNames, summons),
       details: [...usesOf(def, inventory.targetNames), def.howTo].filter(Boolean),
     });

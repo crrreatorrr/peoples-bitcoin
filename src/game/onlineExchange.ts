@@ -40,8 +40,19 @@ export class OnlineExchange {
     return this.pending?.inflight === true;
   }
 
+  /**
+   * What the window says once the hub session is over, which the page can know before the world
+   * does. Undefined while it is not.
+   */
+  ended(): string | undefined {
+    const state = this.bridge.sessionState();
+    return state.status === 'ended' ? sessionEndedText('world', state) : undefined;
+  }
+
   amounts(): number[] {
     if (!this.available() || this.isPending()) return [];
+    // The hub takes no new exchange then. One that is not confirmed can still be asked about.
+    if (this.ended() !== undefined) return this.pending ? [this.pending.tickets] : [];
     const cap = Math.min(TICKETS.exchangeMax, this.state.player.currencies.tickets);
     const out: number[] = [];
     for (let n = TICKETS.exchangeStep; n <= cap; n += TICKETS.exchangeStep) out.push(n);
