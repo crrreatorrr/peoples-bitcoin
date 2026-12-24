@@ -1752,6 +1752,16 @@ part of this.
 - **Their numbers** are in `src/input/config.ts` and `src/render/config.ts`, not `balance.ts`, which is
   part of the sim version: tuning a gesture must not lock players out of a world.
 
+## Load bots and the live server (2026-12-23)
+
+- **Why:** a bot is a real guest account, and nothing deletes it. handoff.md used to suggest the VPS.
+- **The rule** (`scripts/botTarget.mjs`): localhost, 127.0.0.0/8 and `[::1]` run freely. Every other
+  host, private networks included, must be repeated in `TEST_SERVER`: the host name alone, compared
+  exactly. A plain yes would be left on in a shell or a script and then allow the live server too.
+- The script can't tell a test server from the live one, nor a tunnel on this computer that ends at
+  the live server. The message and the docs say what `TEST_SERVER` is for.
+- **Redirects are not followed**, so an allowed server can't pass the bots on to another one.
+
 ## One hub account: signing in from the game (2026-12-23)
 
 Needs hub-sdk 0.17.0, which is not vendored yet. `src/hub/sdkNext.ts` checks for every new member, so

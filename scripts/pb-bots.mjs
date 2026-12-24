@@ -9,9 +9,24 @@
  *   NAKAMA_URL=http://127.0.0.1:7350 NAKAMA_SERVER_KEY=defaultkey \
  *     BOTS=100 SECONDS=120 WALK=0.3 node scripts/pb-bots.mjs
  *
+ * Never run this against the live server: every bot is a guest account that stays in the database
+ * for good. Only this computer (localhost, 127.0.0.0/8, [::1]) works without a question. For any
+ * other address the script stops before the first request, unless TEST_SERVER=<host> repeats the
+ * exact host in NAKAMA_URL (no https://, no port). Do that only for a temporary test server, with
+ * its own database that you throw away afterwards (the rule is in botTarget.mjs).
+ *
  * WORLD picks a world number (default 1). CHAT=0 keeps the bots silent (walk only). Node 22 (global fetch and WebSocket).
  */
-const BASE = process.env.NAKAMA_URL ?? 'http://127.0.0.1:7350';
+import { botTarget } from './botTarget.mjs';
+
+const { base: BASE, refusal } = botTarget(
+  process.env.NAKAMA_URL ?? 'http://127.0.0.1:7350',
+  process.env.TEST_SERVER,
+);
+if (refusal) {
+  console.error(`Stopped before the first request: ${refusal}`);
+  process.exit(1);
+}
 const KEY = process.env.NAKAMA_SERVER_KEY ?? 'defaultkey';
 const BOTS = Number(process.env.BOTS ?? 50);
 const SECONDS = Number(process.env.SECONDS ?? 60);
@@ -27,6 +42,7 @@ async function post(path, body, auth) {
     method: 'POST',
     headers: { Authorization: auth, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    redirect: 'manual', // a redirect could lead to a server botTarget() never saw
   });
   const text = await r.text();
   if (!r.ok) throw new Error(`${path} ${r.status} ${text}`);

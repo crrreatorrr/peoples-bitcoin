@@ -13,6 +13,13 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
   or not at all, and the game says which.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
 
+## Unreleased — Load bots stay off the live server (2026-12-23)
+
+- `scripts/pb-bots.mjs` runs without a question only against this computer. Any other address stops it
+  before the first request unless `TEST_SERVER=<host>` repeats the exact host, which is for a temporary
+  test server only: bots are guest accounts that stay in the database for good. handoff.md no longer
+  suggests the VPS. No sim change.
+
 ## Unreleased — Release builds no longer hold the practice server key (2026-12-23)
 
 - A build given `VITE_NAKAMA_SERVER_KEY` no longer contains Nakama's stock `defaultkey`, which the
