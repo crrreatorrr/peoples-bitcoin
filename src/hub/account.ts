@@ -12,8 +12,14 @@ const DEVICE_SAVE_KEY = 'peoples-bitcoin.save';
 /** Set per account once it has played in this browser: from then on `OFFLINE_STAYS` is no news. */
 const SEEN_KEY = 'peoples-bitcoin.accountSeen';
 
+/**
+ * True for a new character and for one the account made on another computer: this page cannot tell
+ * which it is.
+ */
 export const OFFLINE_STAYS =
-  'Your offline game stays on this device. Your online character starts fresh.';
+  'Your offline game stays on this device. Your online character has its own progress.';
+
+const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
 
 /** Before hub-sdk 0.17.0 the only way back in is the hub itself. */
 const ENDED_WITHOUT_SIGN_IN = 'Your hub session has ended. Return to the hub and enter again.';
@@ -33,39 +39,95 @@ export function sessionIsOver(err: unknown): boolean {
  *   session ended, so its progress is always saved.
  * - `practice`: offline play, kept in this browser. After a hub sign-out it waits here for the
  *   account to come back.
+ *
+ * After a sign-out before this page loaded, what is played now belongs to no account.
  */
 export function sessionEndedText(playing: 'world' | 'practice', state?: SessionState): string {
   const words = sessionEndedWords();
   if (!words) return ENDED_WITHOUT_SIGN_IN;
-  const kept = playing === 'world' || state?.status !== 'ended' || state.savesContinue;
-  return kept ? words.saved : words.device;
+  if (state?.status !== 'ended' || state.savesContinue) return words.saved;
+  if (state.atLoad && words.loaded) return words.loaded;
+  return playing === 'world' ? words.saved : words.device;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
+/** The game under way, as far as leaving it matters. */
+export interface Playing {
+  /** Leaves the online world, which keeps the character. Null offline. */
+  leaveWorld: (() => void) | null;
+  /** Another tab plays and saves this offline game now, so nothing is lost here. */
+  takenOver(): boolean;
+  /** Saves the offline game; false when it could not. */
+  save(): boolean;
+  /** Runs `run`, but first asks `question` unless it is null. */
+  ask(run: () => void, question: string | null): void;
+}
+
 export class HubAccount {
+  /** Null in the main menu, where there is nothing to save or to leave. */
+  playing: Playing | null = null;
+  /** The world said that the session is over. */
+  private over = false;
+  /** This page has left for the sign-in. */
+  private left = false;
+  private readonly listeners = new Set<() => void>();
+
   constructor(private readonly bridge: HubBridge) {}
 
-  /**
-   * The button's words, or null when there is nothing to offer (signed in, or an older SDK).
-   * `over`: the world said that the session has ended, which the SDK may not know yet.
-   */
-  label(over = false): 'Sign in' | 'Create account' | null {
+  /** The button's words, or null when there is nothing to offer (signed in, or an older SDK). */
+  label(): 'Sign in' | 'Create account' | null {
     if (!canSignIn(this.bridge.sdk)) return null;
-    if (over || this.bridge.mode !== 'hub' || this.bridge.sessionState().status !== 'live')
+    if (this.over || this.bridge.mode !== 'hub' || this.bridge.sessionState().status !== 'live')
       return 'Sign in';
     return this.bridge.profile?.account?.guest ? 'Create account' : null;
   }
 
+  /**
+   * The world, or the list of worlds, refused this player with `err`. When the reason is that the
+   * session is over, the SDK may not know it yet, but the player is told to sign in.
+   */
+  refused(err: unknown): void {
+    if (this.over || !sessionIsOver(err)) return;
+    this.over = true;
+    for (const listener of this.listeners) listener();
+  }
+
   /** Runs whenever `label` may have changed: a session began or ended, or a slow `init` answered. */
   onChange(listener: () => void): void {
+    this.listeners.add(listener);
     this.bridge.sdk.onSessionState?.(listener);
     void this.bridge.settled().then(listener);
   }
 
-  /** Leaves for the hub's sign-in, which comes back to this address. Save or leave the world first. */
+  /**
+   * Leaves for the hub's sign-in, which comes back to this address. Every Sign in button calls this:
+   * it leaves the world or saves the game first, and asks only when that game cannot be saved.
+   */
   signIn(): void {
-    this.bridge.sdk.signIn?.(HUB_GAME_ID);
+    const go = () => {
+      this.left = true;
+      this.bridge.sdk.signIn?.(HUB_GAME_ID);
+    };
+    const { playing } = this;
+    if (!playing) return go();
+    if (playing.leaveWorld) {
+      playing.leaveWorld();
+      return go();
+    }
+    const safe = playing.takenOver() || playing.save();
+    playing.ask(go, safe ? null : UNSAVED_SIGN_IN);
+  }
+
+  /**
+   * The browser's Back button can bring this page back from the sign-in as it was left, without
+   * loading it. Then it loads again, as the SDK looks only then at how a visit began. Call it before
+   * the main menu opens.
+   */
+  reloadOnReturn(win: Window): void {
+    win.addEventListener('pageshow', (e) => {
+      if (e.persisted && this.left) win.location.reload();
+    });
   }
 
   /** Calls back once when the session ends while this page is open. */
@@ -82,7 +144,8 @@ export class HubAccount {
    * or, once per account, that the offline game found in this browser does not come along.
    */
   greeting(visit: VisitKind, store: Store | null): string | undefined {
-    if (this.bridge.sessionState().status === 'ended') return sessionEndedText('world');
+    const state = this.bridge.sessionState();
+    if (state.status === 'ended') return sessionEndedText('world', state);
     const playerId = this.bridge.accountId();
     if (!playerId || !store) return undefined;
     const keyOf = (base: string) => ownedKey(base, { kind: 'account', playerId })!;

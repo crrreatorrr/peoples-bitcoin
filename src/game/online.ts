@@ -7,13 +7,14 @@
 import { realtimeFromSdk } from '@metaverse/hub-sdk';
 import { uiSound } from '../audio/uiSound';
 import { AWAKENING, NET, START_ZONE_ID, TICK_MS } from '../config/balance';
-import { sessionEndedText, sessionIsOver } from '../hub/account';
+import { HubAccount, sessionEndedText, sessionIsOver } from '../hub/account';
 import type { HubBridge } from '../hub/bridge';
 import { HubTransport } from '../net/hubTransport';
 import { SIM_VERSION } from '../net/simVersion';
 import type { Transport } from '../net/transport';
 import type { Content } from '../sim/content';
 import type { StandardActions } from '../ui/menuOptions';
+import { choiceFromUrl } from '../ui/testworld';
 import { WorldSelect } from '../ui/worldselect';
 import { OnlineDriver } from './onlineDriver';
 
@@ -32,6 +33,11 @@ export interface OnlineSession {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The hub account of the page at `href`, or null in the test world: that has no account. */
+export function accountFor(bridge: HubBridge, href: string): HubAccount | null {
+  return choiceFromUrl(href) === null ? new HubAccount(bridge) : null;
+}
 
 /** The transport for this page, or null when there is no way online. */
 async function transportFor(content: Content, bridge: HubBridge): Promise<Transport | null> {
@@ -133,6 +139,8 @@ export interface MainMenuOptions extends StandardActions {
   greeting?(): string | undefined;
   /** Tells the main menu when the hub session ends while it is open. */
   onEnded?(say: (text: string) => void): void;
+  /** Hears why a join or the list of worlds failed. */
+  refused?(err: unknown): void;
 }
 
 /** World select until the player joins a world (or picks offline: null). */
@@ -186,6 +194,7 @@ export async function chooseOnline(
     } catch (err) {
       uiSound('ui.error');
       message = joinMessage(err);
+      menu?.refused?.(err);
     }
   }
 }

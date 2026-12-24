@@ -6,7 +6,7 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
 
 - **Sign in** in the main menu, in Settings and on the disconnect screen goes to the hub and comes back
   to the same page. Guests see **Create account**. Your offline game stays on this device, and the main
-  menu says so once.
+  menu says so once. A game that cannot be saved asks before it is left.
 - When a hub session ends, the game says so in one line, says that your progress is saved, and lets you
   play on.
 - An exchange the hub refused for now (session over, too many calls, maintenance) could be taken at the

@@ -18,7 +18,13 @@ export type SessionEndReason = 'expired' | 'superseded' | 'closed' | 'signed_out
 export type SessionState =
   | { status: 'none' }
   | { status: 'live'; leaseUntil?: number }
-  | { status: 'ended'; reason: SessionEndReason; savesContinue: boolean };
+  /** `atLoad`: it was over before `init` answered, so this page never had a session. */
+  | { status: 'ended'; reason: SessionEndReason; savesContinue: boolean; atLoad?: true };
+
+/** `loaded` came after the preview of 0.17.0. */
+export type SessionEndedWords = Readonly<
+  Record<'saved' | 'device', string> & Partial<Record<'loaded', string>>
+>;
 
 export type HubSdkNext = HubSdk & {
   signIn?(gameId: GameId): void;
@@ -42,7 +48,7 @@ export interface EarnedItem {
 
 interface SdkModule {
   beginHubVisit?(gameId: GameId, env: object): { kind: VisitKind };
-  SESSION_ENDED_TEXT?: Readonly<Record<'saved' | 'device', string>>;
+  SESSION_ENDED_TEXT?: SessionEndedWords;
   rewardWaits?(err: unknown): boolean;
   announceEarned?(
     sdk: HubSdk,
@@ -70,7 +76,7 @@ export function canSignIn(hub: HubSdkNext): boolean {
 }
 
 /** The words every game shows when a session ends, or undefined with an SDK that has none. */
-export function sessionEndedWords(): Readonly<Record<'saved' | 'device', string>> | undefined {
+export function sessionEndedWords(): SessionEndedWords | undefined {
   return (sdk as unknown as SdkModule).SESSION_ENDED_TEXT;
 }
 

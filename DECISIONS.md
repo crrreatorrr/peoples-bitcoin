@@ -1783,17 +1783,26 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
 - **No import (owner decided).** Online characters live on the world server, and an offline save can be
   edited, so signing in moves nothing. The first time an account signs in from the game on a device with
   an offline save, the main menu says once: "Your offline game stays on this device. Your online
-  character starts fresh." It is not said to a player who came from the plaza, nor to a guest who made an
-  account: a guest keeps the player id, and with it the character.
+  character has its own progress." It is not said to a player who came from the plaza, nor to a guest
+  who made an account: a guest keeps the player id, and with it the character. The hub's contract has
+  "starts fresh" there, which is wrong for an account that played on another computer: this page cannot
+  tell, and that player must not think the character is gone.
 - **Where Sign in is:** the main menu, the Settings tab and the disconnect screen. A guest sees Create
   account. The game menu's plaques are unchanged, and the test world (`?net=loopback`) offers no sign-in.
-- **Leaving to sign in:** offline the game is saved first, and only one that cannot be saved asks. An
-  online world keeps the character, so it is simply left.
+- **Leaving to sign in:** every button calls `HubAccount.signIn()`, which knows the game under way.
+  Offline the game is saved first, and only one that cannot be saved asks. An online world keeps the
+  character, so it is simply left. In the main menu there is nothing to save.
+- **Back from the sign-in page:** the browser can show the page again as it was left, without loading
+  it. It then loads again, because the SDK looks only at the start at how a visit began.
+- **A refusal of the world counts as the end of the session** (a join, the list of worlds, the
+  disconnect screen), also before the SDK knows: the text tells the player to sign in, so the button
+  must be there.
 - **`beginVisit` is the first line of `boot()`** (a test checks it). After a sign-in it puts back the
   query and fragment the player left; anything that reads the address before it gets the hub's.
 - **A session that ends never stops play.** One line in the chat, and Sign in appears. The words are the
   SDK's, chosen in `sessionEndedText` alone: an online character is always "saved", because the world
-  server keeps it even after a sign-out; practice after a sign-out is "on this device".
+  server keeps it even after a sign-out; practice after a sign-out is "on this device". A page loaded
+  after the sign-out (`atLoad`) has a third text, as what is played there belongs to no account.
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
 - **An exchange keeps its key for as long as the SDK holds it.** The SDK sends some refused exchanges

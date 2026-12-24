@@ -14,7 +14,7 @@ import {
   UI,
 } from './config/balance';
 import { hubVisitStarting } from '@metaverse/hub-sdk';
-import { HubAccount, sessionEndedText } from './hub/account';
+import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
 import { GavelNews } from './hub/gavel';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
@@ -93,7 +93,7 @@ import { LocalDriver, type GameDriver } from './game/driver';
 import { LowHpWatch } from './game/hudFeedback';
 import { PauseClock } from './game/pause';
 import { applyGodmode, browserStorage, godmodeEnabled } from './game/godmode';
-import { chooseOnline, type OnlineSession } from './game/online';
+import { accountFor, chooseOnline, type OnlineSession } from './game/online';
 import type { ChatOut } from './net/protocol';
 import type { RemoteActor } from './net/replica';
 import { FriendsPanel } from './ui/friends';
@@ -236,16 +236,16 @@ async function boot(): Promise<void> {
   });
 
   // The test world runs in this page and has no account, so it offers no sign-in.
-  const account = choiceFromUrl(location.href) === null ? new HubAccount(bridge) : null;
-  /** The Sign in / Create account button; `run` first saves the game or leaves the world. */
-  const accountButton = (run: () => void, over = false): AccountButton | undefined =>
-    account
-      ? {
-          label: () => account.label(over),
-          onChange: (listener) => account.onChange(listener),
-          run,
-        }
-      : undefined;
+  const account = accountFor(bridge, location.href);
+  account?.reloadOnReturn(window);
+  /** Sign in or Create account, the same in every menu. */
+  const accountButton: AccountButton | undefined = account
+    ? {
+        label: () => account.label(),
+        onChange: (listener) => account.onChange(listener),
+        run: () => account.signIn(),
+      }
+    : undefined;
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -255,9 +255,10 @@ async function boot(): Promise<void> {
     settings: () => exchangeSettings.open('Exchange floor'),
     hub: () => bridge.exit('exit_to_hub'),
     controls: openControls,
-    account: accountButton(() => account?.signIn()),
+    account: accountButton,
     greeting: () => account?.greeting(visit, browserStorage()),
     onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
+    refused: (err) => account?.refused(err),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -725,10 +726,11 @@ async function boot(): Promise<void> {
     });
     online.kicked.add((reason) => {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
+      account?.refused(new Error(reason));
       showKick(reason, {
         hub: () => bridge.exit('exit_to_hub'),
         controls: openControls,
-        account: accountButton(() => account?.signIn(), reason === 'session_expired'),
+        account: accountButton,
       });
     });
   }
@@ -840,7 +842,7 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
-              account: accountButton(leaveToSignIn),
+              account: accountButton,
               graphics,
               restoreSave: oldSave
                 ? () => {
@@ -904,17 +906,6 @@ async function boot(): Promise<void> {
     requestMainMenu(sessionStore());
     location.reload();
   }
-  /** Sign in: leave the world, or save; ask first only when this game could not be saved. */
-  function leaveToSignIn(): void {
-    if (online) {
-      online.dispose();
-      account?.signIn();
-      return;
-    }
-    // Frozen: another tab plays and saves this game, so nothing is lost here.
-    const saved = frozen || persist();
-    pauseMenu.leaveVia(() => account?.signIn(), saved ? null : UNSAVED_SIGN_IN);
-  }
   const worldSeal = session ? 'World ' + session.world + ' · Live' : 'Offline · Paused';
   const testWorld = online !== null && choiceFromUrl(location.href) !== null;
   const pauseMenu = new PauseMenu({
@@ -932,6 +923,13 @@ async function boot(): Promise<void> {
     hub: () => leaveFor('hub'),
     controls: openControls,
   });
+  if (account)
+    account.playing = {
+      leaveWorld: online && (() => online.dispose()),
+      takenOver: () => frozen,
+      save: persist,
+      ask: (run, question) => pauseMenu.leaveVia(run, question),
+    };
   const menuOrb = document.createElement('button');
   menuOrb.className = 'orb orb-menu';
   menuOrb.title = 'Menu (Esc)';
@@ -1823,8 +1821,6 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
 
 const UNSAVED_VISIT =
   'The hub did not answer, so this game is not being saved. Return to the hub to play your own save.';
-
-const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
 
 const OLD_SAVE = 'An older save with more progress was found. Settings can restore it.';
 

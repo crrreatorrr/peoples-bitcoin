@@ -34,7 +34,7 @@ export function leastFull(worlds: WorldInfo[], sim: string): WorldInfo | null {
 }
 
 const PITS = 3;
-type FloorActions = StandardActions & { settings(): void };
+type FloorActions = StandardActions & { settings(): void; refused?(err: unknown): void };
 
 /** Each group of three directory entries occupies the three pits painted on the exchange floor. */
 export class WorldSelect {
@@ -60,7 +60,7 @@ export class WorldSelect {
   constructor(
     private readonly list: (() => Promise<WorldInfo[]>) | null,
     private readonly sim: string,
-    menu?: FloorActions,
+    private readonly menu?: FloorActions,
   ) {
     this.root.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') containTab(this.root, e);
@@ -210,6 +210,7 @@ export class WorldSelect {
         ? sessionEndedText('world')
         : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').';
       this.setStatus(message && message !== problem ? `${message} ${problem}` : problem);
+      this.menu?.refused?.(err);
     }
     this.loading = false;
     this.paint();

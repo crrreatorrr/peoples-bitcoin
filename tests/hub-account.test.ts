@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
-import { chooseOnline, type MainMenuOptions } from '../src/game/online';
+import { accountFor, chooseOnline, type MainMenuOptions } from '../src/game/online';
 import { HubAccount, OFFLINE_STAYS, sessionEndedText, sessionIsOver } from '../src/hub/account';
 import { absoluteHubUrl, createGameHub, HubBridge } from '../src/hub/bridge';
 import type { SessionState } from '../src/hub/sdkNext';
@@ -20,7 +20,11 @@ import { content } from './helpers';
 
 const doubles = vi.hoisted(() => ({
   env: null as { assign(url: string): void } | null,
-  words: { saved: 'ENDED, SAVED', device: 'ENDED, ON THIS DEVICE' },
+  words: {
+    saved: 'ENDED, SAVED',
+    device: 'ENDED, ON THIS DEVICE',
+    loaded: 'SIGNED OUT BEFORE' as string | undefined,
+  },
   worlds: async (): Promise<unknown[]> => [],
   join: async (): Promise<void> => undefined,
 }));
@@ -58,6 +62,13 @@ const ended = (reason: 'expired' | 'superseded' | 'closed' | 'signed_out'): Sess
   reason,
   savesContinue: reason !== 'signed_out',
 });
+/** The player signed out on the hub before this page was loaded. */
+const signedOutBefore: SessionState = {
+  status: 'ended',
+  reason: 'signed_out',
+  savesContinue: false,
+  atLoad: true,
+};
 
 /** A hub session of `alice`, or none, on an SDK that can sign in. */
 function fakeHub(opts: { state?: SessionState; guest?: boolean; hold?: boolean } = {}) {
@@ -163,7 +174,15 @@ describe('the account button', () => {
   it('says Sign in when the world ended the session before the SDK knows', async () => {
     const hub = fakeHub();
     await hub.bridge.init();
-    expect(hub.account.label(true)).toBe('Sign in');
+    let changes = 0;
+    hub.account.onChange(() => changes++);
+    await settle();
+    changes = 0;
+    hub.account.refused(new Error('match_rejected:world_full'));
+    expect([hub.account.label(), changes]).toEqual([null, 0]);
+    // A join refused for that reason, or the reason the world gave when it dropped the player.
+    hub.account.refused(new Error('session_expired'));
+    expect([hub.account.label(), changes]).toEqual(['Sign in', 1]);
   });
 
   it('is not there with an SDK that cannot sign in', async () => {
@@ -171,7 +190,8 @@ describe('the account button', () => {
     delete hub.bridge.sdk.signIn;
     await hub.bridge.init();
     expect(hub.account.label()).toBeNull();
-    expect(hub.account.label(true)).toBeNull();
+    hub.account.refused(new Error('session_expired'));
+    expect(hub.account.label()).toBeNull();
   });
 
   it('hears of a slow answer and of an ending', async () => {
@@ -195,6 +215,91 @@ describe('the account button', () => {
   });
 });
 
+describe('what signing in does first', () => {
+  /** A game under way, and what happened in it, in order. */
+  function playing(how: { online?: boolean; saved?: boolean; takenOver?: boolean }) {
+    const hub = fakeHub();
+    const log: string[] = [];
+    let yes = () => {};
+    hub.bridge.sdk.signIn = () => void log.push('sign in');
+    hub.account.playing = {
+      leaveWorld: how.online ? () => void log.push('leave the world') : null,
+      takenOver: () => how.takenOver === true,
+      save: () => {
+        log.push('save');
+        return how.saved === true;
+      },
+      ask: (run, question) => {
+        if (!question) return run();
+        log.push(question);
+        yes = run;
+      },
+    };
+    hub.account.signIn();
+    return { log, yes: () => yes() };
+  }
+
+  it('leaves an online world, which keeps the character', () => {
+    expect(playing({ online: true }).log).toEqual(['leave the world', 'sign in']);
+  });
+
+  it('saves the offline game', () => {
+    expect(playing({ saved: true }).log).toEqual(['save', 'sign in']);
+  });
+
+  it('asks when the offline game cannot be saved, and goes only after a yes', () => {
+    const { log, yes } = playing({ saved: false });
+    expect(log).toEqual(['save', 'This game is not being saved. Sign in and lose it?']);
+    yes();
+    expect(log.at(-1)).toBe('sign in');
+  });
+
+  it('neither saves nor asks when another tab has taken the game over', () => {
+    expect(playing({ takenOver: true, saved: false }).log).toEqual(['sign in']);
+  });
+
+  it('is not there in the test world, which has no account', () => {
+    const { bridge } = fakeHub();
+    const page = 'https://play.hub.test/peoples-bitcoin/';
+    expect(accountFor(bridge, `${page}?net=loopback&bots=3`)).toBeNull();
+    expect(accountFor(bridge, `${page}?audiolog=1`)).toBeInstanceOf(HubAccount);
+  });
+});
+
+describe('Back from the sign-in page', () => {
+  /** The browser shows a page again; `persisted`: from its memory, as it was left. */
+  function page(hub: ReturnType<typeof fakeHub>) {
+    const target = new EventTarget();
+    let loads = 0;
+    const win = { location: { reload: () => loads++ } };
+    hub.account.reloadOnReturn(Object.assign(target, win) as unknown as Window);
+    return {
+      show: (persisted: boolean) =>
+        target.dispatchEvent(Object.assign(new Event('pageshow'), { persisted })),
+      loads: () => loads,
+    };
+  }
+
+  it('loads the page again, so that the SDK sees how this visit began', () => {
+    const hub = fakeHub();
+    const { show, loads } = page(hub);
+    hub.account.signIn();
+    show(true);
+    expect(loads()).toBe(1);
+  });
+
+  it('leaves a page alone that did not go to the sign-in, or that was loaded anew', () => {
+    const stayed = page(fakeHub());
+    stayed.show(true);
+    expect(stayed.loads()).toBe(0);
+    const hub = fakeHub();
+    const fresh = page(hub);
+    hub.account.signIn();
+    fresh.show(false);
+    expect(fresh.loads()).toBe(0);
+  });
+});
+
 describe('the words when a session ends', () => {
   it('says an online character is saved, however the session ended', () => {
     for (const reason of ['expired', 'superseded', 'closed', 'signed_out'] as const)
@@ -207,6 +312,14 @@ describe('the words when a session ends', () => {
     expect(sessionEndedText('practice', ended('superseded'))).toBe(doubles.words.saved);
     expect(sessionEndedText('practice', ended('closed'))).toBe(doubles.words.saved);
     expect(sessionEndedText('practice', ended('signed_out'))).toBe(doubles.words.device);
+  });
+
+  it('says after a sign-out before the page loaded what this page can still promise', () => {
+    expect(sessionEndedText('world', signedOutBefore)).toBe(doubles.words.loaded);
+    expect(sessionEndedText('practice', signedOutBefore)).toBe(doubles.words.loaded);
+    // Any other ending before the load still saves to the account.
+    const expired = { ...ended('expired'), atLoad: true } as SessionState;
+    expect(sessionEndedText('practice', expired)).toBe(doubles.words.saved);
   });
 
   it('tells the game once per ending, and not of one it started with', async () => {
@@ -274,6 +387,17 @@ describe('what the main menu says first', () => {
     const { bridge, account } = fakeHub({ state: ended('expired') });
     await bridge.init();
     expect(account.greeting('resume', memory())).toBe(doubles.words.saved);
+    const out = fakeHub({ state: signedOutBefore });
+    await out.bridge.init();
+    expect(out.account.greeting('resume', memory())).toBe(doubles.words.loaded);
+  });
+
+  it('promises no fresh character: the account may have one from another computer', async () => {
+    const { bridge, account } = fakeHub();
+    await bridge.init();
+    const said = account.greeting('signed_in', memory({ [SAVE]: old }));
+    expect(said).toMatch(/^Your offline game stays on this device\./);
+    expect(said).not.toMatch(/fresh|new/i);
   });
 
   it('survives blocked storage', async () => {
@@ -315,6 +439,7 @@ describe('the main menu', () => {
       },
       greeting: () => hub.account.greeting('signed_in', store),
       onEnded: (say) => hub.account.onEnded(() => say(sessionEndedText('world'))),
+      refused: (err) => hub.account.refused(err),
     };
     return chooseOnline(content(), hub.bridge, () => 0, menu);
   }
@@ -331,11 +456,11 @@ describe('the main menu', () => {
   });
 
   it('says without a session that it had ended: signed out on the hub meanwhile', async () => {
-    const hub = fakeHub({ state: ended('signed_out') });
+    const hub = fakeHub({ state: signedOutBefore });
     void open(hub);
     await settle();
     expect(hub.bridge.mode).toBe('standalone');
-    expect(status()).toBe(doubles.words.saved);
+    expect(status()).toBe(doubles.words.loaded);
     expect(button('Sign in')).toBeTruthy();
   });
 
@@ -353,9 +478,23 @@ describe('the main menu', () => {
     };
     void open(fakeHub());
     await settle();
+    expect(button('Sign in')).toBeUndefined();
     button('Join world 1')!.fire('click');
     await settle();
     expect(status()).toBe(doubles.words.saved);
+    expect(button('Sign in')).toBeTruthy(); // which that sentence tells the player to do
+  });
+
+  it('offers no Sign in after a refusal that signing in does not cure', async () => {
+    doubles.join = async () => {
+      throw new HubSdkError('match_rejected:world_full', 'world_full');
+    };
+    void open(fakeHub());
+    await settle();
+    button('Join world 1')!.fire('click');
+    await settle();
+    expect(status()).toMatch(/full/);
+    expect(button('Sign in')).toBeUndefined();
   });
 
   it('says so when the list of worlds needs a session that is over', async () => {
@@ -365,6 +504,7 @@ describe('the main menu', () => {
     void open(fakeHub());
     await settle();
     expect(status()).toBe(doubles.words.saved);
+    expect(button('Sign in')).toBeTruthy();
   });
 
   it('keeps that sentence when the worlds cannot be listed: it comes only once', async () => {
@@ -445,6 +585,19 @@ describe('the wiring in main.ts', () => {
     expect(begin).toBeLessThan(boot.indexOf('location.'));
     expect(begin).toBeLessThan(boot.indexOf('hubVisitStarting('));
     expect(begin).toBeLessThan(boot.indexOf('new HubBridge('));
+  });
+
+  it('watches for the way back from the sign-in before the main menu can start one', () => {
+    const watch = boot.indexOf('account?.reloadOnReturn(window)');
+    expect(watch).toBeGreaterThan(0);
+    expect(watch).toBeLessThan(boot.indexOf('chooseOnline('));
+  });
+
+  it('leaves for the sign-in through HubAccount alone, which knows the game under way', () => {
+    expect(main).not.toMatch(/sdk\.signIn/);
+    expect(main.match(/account\.playing = /g)).toHaveLength(1);
+    // Whether to ask goes by what really happened to the save.
+    expect(main).toMatch(/takenOver: \(\) => frozen,\s+save: persist,/);
   });
 
   it('keeps no second copy of the words for an ended session', () => {

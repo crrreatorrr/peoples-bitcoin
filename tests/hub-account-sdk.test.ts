@@ -247,14 +247,24 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       hub.advance(3 * HOUR); // Past the access token, so that the page has to ask for a new one.
       const reloaded = await load(at.page.reload());
       expect(reloaded.bridge.sessionState()).toMatchObject({ reason: 'signed_out' });
-      expect(reloaded.greeting).toBe(words().saved);
+      // 0.17.0 has words of its own for this; its preview had not yet.
+      const { loaded, saved, device } = words();
+      expect(reloaded.greeting).toBe(loaded ?? saved);
       expect(reloaded.account.label()).toBe('Sign in');
       const state = reloaded.bridge.sessionState();
-      expect(sessionEndedText('practice', state)).toBe(words().device);
+      expect(sessionEndedText('practice', state)).toBe(loaded ?? device);
       // The next load starts over, as without a hub.
       const later = await load(reloaded.page.reload());
       expect(later.greeting).toBeUndefined();
       expect(later.owner).toEqual({ kind: 'device' });
+    });
+
+    it('keeps practice on this device after a sign-out on the open page', async () => {
+      const { said } = await endedBy(async () => {
+        await hub.plaza('alice').rpc('account.sign_out');
+        hub.advance(3 * HOUR);
+      });
+      expect(said).toEqual([['signed_out', words().saved, words().device]]);
     });
 
     it('is told in the main menu after a reload, and a new sign-in ends it', async () => {
