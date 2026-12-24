@@ -2,8 +2,8 @@
 
 ## Unreleased — Block and Report (2026-12-24)
 
-Shows once hub-sdk 0.17.0 is vendored and the hub has friends switched on; until then, and in the test
-world, players have Ignore as before. No sim change.
+Shows once the hub has friends switched on; until then, and in the test world, players have Ignore as
+before. No sim change.
 
 - **Block** stands in place of Ignore on another player, and is also on their chat lines. The game asks
   once: "Block X in every game? You can undo it in the plaza." The world does the rest, and the chat says

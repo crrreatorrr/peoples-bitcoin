@@ -30,16 +30,13 @@ import type { Listeners } from '../src/net/transport';
 import { OnlineDriver } from '../src/game/onlineDriver';
 import { content } from './helpers';
 
-/** The SDK's `socialFromSdk`: missing, as in 0.16.1, unless a test puts one here. */
-const social = vi.hoisted(() => ({ from: undefined as ((sdk: unknown) => unknown) | undefined }));
+/** The SDK's `socialFromSdk`, as a test wants it. Null: the page has no session. */
+const social = vi.hoisted(() => ({ from: (): unknown => null }));
 vi.mock('@metaverse/hub-sdk', async (original) => {
   const real = await original<typeof import('@metaverse/hub-sdk')>();
   return {
     ...real,
-    SESSION_ENDED_TEXT: { saved: 'ENDED, SAVED', device: 'ENDED, ON THIS DEVICE' },
-    get socialFromSdk() {
-      return social.from;
-    },
+    socialFromSdk: () => social.from(),
   };
 });
 
@@ -83,7 +80,7 @@ describe('the hub side', () => {
     features = ['friends.v1'];
     social.from = () => client;
   });
-  afterEach(() => (social.from = undefined));
+  afterEach(() => (social.from = () => null));
 
   it('starts the heartbeat with the session, once, and stops it when the session ends', () => {
     const hub = page();
@@ -108,7 +105,6 @@ describe('the hub side', () => {
 
   it.each([
     ['a hub without friends, or with the switch off', () => (features = ['identity.v1'])],
-    ['an SDK without them (0.16.1)', () => (social.from = undefined)],
     ['a page without a session', () => (social.from = () => null)],
   ])('is off with %s', async (_name, prepare) => {
     prepare();
@@ -137,7 +133,6 @@ describe('the hub side', () => {
   it('puts every refusal in plain words, never a code', () => {
     const now = 1_800_000_000_000;
     const at = (ms: number) => ({ retryAt: now + ms });
-    // 0.16.1 has the same class, so the words of a wait can be tested on it.
     const said = (code: string, details?: Record<string, unknown>) =>
       refusalText(refusal(code, details), now);
     expect(said('rate_limited', at(20_000))).toBe('Not so fast. Try again in 20 seconds.');

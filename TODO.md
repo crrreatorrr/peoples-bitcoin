@@ -26,7 +26,7 @@
 - [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
 - [ ] Look at the Hub items window on the live hub
 - [x] Block and Report on players and their chat lines, and the player's friends in the plaza see them here
-      (2026-12-24; shows once hub-sdk 0.17.0 is vendored and the hub has friends switched on)
+      (2026-12-24; shows once the hub has friends switched on)
 - [ ] **Before players see the Report button, a person has to** (it comes with Block, by the same switch):
   - [ ] name who reads the reports, how often, and what they may do about one. Somebody has to read them:
         the hub stores a report and tells nobody that it is there

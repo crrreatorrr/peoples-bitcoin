@@ -1882,9 +1882,9 @@ Friends, blocks and reports belong to the hub and count in every game (hub-sdk 0
 sim, the host, the protocol and the save are not touched.
 
 - **All or nothing by one question.** `src/hub/social.ts` asks the SDK once a session is live. Without the
-  feature (0.16.1, the test world, the switch off) there is no new row, window, call or word, and players
-  have Ignore. Once it is on it stays on for the page: the world goes by the hub too, so what a block does
-  there does not change when this page's session ends.
+  feature (an older hub, the test world, the switch off) there is no new row, window, call or word, and
+  players have Ignore. Once it is on it stays on for the page: the world goes by the hub too, so what a
+  block does there does not change when this page's session ends.
 - **A block is the ignore message of before.** The world makes it a block in every game. It has no message
   of its own for "done", only the longer list. When it sends words, the page leaves it to them. Blocks go one
   at a time, or an answer could be taken for another player's.

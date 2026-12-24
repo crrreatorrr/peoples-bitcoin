@@ -1,18 +1,18 @@
 /**
- * The hub's friends, blocks and reports, as far as this game uses them (hub SDK 0.17.0): friends
- * in the plaza see that the player is here, and a player can be blocked and reported. The vendored
- * 0.16.1 has none of it, so everything is read by name and checked, and nothing of it shows
- * without `supports('friends.v1')`. Once 0.17.0 is vendored, the SDK's own types replace these.
- *
- * Read the module as `sdk.name` only: passing the namespace around would keep all of it in the build.
+ * The hub's friends, blocks and reports, as far as this game uses them: friends in the plaza see
+ * that the player is here, and a player can be blocked and reported. Nothing of it shows without
+ * `supports('friends.v1')`.
  */
-import * as sdk from '@metaverse/hub-sdk';
-import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
+import {
+  HubSdkError,
+  socialFromSdk,
+  type HubSocial as SocialClient,
+  type ReportReason,
+} from '@metaverse/hub-sdk';
 import { sessionEndedText, sessionIsOver } from './account';
 import { errorCode, type HubBridge } from './bridge';
 
-export type ReportReason =
-  'harassment' | 'hate' | 'sexual' | 'spam' | 'cheating' | 'name' | 'other';
+export type { ReportReason };
 
 /** The hub's reasons, in the plaza's words and order (its apps/hub/src/social/texts.ts). */
 export const REPORT_REASONS: readonly (readonly [reason: ReportReason, label: string])[] = [
@@ -35,31 +35,11 @@ export interface Report {
   channelId: string;
 }
 
-/** What this game uses of the SDK's `HubSocial`. */
-interface SocialClient {
-  /** The heartbeat: friends in the plaza see this game. */
-  start(): void;
-  stop(): void;
-  report(input: Report): Promise<void>;
-  readonly friends: { block(userId: string): Promise<unknown> };
-}
-
-interface SdkModule {
-  socialFromSdk?(sdk: HubSdk): SocialClient | null;
-}
-
-type Bridge = Pick<HubBridge, 'sessionState'> & {
-  sdk: HubSdk & {
-    supports?(feature: string): boolean;
-    onSessionState?(listener: () => void): () => void;
-  };
-};
-
 export class HubSocial {
   private client: SocialClient | null = null;
   private beating = false;
 
-  constructor(private readonly bridge: Bridge) {}
+  constructor(private readonly bridge: Pick<HubBridge, 'sdk' | 'sessionState'>) {}
 
   /**
    * Keeps up with the hub session: the heartbeat runs while it is live, and ends with it. Call it
@@ -91,7 +71,7 @@ export class HubSocial {
   private update(): void {
     const live = this.bridge.sessionState().status === 'live';
     if (live && !this.client && this.bridge.sdk.supports?.('friends.v1') === true)
-      this.client = (sdk as unknown as SdkModule).socialFromSdk?.(this.bridge.sdk) ?? null;
+      this.client = socialFromSdk(this.bridge.sdk);
     if (!this.client || live === this.beating) return;
     this.beating = live;
     if (live) this.client.start();

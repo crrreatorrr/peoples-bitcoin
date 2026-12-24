@@ -1,49 +1,21 @@
 /**
- * Block and Report on the real hub SDK, against the mock hub that comes with 0.17.0. The vendored
- * 0.16.1 has no such mock, so these skip themselves until 0.17.0 is vendored; block-report.test.ts
- * covers the same on doubles meanwhile.
+ * Block and Report on the real hub SDK, against its mock hub. What the world answers, and every
+ * refusal in words: block-report.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as sdkModule from '@metaverse/hub-sdk';
-import { createHubSdk, HubSdkError, type HubSdkEnv } from '@metaverse/hub-sdk';
-import * as mockEntry from '@metaverse/hub-sdk/mock';
+import { createHubSdk, HubSdkError, type HubFeature } from '@metaverse/hub-sdk';
+import { createMockHub, type MockHub } from '@metaverse/hub-sdk/mock';
 import { BlockReport, REPORT_UNANSWERED, type Line, type Sent } from '../src/game/blockReport';
 import { sessionEndedText } from '../src/hub/account';
 import { HUB_GAME_ID, HubBridge } from '../src/hub/bridge';
 import { HubSocial, type ReportReason } from '../src/hub/social';
-
-/** What these tests use of the SDK's mock (createMockHub, 0.17.0). */
-interface Friend {
-  userId: string;
-  state: number;
-  place?: { where: string };
-}
-interface MockHub {
-  player(id?: string): { id: string; guest: boolean; befriend(other: string): void };
-  enter(game: string, opts?: { player?: string }): Promise<string>;
-  page(game: string, opts?: { hash?: string }): { env: HubSdkEnv };
-  plaza(playerId?: string): { social: { friends: { list(): Promise<Friend[]> } } };
-  fail(rpc: string, how: string | { error: string; [detail: string]: unknown }): void;
-  network(state: 'up' | 'offline' | 'lost_answer'): void;
-  calls(rpc?: string): readonly { userId: string; body: Record<string, unknown> }[];
-  now(): number;
-  advance(ms: number): void;
-}
-const { createMockHub } = mockEntry as unknown as {
-  createMockHub?: (options?: object) => MockHub;
-};
 
 const BOB = { userId: 'bob', name: 'Bob' };
 const BEAT_MS = 45_000;
 const HOUR = 3_600_000;
 const NOT_SENT = 'The report was not sent.';
 
-it('the vendored SDK and what the game takes from it come together', () => {
-  // With 0.16.1 neither is there, and nothing new shows in the game.
-  expect('socialFromSdk' in sdkModule).toBe(createMockHub !== undefined);
-});
-
-describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
+describe('on the real SDK and its mock hub', () => {
   let hub: MockHub;
 
   /** The game's page after `init`, and a report window whose answers are kept. */
@@ -86,7 +58,7 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    hub = createMockHub!({ HubSdkError });
+    hub = createMockHub({ HubSdkError });
     hub.player('bob');
     hub.player('ann').befriend(hub.player().id);
   });
@@ -139,8 +111,8 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
   });
 
   it('is off, and asks for nothing, with the switch off or on an older hub', async () => {
-    for (const features of [['identity.v1', 'items.v1'], []]) {
-      hub = createMockHub!({ HubSdkError, features });
+    for (const features of [['identity.v1', 'items.v1'], []] as HubFeature[][]) {
+      hub = createMockHub({ HubSdkError, features });
       const { social } = await load();
       await vi.advanceTimersByTimeAsync(3 * BEAT_MS);
       expect(social.on).toBe(false);

@@ -258,7 +258,7 @@ async function boot(): Promise<void> {
     content,
     signIn: accountButton?.run,
   });
-  // The hub's friends, blocks and reports: only with hub SDK 0.17.0, and never in the test world.
+  // The hub's friends, blocks and reports: only where the hub has them, and never in the test world.
   const social = account ? new HubSocial(bridge) : null;
   social?.follow();
 
