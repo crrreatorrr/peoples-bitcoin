@@ -91,11 +91,11 @@ describe('scripts/pb-bots.mjs', () => {
     globalThis.fetch = stop;
     globalThis.WebSocket = class { constructor(url) { stop(url); } };
   `)}`;
-  const run = (vars: Record<string, string>) => {
+  const run = (vars: Record<string, string>, network = noNetwork) => {
     const clean = { ...env };
     delete clean.NAKAMA_URL;
     delete clean.TEST_SERVER;
-    return spawnSync('node', ['--import', noNetwork, 'scripts/pb-bots.mjs'], {
+    return spawnSync('node', ['--import', network, 'scripts/pb-bots.mjs'], {
       encoding: 'utf8',
       env: { ...clean, NAKAMA_SERVER_KEY: 'made-up-key', BOTS: '1', SECONDS: '1', ...vars },
     });
@@ -125,6 +125,119 @@ describe('scripts/pb-bots.mjs', () => {
     const { status, stdout } = run(vars);
     expect(stdout.trim()).toBe(`REQUEST ${base}/v2/account/authenticate/device?create=true manual`);
     expect(status).toBe(7);
+  });
+
+  /** What the server sends one bot, as Nakama words it: after its join, and after its HELLO. */
+  interface Answers {
+    join?: object[];
+    hello?: object[];
+    /** The connection is gone after that, without a word. */
+    drop?: boolean;
+  }
+  const data = (op: number, body: object) => ({
+    match_data: { match_id: 'm1', op_code: String(op), data: btoa(JSON.stringify(body)) },
+  });
+  const left = { match_presence_event: { match_id: 'm1', leaves: [{ session_id: 'mine' }] } };
+  const someoneLeft = { match_presence_event: { match_id: 'm1', leaves: [{ session_id: 'x' }] } };
+  const joined = { cid: '1', match: { match_id: 'm1', self: { session_id: 'mine' } } };
+  const welcome = data(101, { tick: 1 });
+  const picture = data(102, { tick: 2 });
+  const kick = (reason: string) => data(107, { reason });
+  const plays: Answers = { join: [joined, welcome], hello: [picture, someoneLeft] };
+  const refused = (code: number, message?: string): Answers => ({
+    join: [{ cid: '1', error: { code, message } }],
+  });
+
+  /** Runs the script against a pretend server, fifty times faster than the clock. */
+  const load = (bots: Answers[]) => {
+    const server = `data:text/javascript,${encodeURIComponent(`
+      const bots = ${JSON.stringify(bots)};
+      const wait = setTimeout;
+      globalThis.setTimeout = (run, ms) => wait(run, ms / 50);
+      const replies = {
+        '/v2/account/authenticate/device': { token: 'hub' },
+        '/v2/rpc/portal.enter': { ticket: 'ticket' },
+        '/v2/account/authenticate/custom': { token: 'game' },
+        '/v2/rpc/pb.worlds': { sim: 'abc', worlds: [{ world: 1, matchId: 'm1' }] },
+      };
+      globalThis.fetch = async (url) => Response.json(replies[new URL(url).pathname]);
+      globalThis.WebSocket = class {
+        static OPEN = 1;
+        readyState = 1;
+        bot = bots.shift();
+        constructor() { queueMicrotask(() => this.onopen()); }
+        send(text) {
+          const { match_join, match_data_send } = JSON.parse(text);
+          const step = match_join ? 'join' : match_data_send.op_code === '1' ? 'hello' : '';
+          for (const answer of this.bot[step] ?? []) this.onmessage({ data: JSON.stringify(answer) });
+          if (step === 'hello' && this.bot.drop) this.readyState = 3;
+        }
+        close() {}
+      };
+    `)}`;
+    const vars = { BOTS: String(bots.length), SECONDS: '0.05' };
+    const { status, stdout, stderr } = run(vars, server);
+    expect(stderr).toBe('');
+    return { status, last: stdout.trim().split('\n').at(-1) };
+  };
+
+  it('ends well when every bot got into the world and stayed', () => {
+    const { status, last } = load([plays, plays]);
+    expect(last).toMatch(
+      /^2\/2 got into world 1, 0 refused, 0 kicked, 0 lost the connection, 2 still connected, [\d.]+ KB\/s per client$/,
+    );
+    expect(status).toBe(0);
+  });
+
+  it('does not count refused bots as connected, and says why each was refused', () => {
+    const { status, last } = load([
+      refused(5, 'world_full'),
+      plays,
+      refused(5, 'world_full'),
+      refused(4, 'Match not found'),
+      refused(3),
+      // The join was accepted, but the world never made it a player.
+      { join: [joined, kick('load_failed'), left] },
+      { join: [joined, welcome], hello: [kick('sim_mismatch'), left] },
+      { join: [joined, welcome] },
+      {},
+    ]);
+    expect(last).toContain(
+      '1/9 got into world 1, 8 refused (2 world_full, 1 Match not found, 1 error 3, ' +
+        '1 load_failed, 1 sim_mismatch, 2 no answer), 0 kicked, 0 lost the connection, 1 still connected, ',
+    );
+    expect(status).toBe(1);
+  });
+
+  it('ends with an error when a bot was kicked, with or without a word from the world', () => {
+    const { status, last } = load([
+      plays,
+      { join: [joined, welcome], hello: [picture, kick('flood'), left] },
+      { join: [joined, welcome], hello: [picture, left] },
+    ]);
+    expect(last).toContain(
+      '3/3 got into world 1, 0 refused, 2 kicked (1 flood, 1 no reason given), ' +
+        '0 lost the connection, 1 still connected, ',
+    );
+    expect(status).toBe(1);
+  });
+
+  it('ends with an error when a bot in the world lost its connection', () => {
+    const { status, last } = load([
+      plays,
+      { ...plays, drop: true },
+      // Kicked first: counted once.
+      { join: [joined, welcome], hello: [picture, kick('flood')], drop: true },
+    ]);
+    expect(last).toContain(
+      '3/3 got into world 1, 0 refused, 1 kicked (1 flood), 1 lost the connection, ' +
+        '1 still connected, ',
+    );
+    expect(status).toBe(1);
+
+    const gone = load([{ ...plays, drop: true }]);
+    expect(gone.last).toContain('0 kicked, 1 lost the connection, 0 still connected, ');
+    expect(gone.status).toBe(1);
   });
 });
 

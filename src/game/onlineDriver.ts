@@ -43,6 +43,8 @@ export class OnlineDriver implements GameDriver {
   readonly kicked = new Listeners<[string]>();
   /** Fires when WELCOME arrives (join waits on this instead of polling). */
   readonly welcomed = new Listeners<[]>();
+  /** A picture of the world came, with its tick. `replica.tick`, the one on screen, comes later. */
+  readonly pictured = new Listeners<[number]>();
   welcome: Welcome | null = null;
   /** Round trip in ms, from PING/PONG. */
   rtt: number | null = null;
@@ -151,11 +153,13 @@ export class OnlineDriver implements GameDriver {
         return;
       case OP.SNAPSHOT: {
         const snap = body as Snapshot & { ev?: SimEvent[] };
+        this.pictured.emit(snap.tick);
         this.playout.push(snap.tick, { kind: 'snapshot', body: snap }, this.clock());
         return;
       }
       case OP.DELTA: {
         const delta = body as Delta;
+        this.pictured.emit(delta.tick);
         this.playout.push(delta.tick, { kind: 'delta', body: delta }, this.clock());
         return;
       }
