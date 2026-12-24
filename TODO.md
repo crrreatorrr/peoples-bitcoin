@@ -25,6 +25,8 @@
       `sprotos.json` like `sp_champion`
 - [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
 - [ ] Look at the Hub items window on the live hub
+- [x] Friends and party trips: the heartbeat, the arrival and the card (2026-12-24)
+- [ ] Two accounts make a party trip on the live hub once its switches are on
 - [ ] More quests (DESIGN.md §12), and more to do in The World Out There beyond the ferry to Moonward
 - [ ] Moonward Academy: library and potions content (spellbooks, brewing) beyond decoration
 - [ ] Balance pass: XP rates, drop values, Terminal prices, enemy stats (all in data/balance.ts).

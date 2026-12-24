@@ -439,7 +439,9 @@ describe('the wiring in main.ts', () => {
     expect(kick).toMatch(
       /if \(party\) requestMainMenu\(sessionStore\(\)\);\s+location\.reload\(\);/,
     );
-    expect(kick).toMatch(/back: session\?\.withParty \? \(\) => location\.reload\(\) : undefined,/);
+    expect(kick).toMatch(
+      /back:\s+session\?\.withParty && bridge\.sessionState\(\)\.status === 'live'\s+\? \(\) => location\.reload\(\)/,
+    );
   });
 
   it('draws the card with every frame, also behind the game menu', () => {

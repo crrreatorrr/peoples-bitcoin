@@ -1874,3 +1874,38 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
 - **Each row is a button** that opens its details, so a controller and the arrow keys can scroll the list.
   In a `.menu-scroll` list the list's own rows come first (`nextInList`): a row scrolled out of sight
   lies behind the controls below the list, and the nearest one used to win.
+
+## Friends and party trips (2026-12-24)
+
+The page's half of the hub's party trips (metaverse-hub `docs/contracts/social-travel.md` §5.6, §5.7 and
+§7.6). A world knows nothing of parties: the hub names it, and the page joins it like any other. The sim,
+the save and the protocol are not part of this.
+
+- **One client for the page** (`PartyTrips` in `src/hub/party.ts`), with the heartbeat. It uses the
+  world's socket for news and opens none of its own. Its heartbeat ends with the hub session. The only
+  timers are the SDK's; the card is drawn with the game's frames.
+- **The arrival comes before world select, not over it.** Where the hub lists `party.v1`, world select
+  waits for the hub's first word on a trip, for a second at most, and asks for the worlds meanwhile. On
+  any other hub it comes at once and the question runs behind it.
+- **The page is in the world as soon as the world says WELCOME,** and does not wait until the party has
+  heard of it.
+- **`runPartyArrival` tells how an arrival ends, not that a seat was found.** The waiting line needs
+  that, so `PartyArrival` looks at the answers of `social.arrival` on their way, in place: the SDK knows
+  its own object.
+- **"Play alone" also tells the party** (`party.stay`). A world that lets the player in just then is left
+  again, and the next join waits for that, as both use one connection.
+- **Main menu means the worlds.** Asking for it, picking a world or offline practice, and "Play alone"
+  end the trip's lead for the hub session (in the tab's storage). Coming from the plaza again begins anew.
+- **No character screen.** The world makes the character itself (`needsCharacter` is always false), so a
+  first visit with a party needs nothing more.
+- **Refusals reach the SDK with a code** (`joinRefusal`): one without a code would count as a lost
+  connection. A world that is over or restarting is `match_ended`, so the hub is asked for the next one.
+  The player reads words, never a code. Somebody who is not in the party any more reads nothing.
+- **The card never takes the focus.** Over the world it is for a mouse or a finger. In the game menu, the
+  main menu and the disconnect screen it is the last element and drawn first, so those menus keep their
+  first button, and keys and a controller reach it as any other. It names the key that opens the menu.
+- **Busy** is a fight (3 s after the last blow as well), an open window, a dialogue, a menu on an object,
+  the feedback window, or a text line with the focus.
+- **A press in the first 0.4 s counts for nothing:** it was meant for what was there before.
+- **Go uses the game's one way to the plaza** (`leaveFor('hub')`), so the offline game is saved first. The
+  plaza finds the seat.

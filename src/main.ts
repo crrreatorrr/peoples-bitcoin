@@ -773,7 +773,10 @@ async function boot(): Promise<void> {
           location.reload();
         },
         // The trip still leads there, also when the world has restarted.
-        back: session?.withParty ? () => location.reload() : undefined,
+        back:
+          session?.withParty && bridge.sessionState().status === 'live'
+            ? () => location.reload()
+            : undefined,
         hub: () => bridge.exit('exit_to_hub'),
         controls: openControls,
         account: accountButton,

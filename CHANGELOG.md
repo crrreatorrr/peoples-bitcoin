@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Friends and party trips (2026-12-24)
+
+Works once the hub has switched friends and parties on. No sim change.
+
+- Friends in the plaza see that you are in The People's Bitcoin.
+- When you come from the plaza with your party, you all land in the same world, with no world to pick.
+  While it is made ready there is a short wait with **Play alone**. If that world is full, or your last
+  world still has you, the main menu says so. A reload leads back to the party's world until you choose
+  **Main menu**, a world or offline practice yourself.
+- When your party goes to another game, a card says where, with **Go** and **Stay here**. It waits
+  while you fight, trade, talk or type, and never takes the keyboard. With keys or a controller you find
+  it in the game menu.
+- After a lost connection there is a button back to your party's world.
+
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
 Comes with hub-sdk 0.17.0. No sim change.

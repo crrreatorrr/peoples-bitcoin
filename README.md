@@ -180,6 +180,13 @@ fresh and saved on the server (offline saves stay offline).
   Players / 100, Quick join (the least full world) and Offline practice. Offline practice never
   writes to the hub: no hub Tickets, Verse exchange, relics or leaderboard XP (the save is in this
   browser and anyone can edit it). Without a hub session, enter offline through the office or the Play offline plaque.
+- **Friends and parties** (hub-sdk 0.17.0, `src/hub/party.ts`): friends in the plaza see that you are
+  in this game. Who comes with their party skips world select and goes into its world, also after a
+  reload; "Play alone", "Main menu" or a world picked by hand ends that for the session. When the party
+  goes to another game, a card offers **Go** and **Stay here**: over the world while you are not busy,
+  and always in the game menu and the main menu. Guests, a page opened on its own and a hub without
+  friends notice nothing. The hub's switches are `social_friends`, `social_party` and
+  `party_peoples_bitcoin` (metaverse-hub `docs/social.md`).
 - **`?net=loopback`** (dev): runs a world in the page with bots (`&bots=3`, default 3), so the
   online client can be built and tried without Nakama: `npm run dev`, then
   `http://localhost:5173/play/peoples-bitcoin/?net=loopback&bots=5`. Bots walk and now and then
