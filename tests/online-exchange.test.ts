@@ -3,6 +3,7 @@ import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
 import { HubBridge } from '../src/hub/bridge';
 import { OnlineExchange } from '../src/game/onlineExchange';
 import { sessionEndedText } from '../src/hub/account';
+import { OpenExchangeStore } from '../src/hub/openExchange';
 import type { SessionState } from '../src/hub/sdkNext';
 import { ExchangeWindow } from '../src/ui/exchange';
 import { fake, fakeDom } from './domFakes';
@@ -31,6 +32,7 @@ function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
     bridge,
     (t) => said.push(t),
     () => refreshes++,
+    new OpenExchangeStore(bridge, null),
     () => `key-${++n}`,
   );
   const become = (next: SessionState) => (session = next);
@@ -240,10 +242,32 @@ describe('the exchange window when the hub session ends while it is open', () =>
       throw new HubSdkError('timeout', 'lost');
     });
     const draw = open(t);
+    const all = draw().amounts;
     await t.ex.request(50);
+    expect(draw().amounts).toEqual(all); // its button is one of them
     t.become(ENDED);
     expect(draw().amounts).toEqual(['50']);
     await t.ex.request(50);
     expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
+  });
+
+  it('asks about one that the hub did take: more than the Tickets that are left', async () => {
+    const answers = [new HubSdkError('timeout', 'lost'), { verse: 8, balance: 40, receiptId: 'r' }];
+    const t = setup(async () => {
+      const answer = answers.shift();
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    const draw = open(t);
+    await t.ex.request(80);
+    t.state.player.currencies.tickets = 40; // the world has read the wallet again
+    // Its button stays among the amounts that the wallet still covers, and after the end alone.
+    expect(draw().amounts).toEqual(['10', '20', '30', '40', '80']);
+    t.become(ENDED);
+    expect(draw().amounts).toEqual(['80']);
+    await t.ex.request(80);
+    expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
+    expect(t.said.at(-1)).toBe('You exchange 80 Tickets for 8 Verse.');
+    expect(draw().amounts).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import { hubVisitStarting } from '@metaverse/hub-sdk';
 import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
 import { GavelNews } from './hub/gavel';
+import { OpenExchangeStore } from './hub/openExchange';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
 import { beginVisit } from './hub/sdkNext';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
@@ -605,6 +606,7 @@ async function boot(): Promise<void> {
         bridge,
         (text, kind) => chat.add(text, kind),
         () => online.refreshWallet(),
+        new OpenExchangeStore(bridge, browserStorage()),
       )
     : null;
   const exchange = new ExchangeWindow(
@@ -1590,6 +1592,7 @@ async function boot(): Promise<void> {
       p.currencies.tickets,
       hub.shopStatus(),
     );
+    void onlineExchange?.resume();
     exchange.update(
       p.interface?.kind === 'exchange',
       p.currencies.tickets,

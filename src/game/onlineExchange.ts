@@ -2,7 +2,8 @@
  * Tickets → Verse in an online world. The Tickets are the server wallet the world spends from,
  * so the client asks the hub to exchange with the live session (as the Verse Exchange expects),
  * then asks the world to re-read the balance (OP.WALLET). The world never trusts the client's
- * number: it reads the hub.
+ * number: it reads the hub. An exchange that is not decided when the page closes is asked about on the
+ * next visit (src/hub/openExchange.ts).
  *
  * Sounds: `shop.exchange_complete` on success, `shop.denied` when Tickets or today's limit run
  * short, `ui.error_soft` for "pending" or a lost answer, `ui.error` for any other failure.
@@ -11,15 +12,29 @@ import { uiSound } from '../audio/uiSound';
 import { TICKETS } from '../config/balance';
 import { sessionEndedText, sessionIsOver } from '../hub/account';
 import { errorCode, NO_SESSION, type HubBridge } from '../hub/bridge';
+import type { OpenExchange, OpenExchangeStore } from '../hub/openExchange';
 import { exchangeWaits } from '../hub/sdkNext';
 import type { GameState, MessageKind } from '../sim/state';
+
+interface Pending extends OpenExchange {
+  inflight: boolean;
+  /** This browser knows it on the next visit too. */
+  kept: boolean;
+  /** It was sent before this page loaded, or by another tab, and this page has not asked about it. */
+  found: boolean;
+}
+
+/** Who wants to know: the player with this amount, with another one, or the page that has loaded. */
+type Asking = 'same' | 'other' | 'page';
 
 export class OnlineExchange {
   /**
    * The exchange in flight, or one that is not decided yet: a retry reuses its key. While one is
    * undecided no other amount starts, or both could be taken: the next request settles it first.
    */
-  private pending: { key: string; tickets: number; inflight: boolean } | null = null;
+  private pending: Pending | null = null;
+  /** This page has looked for one from an earlier visit. */
+  private looked = false;
   /** Receipts already announced: a replayed answer for one is not a second exchange. */
   private readonly announced = new Set<string>();
 
@@ -28,6 +43,7 @@ export class OnlineExchange {
     private readonly bridge: HubBridge,
     private readonly say: (text: string, kind?: MessageKind) => void,
     private readonly refreshWallet: () => void,
+    private readonly store: OpenExchangeStore,
     private readonly newKey: () => string = () => crypto.randomUUID(),
   ) {}
 
@@ -51,12 +67,35 @@ export class OnlineExchange {
 
   amounts(): number[] {
     if (!this.available() || this.isPending()) return [];
-    // The hub takes no new exchange then. One that is not confirmed can still be asked about.
-    if (this.ended() !== undefined) return this.pending ? [this.pending.tickets] : [];
+    // One that is not confirmed can always be asked about, also when it took what the wallet had.
+    const undecided = this.pending ? [this.pending.tickets] : [];
+    // The hub takes no new exchange then.
+    if (this.ended() !== undefined) return undecided;
     const cap = Math.min(TICKETS.exchangeMax, this.state.player.currencies.tickets);
     const out: number[] = [];
     for (let n = TICKETS.exchangeStep; n <= cap; n += TICKETS.exchangeStep) out.push(n);
-    return out;
+    return [...out, ...undecided.filter((n) => n > cap)];
+  }
+
+  /**
+   * Asks once, as soon as the world knows the account, about an exchange that an earlier visit left
+   * undecided: the SDK may have made it while this page loaded, and says nothing about it. Main calls
+   * this in every frame.
+   */
+  async resume(): Promise<void> {
+    if (this.looked || !this.available() || this.isPending() || this.ended() !== undefined) return;
+    this.looked = true;
+    this.find();
+    if (!this.pending?.found) return;
+    const { tickets, key } = this.pending;
+    if (await this.exchange(tickets, key, 'page'))
+      this.say(`Your earlier exchange of ${ticketsText(tickets)} did not go through.`, 'warning');
+  }
+
+  /** Takes over one that an earlier visit, or another tab, left undecided. */
+  private find(): void {
+    const open = this.pending ? null : this.store.read();
+    if (open) this.pending = { ...open, inflight: false, kept: true, found: true };
   }
 
   async request(tickets: number): Promise<void> {
@@ -72,54 +111,60 @@ export class OnlineExchange {
     }
     const amount = Math.floor(tickets / TICKETS.exchangeStep) * TICKETS.exchangeStep;
     if (amount < TICKETS.exchangeStep || amount > TICKETS.exchangeMax) return;
+    this.find();
+    const { pending } = this;
+    if (pending?.tickets === amount && !pending.found) {
+      await this.exchange(amount, pending.key); // the same one again, whatever the wallet has now
+      return;
+    }
+    // If it went through, the player picks again. If it is still unanswered, nothing else starts.
+    if (pending && !(await this.exchange(pending.tickets, pending.key, 'other'))) return;
     if (amount > this.state.player.currencies.tickets) {
       uiSound('shop.denied');
       this.say('Not enough Tickets.');
       return;
     }
-    const lost = this.pending;
-    if (lost && lost.tickets !== amount) {
-      const refused = await this.exchange(lost.tickets, lost.key, true);
-      if (!refused) return; // it went through (the player picks again), or is still unanswered
-    }
-    await this.exchange(amount, lost?.tickets === amount ? lost.key : this.newKey());
+    await this.exchange(amount, this.newKey());
   }
 
-  /** Runs one exchange; resolves true when it was an `earlier` one that is over, so another may start. */
-  private async exchange(amount: number, key: string, earlier = false): Promise<boolean> {
+  /**
+   * Runs one exchange. Resolves true when it was refused for good and nobody has been told, because
+   * it was not the one the player picked: then another may start.
+   */
+  private async exchange(tickets: number, key: string, asking: Asking = 'same'): Promise<boolean> {
     const sentBefore = this.pending?.key === key;
-    this.pending = { key, tickets: amount, inflight: true };
+    const found = this.pending?.found === true;
+    const kept = this.store.keep({ key, tickets });
+    const pending: Pending = { key, tickets, inflight: true, kept, found: false };
+    this.pending = pending;
     try {
-      const result = await this.bridge.exchange(amount, key);
-      this.pending = null;
-      if (result.verseCapLeft != null) this.state.hubSession.verseCapLeft = result.verseCapLeft;
+      const result = await this.bridge.exchange(tickets, key);
+      this.decided(key);
+      // The answer to one from an earlier visit can be days old, and so can what it says was left.
+      if (result.verseCapLeft != null && !found)
+        this.state.hubSession.verseCapLeft = result.verseCapLeft;
       if (result.receiptId) {
         if (this.announced.has(result.receiptId)) return false;
         this.announced.add(result.receiptId);
       }
-      const verse = Math.floor(amount / TICKETS.exchangeStep);
       uiSound('shop.exchange_complete');
-      const tickets = `${ticketsText(amount)} for ${verse} Verse`;
-      this.say(
-        earlier
-          ? `Your earlier exchange went through: ${tickets}. Choose again to exchange more.`
-          : `You exchange ${tickets}.`,
-        'game',
-      );
+      this.say(doneMessage(tickets, asking), 'game');
       return false;
     } catch (err) {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
       // Without a session this try was not sent, but an earlier one still waits in the SDK.
       const waits = code === NO_SESSION ? sentBefore : exchangeWaits(err);
-      this.pending = waits ? { key, tickets: amount, inflight: false } : null;
+      if (waits) pending.inflight = false;
+      else this.decided(key);
       const over = sessionIsOver(err);
-      if (earlier && !waits && !over) return true; // the new amount's own answer follows
+      if (asking !== 'same' && !waits && !over) return true;
       uiSound(waits ? 'ui.error_soft' : exchangeFailSound(code));
+      const open = waits ? pending : null;
       this.say(
         over
-          ? `${endedMessage(amount, waits, sentBefore)} ${sessionEndedText('world')}`
-          : exchangeMessage(code, amount, waits),
+          ? `${endedMessage(tickets, open, sentBefore)} ${sessionEndedText('world')}`
+          : exchangeMessage(code, tickets, open, asking),
         'warning',
       );
       return false;
@@ -127,15 +172,33 @@ export class OnlineExchange {
       this.refreshWallet();
     }
   }
+
+  private decided(key: string): void {
+    this.pending = null;
+    this.store.forget(key);
+  }
+}
+
+function doneMessage(amount: number, asking: Asking): string {
+  const verse = Math.floor(amount / TICKETS.exchangeStep);
+  const done = `${ticketsText(amount)} for ${verse} Verse`;
+  if (asking === 'same') return `You exchange ${done}.`;
+  const earlier = `Your earlier exchange went through: ${done}.`;
+  return asking === 'other' ? `${earlier} Choose again to exchange more.` : earlier;
 }
 
 /** No answer came back (hub-sdk 0.12 gives up with `timeout`): the exchange may have happened. */
 const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
 
+// `open` below: the exchange, if it is not decided. Only one that this browser has kept is asked about
+// before another starts on the next visit, so only then may the player read "never twice".
+
 /** What became of the exchange when the session was found to be over. */
-function endedMessage(amount: number, waits: boolean, sentBefore: boolean): string {
-  if (waits)
-    return `Your exchange of ${ticketsText(amount)} is not confirmed. It may still go through on your next visit, but never twice.`;
+function endedMessage(amount: number, open: Pending | null, sentBefore: boolean): string {
+  if (open) {
+    const still = `Your exchange of ${ticketsText(amount)} is not confirmed. It may still go through on your next visit`;
+    return open.kept ? `${still} in this browser, but never twice.` : `${still}.`;
+  }
   // The SDK gave up a key it had sent before: that first try may have been taken after all.
   if (sentBefore)
     return `Your exchange of ${ticketsText(amount)} was not confirmed. Your Tickets show whether it went through.`;
@@ -149,10 +212,19 @@ export function exchangeFailSound(code: string): 'shop.denied' | 'ui.error_soft'
   return 'ui.error';
 }
 
-function exchangeMessage(code: string, amount: number, waits: boolean): string {
-  if (LOST.has(code) && waits) return 'The exchange did not answer. Try again.';
-  if (waits)
-    return `Your exchange of ${ticketsText(amount)} is not confirmed yet. Try again later: it is never taken twice.`;
+function exchangeMessage(
+  code: string,
+  amount: number,
+  open: Pending | null,
+  asking: Asking,
+): string {
+  if (open && LOST.has(code) && asking === 'same') return 'The exchange did not answer. Try again.';
+  if (open) {
+    const still = `Your exchange of ${ticketsText(amount)} is not confirmed yet.`;
+    return open.kept
+      ? `${still} Try again later in this browser: it is never taken twice.`
+      : `${still} Try again before you leave this page.`;
+  }
   if (code === 'insufficient_tickets') return 'Not enough Tickets.';
   if (code.endsWith('_cap')) return 'The exchange limit for today is reached.';
   return `The exchange failed (${code}).`;

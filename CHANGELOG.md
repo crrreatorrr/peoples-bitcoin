@@ -11,7 +11,10 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
   play on. An open exchange window says it too and offers no new exchange.
 - An exchange the hub refused for now (session over, too many calls, maintenance) could be taken at the
   next visit after the game had called it untaken, or be taken twice if you pressed again. The game now
-  says that it is not confirmed, and pressing again asks about the same exchange. Also with 0.16.1.
+  says that it is not confirmed, and pressing again asks about the same exchange, also after the page was
+  loaded again. On your next visit the chat says how it ended. Also with 0.16.1.
+- An exchange that went through while its answer was lost can be asked about even when it took more
+  Tickets than you have left. Also with 0.16.1.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
 - In a world, the chat on a computer stays at its newest line from the start. It could stop a little
   above it, and then showed no new line until you scrolled down. Also with 0.16.1.

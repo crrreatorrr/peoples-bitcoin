@@ -690,6 +690,14 @@ describe('the wiring in main.ts', () => {
     expect(main).toMatch(/onlineExchange\?\.ended\(\),\s+\);/);
   });
 
+  it('keeps an undecided exchange in this browser, and asks about it before the window is drawn', () => {
+    const made = main.indexOf('new OnlineExchange(');
+    expect(main.slice(made, main.indexOf(': null;', made))).toMatch(
+      /new OpenExchangeStore\(bridge, browserStorage\(\)\),\s+\)/,
+    );
+    expect(main).toMatch(/ {4}void onlineExchange\?\.resume\(\);\s+exchange\.update\(/);
+  });
+
   it('keeps no second copy of the words for an ended session', () => {
     const copies = ['main.ts', 'ui/hubItems.ts', 'ui/exchange.ts', 'game/onlineExchange.ts'];
     for (const file of copies)

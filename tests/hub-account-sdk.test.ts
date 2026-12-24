@@ -10,6 +10,7 @@ import { OnlineExchange } from '../src/game/onlineExchange';
 import { HubAccount, OFFLINE_STAYS, sessionEndedText } from '../src/hub/account';
 import { HUB_GAME_ID, HubBridge } from '../src/hub/bridge';
 import { GavelNews } from '../src/hub/gavel';
+import { OpenExchangeStore } from '../src/hub/openExchange';
 import { resolveSaveOwner, type SaveOwner } from '../src/hub/saveOwner';
 import { beginVisit, sessionEndedWords, type VisitKind } from '../src/hub/sdkNext';
 import { loadSavedGame, saveGame } from '../src/persist';
@@ -36,7 +37,7 @@ interface MockHub {
   page(game: string, opts?: { hash?: string; search?: string }): MockPage;
   signIn(url: string, opts?: { player?: string; cancel?: boolean }): Promise<string>;
   plaza(playerId?: string): { rpc(id: string, body?: object): Promise<unknown> };
-  fail(rpc: string, how: string, times?: number): void;
+  fail(rpc: string, how: string | { error: string }, times?: number): void;
   calls(rpc?: string): readonly { rpc: string; body: Record<string, unknown> }[];
   advance(ms: number): void;
 }
@@ -281,17 +282,18 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
     /** Tickets and Verse of Alice, who starts with 1,000 and 0. */
     const wallet = () => [hub.player('alice').tickets[HUB_GAME_ID], hub.player('alice').verse];
 
-    async function open() {
-      const at = await enter('alice');
-      hub.player('alice').tickets[HUB_GAME_ID] = 1_000;
+    async function open(from?: Loaded) {
+      const at = from ?? (await enter('alice'));
+      if (!from) hub.player('alice').tickets[HUB_GAME_ID] = 1_000;
       const { state } = newGame();
       state.hubSession.mode = 'hub';
       state.player.currencies.tickets = 1_000;
       const said: string[] = [];
       const sent = vi.spyOn(at.bridge, 'exchange');
       const say = (text: string) => said.push(text);
-      const exchange = new OnlineExchange(state, at.bridge, say, () => {});
-      return { exchange, said, keys: () => new Set(sent.mock.calls.map(([, key]) => key)) };
+      const store = new OpenExchangeStore(at.bridge, localStorage);
+      const exchange = new OnlineExchange(state, at.bridge, say, () => {}, store);
+      return { at, exchange, said, keys: () => new Set(sent.mock.calls.map(([, key]) => key)) };
     }
 
     it('keeps its key when the session ends, and is taken once in the next one', async () => {
@@ -309,9 +311,26 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       expect(keys().size).toBe(1);
       expect(wallet()).toEqual([1_000, 0]);
       for (let visit = 0; visit < 2; visit++) {
-        await enter('alice');
+        const next = await open(await enter('alice'));
         await vi.waitFor(() => expect(wallet()).toEqual([900, 10]));
+        await next.exchange.resume();
+        expect(next.said).toEqual(
+          visit ? [] : ['Your earlier exchange went through: 100 Tickets for 10 Verse.'],
+        );
       }
+    });
+
+    it('is not made a second time after a sign-in, when the player tries again as told', async () => {
+      const { at, exchange, said } = await open();
+      hub.fail('tickets.exchange', { error: 'rate_limited' });
+      await exchange.request(100);
+      expect(said.at(-1)).toMatch(/Try again later in this browser: it is never taken twice\.$/);
+      const next = await open(await signIn(at, { player: 'alice' }));
+      await next.exchange.request(100);
+      expect(next.said).toEqual([
+        'Your earlier exchange went through: 100 Tickets for 10 Verse. Choose again to exchange more.',
+      ]);
+      expect(wallet()).toEqual([900, 10]);
     });
 
     it('is taken once when the hub had done it, also across the end of the session', async () => {

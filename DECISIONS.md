@@ -1815,8 +1815,19 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
   (`src/hub/sdkNext.ts`) asks 0.17.0 (`rewardWaits`, `details.queued`) and knows 0.16.1's rule.
   `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches the next one. With no
   session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
+- **The key outlives the page** (`src/hub/openExchange.ts`). `peoples-bitcoin.openExchange@<playerId>`
+  holds the key and the amount from before an exchange is sent until it is decided. On the next visit the
+  SDK makes a waiting exchange while the page loads and tells nobody, so the game asks about it under the
+  old key as soon as the world knows the account, says in the chat how it ended, and starts nothing else
+  before that. A press in that visit asks about the old one first, also with the same amount. The hub
+  keeps the answer of every exchange it made, so asking takes nothing twice.
+- **"Never taken twice" is said only where the key was kept,** and only for "this browser": another one
+  does not know the key. Where the browser cannot keep it, the player reads to try again before leaving
+  the page.
 - **The exchange window after the end of a session** says so and offers no amount, as the hub takes no new
-  exchange. An exchange that is not confirmed keeps its button, because asking about it can still settle it.
+  exchange. An exchange that is not confirmed keeps its button, because asking about it can still settle
+  it. That button also stays, with or without a session, when the wallet is below its amount: the exchange
+  may be what emptied it, so the wallet does not decide whether it may be asked about.
 - **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
   before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.
   `peoples-bitcoin.gavelNews@<playerId>` holds `waiting` until then and `said` after, so a late grant or a
