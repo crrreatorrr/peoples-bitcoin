@@ -372,6 +372,7 @@ describe('the window', () => {
     expect(w.overlays.isOpen).toBe(false);
     w.open();
     expect(w.names()).toContain('Scrapjaw'); // at once, before the hub answers
+    expect(w.focused()).toBe(w.row('Champion'));
     await settle();
     expect(w.names()).toContain('Scrapjaw');
     expect(w.status()).toContain(OLD_LIST);

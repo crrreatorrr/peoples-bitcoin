@@ -112,7 +112,7 @@ const PLAZA = 'hub';
 export const SUMMON_HERE = 'Works here: summon it from the Summoning tab, in online worlds only.';
 export const SUMMON_LATER = 'Does nothing in this game yet.';
 export const TITLE_WHERE = 'Titles are chosen in the plaza.';
-export const RELIC_WHERE = 'A Relic. What comes with it has its own row.';
+export const RELIC_WHERE = 'A Relic. It unlocks other items.';
 export const OWN_GAME_WHERE = 'Chosen in the game it is for.';
 
 /**

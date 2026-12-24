@@ -6,6 +6,23 @@
 html.phone .hub-items .panel {
   width: 100%;
 }
+.items-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.hub-items .items-head h2 {
+  flex: 1;
+  margin: 0;
+  white-space: nowrap;
+}
+.hub-items .actions {
+  margin: 0;
+}
+.hub-items .status {
+  margin: 6px 0;
+}
 .world-select .item-row {
   display: flex;
   flex-wrap: wrap;

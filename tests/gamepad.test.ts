@@ -8,6 +8,7 @@ import {
   keyNav,
   menuDirection,
   nextFocus,
+  nextInList,
   PadTracker,
   radialDeadzone,
   rankTargets,
@@ -209,6 +210,26 @@ describe('nextFocus (spatial navigation)', () => {
     expect(nextFocus(boxes, 0, 'up')).toBe(-1);
     expect(nextFocus(boxes, -1, 'down')).toBe(0);
     expect(nextFocus([], -1, 'down')).toBe(-1);
+  });
+});
+
+describe('nextInList (a scrolling list)', () => {
+  // Three tall rows of a list that shows two; Back stands under it, over the clipped third row.
+  const row = (y: number) => ({ x: 10, y, w: 280, h: 60 });
+  const boxes = [row(0), row(64), row(128), { x: 10, y: 126, w: 60, h: 44 }];
+  const inList = [true, true, true, false];
+
+  it('goes through all of the list before what stands around it', () => {
+    expect(nextFocus(boxes, 1, 'down')).toBe(3); // by distance alone the third row is skipped
+    expect(nextInList(boxes, inList, 1, 'down')).toBe(2);
+    expect(nextInList(boxes, inList, 2, 'up')).toBe(1);
+  });
+
+  it('leaves the list at its end, and is the plain rule outside it', () => {
+    const scrolled = boxes.map((b, i) => (inList[i] ? { ...b, y: b.y - 64 } : b));
+    expect(nextInList(scrolled, inList, 2, 'down')).toBe(3);
+    expect(nextInList(scrolled, inList, 3, 'up')).toBe(2);
+    expect(nextInList([], [], -1, 'down')).toBe(-1);
   });
 });
 

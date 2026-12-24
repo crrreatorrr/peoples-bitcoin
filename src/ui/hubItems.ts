@@ -96,7 +96,12 @@ export class HubItemsWindow implements Overlay {
     actions.append(this.retry, ...(this.signIn ? [this.signIn] : []), this.exit);
     const panel = document.createElement('div');
     panel.className = 'panel';
-    panel.append(title, this.status, this.list, actions);
+    // The buttons stand beside the title: a phone on its side has no height to spare, and a
+    // controller reaches them from the first row instead of from the end of the list.
+    const head = document.createElement('div');
+    head.className = 'items-head';
+    head.append(title, actions);
+    panel.append(head, this.status, this.list);
     this.root.append(panel);
   }
 
@@ -109,6 +114,7 @@ export class HubItemsWindow implements Overlay {
     if (this.signIn) this.signIn.hidden = true;
     this.paintList();
     this.deps.overlays.open(this);
+    this.firstRow()?.focus({ preventScroll: true });
     void this.load();
   }
 
@@ -143,8 +149,12 @@ export class HubItemsWindow implements Overlay {
     const controls = [this.retry, this.signIn, this.exit].filter((b) => b && !b.hidden);
     const stays = controls.find((b) => b === focused);
     if (stays && !(stays === this.exit && wasEmpty)) return;
-    const row = (item && this.buttons.get(item)) || [...this.buttons.values()][0];
+    const row = (item && this.buttons.get(item)) || this.firstRow();
     (row ?? controls[0])?.focus({ preventScroll: true });
+  }
+
+  private firstRow(): HTMLButtonElement | undefined {
+    return [...this.buttons.values()][0];
   }
 
   private statusText(problem: ReadProblem | null): string {
