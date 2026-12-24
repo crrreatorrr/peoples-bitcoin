@@ -21,6 +21,7 @@ html.phone .hub-items .panel {
   margin: 0;
 }
 .hub-items .status {
+  flex: none; /* two lines on a narrow phone, never squeezed under the list */
   margin: 6px 0;
 }
 .world-select .item-row {
