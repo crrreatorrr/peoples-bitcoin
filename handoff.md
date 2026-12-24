@@ -41,7 +41,7 @@ Run the bot load test against a **temporary test server, never the live one**: e
 account that stays in the server's database for good. Give the test server the same node size as the
 live one, its own database and its own server key, and delete it, database included, afterwards.
 ```bash
-NAKAMA_URL=https://<test host> TEST_SERVER=<test host> NAKAMA_SERVER_KEY=<test server's key> \
+NAKAMA_URL=https://<test host> TEST_SERVER=<test host> NAKAMA_SERVER_KEY=<test server key> \
   BOTS=100 SECONDS=120 node scripts/pb-bots.mjs
 ```
 The script runs without a question only against this computer (localhost, 127.0.0.0/8, `[::1]`). For

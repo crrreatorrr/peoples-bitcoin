@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script without types
@@ -124,5 +125,18 @@ describe('scripts/pb-bots.mjs', () => {
     const { status, stdout } = run(vars);
     expect(stdout.trim()).toBe(`REQUEST ${base}/v2/account/authenticate/device?create=true manual`);
     expect(status).toBe(7);
+  });
+});
+
+describe('the load test command in handoff.md', () => {
+  const handoff = new TextDecoder().decode(readFileSync('handoff.md'));
+  const command = handoff.match(/```bash\n([^`]*pb-bots\.mjs[^`]*)```/)?.[1] ?? '';
+
+  it('names the test server twice and leaves no quote open when pasted', () => {
+    expect(command).toContain('NAKAMA_URL=https://<test host> TEST_SERVER=<test host>');
+    // -n only reads the command and runs nothing.
+    const { status, stderr } = spawnSync('bash', ['-n', '-c', command], { encoding: 'utf8' });
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
   });
 });
