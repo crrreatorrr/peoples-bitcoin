@@ -3,7 +3,7 @@ import { uiSound } from '../audio/uiSound';
 import { PARODY_NOTICE } from '../config/branding';
 import type { Graphics } from '../render/quality';
 import { graphicsButton } from './graphics';
-import { standardButtons } from './menuOptions';
+import { type AccountButton, standardButtons } from './menuOptions';
 import { buildTestWorldPanel } from './testworld';
 /** What the Settings tab needs to show and change the sound. */
 export interface SoundControls {
@@ -184,6 +184,7 @@ export interface SettingsMenu {
   openDesk(): void;
   mainMenu(): void;
   controls(): void;
+  account?: AccountButton;
   /** The graphics setting, shared with the exchange settings desk. */
   graphics?: Graphics;
   /** Brings back an older save that got further; undefined when there is none. */
@@ -227,7 +228,12 @@ export function buildSettingsPanel(
   const standard = menu
     ? standardButtons(
         'settings',
-        { mainMenu: menu.mainMenu, hub: onExit, controls: menu.controls },
+        {
+          mainMenu: menu.mainMenu,
+          hub: onExit,
+          controls: menu.controls,
+          account: menu.account,
+        },
         'stone-btn',
       )
     : [exitButton(onExit)];

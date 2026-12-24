@@ -23,10 +23,34 @@ export function standardOptions(kind: MenuKind): StandardOption[] {
   return kind === 'main' ? all.filter((o) => o !== 'mainMenu') : all;
 }
 
+/** Sign in or Create account (src/hub/account.ts). `label` is null while there is nothing to offer. */
+export interface AccountButton {
+  label(): string | null;
+  onChange(listener: () => void): void;
+  run(): void;
+}
+
 export interface StandardActions {
   mainMenu?(): void;
   hub(): void;
   controls(): void;
+  /** Comes before the standard options, except in the game menu: the Settings tab has it there. */
+  account?: AccountButton;
+}
+
+function accountButton(account: AccountButton, className: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  if (className) b.className = className;
+  b.dataset.option = 'account';
+  const paint = () => {
+    const label = account.label();
+    b.hidden = label === null;
+    b.textContent = label ?? '';
+  };
+  account.onChange(paint);
+  paint();
+  b.addEventListener('click', () => account.run());
+  return b;
 }
 
 /** Buttons for `standardOptions(kind)`, each tagged `data-option` (the browser check reads it). */
@@ -35,7 +59,9 @@ export function standardButtons(
   actions: StandardActions,
   className = '',
 ): HTMLButtonElement[] {
-  return standardOptions(kind).map((option) => {
+  const account =
+    actions.account && kind !== 'game' ? [accountButton(actions.account, className)] : [];
+  const standard = standardOptions(kind).map((option) => {
     if (option === 'fullscreen') return fullscreenButton(className);
     const b = document.createElement('button');
     if (className) b.className = className;
@@ -45,6 +71,7 @@ export function standardButtons(
     b.addEventListener('click', () => run?.());
     return b;
   });
+  return [...account, ...standard];
 }
 
 type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

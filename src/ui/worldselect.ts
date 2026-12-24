@@ -1,6 +1,7 @@
 import { PRACTICE_NOTICE } from '../game/offlineShop';
 import { NET } from '../config/balance';
 import { GAME_TITLE, PARODY_NOTICE } from '../config/branding';
+import { sessionEndedText, sessionIsOver } from '../hub/account';
 import type { WorldInfo } from '../net/transport';
 import { containTab } from './overlay';
 import { brassButton } from './exchangeDesk';
@@ -136,7 +137,7 @@ export class WorldSelect {
     const choice = new Promise<WorldChoice>((resolve) => (this.resolve = resolve));
     if (this.list) void this.refresh(message);
     else {
-      this.setStatus('Standalone play · Offline practice');
+      this.setStatus(message ?? 'Standalone play · Offline practice');
       this.paint();
     }
     this.root.focus({ preventScroll: true });
@@ -206,7 +207,9 @@ export class WorldSelect {
       this.selected = null;
       this.group = 0;
       this.setStatus(
-        'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').',
+        sessionIsOver(err)
+          ? sessionEndedText('world')
+          : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').',
       );
     }
     this.loading = false;

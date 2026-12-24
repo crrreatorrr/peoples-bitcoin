@@ -4,7 +4,8 @@
  * never banks, spends or reports through the hub (src/game/offlineShop.ts); online worlds do
  * that on the server (src/server/host.ts).
  */
-import { createHubSdk, HubSdkError, type HubSdk, type InitResult } from '@metaverse/hub-sdk';
+import { createHubSdk, HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
+import type { HubSdkNext, InitResultNext, SessionState } from './sdkNext';
 import { pageServerKey } from './serverKey';
 
 /** Public game id. Exit fragment, init, and logs all use this. */
@@ -58,14 +59,15 @@ export function createGameHub(): HubSdk {
     serverUrl: '',
     serverKey: NAKAMA_SERVER_KEY,
     hubUrl: url,
-    assign: () => {
-      window.location.assign(absoluteHubUrl(url));
+    // The SDK says where to: the plaza (`#from=`) on exit, the hub's sign-in page on signIn.
+    assign: (to) => {
+      window.location.assign(new URL(to, window.location.href).href);
     },
   });
 }
 
 export class HubBridge {
-  readonly sdk: HubSdk;
+  readonly sdk: HubSdkNext;
   mode: 'standalone' | 'hub' = 'standalone';
   reachable = false;
   effects: Record<string, number | boolean | string> = {};
@@ -74,7 +76,8 @@ export class HubBridge {
    * they unlock relic Sprotos.
    */
   relics: string[] = [];
-  private profile: InitResult | null = null;
+  /** What `init` answered, or null before it did and after it failed. */
+  profile: InitResultNext | null = null;
 
   constructor(sdk: HubSdk = createGameHub()) {
     this.sdk = sdk;
@@ -92,6 +95,14 @@ export class HubBridge {
   /** The hub player id while a hub session is live, else null (a standalone id is not an account). */
   accountId(): string | null {
     return this.mode === 'hub' ? this.profile?.playerId || null : null;
+  }
+
+  /**
+   * How the hub session stands. An ended one can still answer `getSession()`, so whether the
+   * player can earn is this, never that. Before hub-sdk 0.17.0 an ending shows only in a refusal.
+   */
+  sessionState(): SessionState {
+    return this.sdk.sessionState?.() ?? { status: this.sdk.getSession?.() ? 'live' : 'none' };
   }
 
   init(): Promise<void> {
@@ -124,6 +135,9 @@ export class HubBridge {
 
   async exchange(tickets: number, key: string): Promise<ExchangeCallResult> {
     const result = asRecord(await this.sdk.exchange(tickets, key));
+    // The SDK's answer when it has no session: nothing was sent, so it is no exchange.
+    if (result.receiptId === 'noop')
+      throw new HubSdkError('session_closed', 'There is no hub session');
     this.reachable = true;
     const verseCapLeft = num(result.verseCapLeft);
     return {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   actionForKey,
   BINDABLE_BUTTONS,
@@ -32,7 +32,13 @@ import {
   toggleFullscreen,
   type FullscreenDoc,
 } from '../src/ui/fullscreen';
-import { requestMainMenu, standardOptions, takeMainMenuRequest } from '../src/ui/menuOptions';
+import {
+  requestMainMenu,
+  standardButtons,
+  standardOptions,
+  takeMainMenuRequest,
+} from '../src/ui/menuOptions';
+import { fake, fakeDom } from './domFakes';
 
 const KEYS_MAX = 400;
 const RANGE = { min: CONTROLS.deadzoneMin, max: CONTROLS.deadzoneMax, step: CONTROLS.deadzoneStep };
@@ -326,6 +332,64 @@ describe('standard menu options', () => {
     }
     // The main menu (world select) leaves out Main menu.
     expect(standardOptions('main')).toEqual(['hub', 'controls', 'fullscreen']);
+  });
+
+  describe('with the account button (Sign in, Create account)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const actions = (label: string | null, run = () => {}) => {
+      let changed = () => {};
+      const account = {
+        label: () => label,
+        onChange: (listener: () => void) => void (changed = listener),
+        run,
+      };
+      const become = (next: string | null) => {
+        label = next;
+        changed();
+      };
+      return { hub() {}, controls() {}, account, become };
+    };
+    const FOUR = ['mainMenu', 'hub', 'controls', 'fullscreen'];
+
+    it('puts it before the four, which stay as they were', () => {
+      fakeDom();
+      let runs = 0;
+      const menu = actions('Sign in', () => runs++);
+      for (const kind of ['settings', 'disconnected'] as const) {
+        const buttons = standardButtons(kind, menu);
+        expect(buttons.map((b) => b.dataset.option)).toEqual(['account', ...FOUR]);
+        expect(buttons[0].textContent).toBe('Sign in');
+        expect(buttons[0].hidden).toBe(false);
+        fake(buttons[0]).fire('click');
+      }
+      expect(runs).toBe(2);
+      const main = standardButtons('main', menu).map((b) => b.dataset.option);
+      expect(main).toEqual(['account', ...FOUR.slice(1)]);
+    });
+
+    it('leaves the game menu alone, which picks its buttons by position', () => {
+      fakeDom();
+      expect(standardButtons('game', actions('Sign in')).map((b) => b.dataset.option)).toEqual(
+        FOUR,
+      );
+    });
+
+    it('hides it while there is nothing to offer, and follows a change', () => {
+      fakeDom();
+      const menu = actions(null);
+      const [button] = standardButtons('settings', menu, 'stone-btn');
+      expect(button.hidden).toBe(true);
+      menu.become('Create account');
+      expect(button.hidden).toBe(false);
+      expect(button.textContent).toBe('Create account');
+      expect(button.className).toBe('stone-btn');
+    });
+
+    it('changes nothing without an account (the test world)', () => {
+      fakeDom();
+      const buttons = standardButtons('settings', { hub() {}, controls() {} });
+      expect(buttons.map((b) => b.dataset.option)).toEqual(FOUR);
+    });
   });
 
   it('a Main menu request survives one reload only', () => {

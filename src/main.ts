@@ -14,8 +14,10 @@ import {
   UI,
 } from './config/balance';
 import { hubVisitStarting } from '@metaverse/hub-sdk';
-import { HUB_GAME_ID, HubBridge } from './hub/bridge';
+import { HubAccount, sessionEndedText } from './hub/account';
+import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
+import { beginVisit } from './hub/sdkNext';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
@@ -120,8 +122,10 @@ import { PhoneScreen, worldCentre, type PhoneLayout } from './ui/phoneLayout';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
+  type AccountButton,
   requestMainMenu,
   sessionStore,
+  type StandardActions,
   standardButtons,
   takeMainMenuRequest,
 } from './ui/menuOptions';
@@ -159,6 +163,8 @@ function $(selector: string): HTMLElement {
 }
 
 async function boot(): Promise<void> {
+  // First of all: after a sign-in this puts the query and fragment back that the player left.
+  const visit = beginVisit(HUB_GAME_ID, hubUrl());
   document.title = GAME_TITLE;
   const content = loadContent();
   const ctx: SimContext = { content, grids: buildGrids(content) };
@@ -227,6 +233,18 @@ async function boot(): Promise<void> {
     bindings: openControls,
   });
 
+  // The test world runs in this page and has no account, so it offers no sign-in.
+  const account = choiceFromUrl(location.href) === null ? new HubAccount(bridge) : null;
+  /** The Sign in / Create account button; `run` first saves the game or leaves the world. */
+  const accountButton = (run: () => void, over = false): AccountButton | undefined =>
+    account
+      ? {
+          label: () => account.label(over),
+          onChange: (listener) => account.onChange(listener),
+          run,
+        }
+      : undefined;
+
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
   audio.screen('menu');
@@ -235,6 +253,9 @@ async function boot(): Promise<void> {
     settings: () => exchangeSettings.open('Exchange floor'),
     hub: () => bridge.exit('exit_to_hub'),
     controls: openControls,
+    account: accountButton(() => account?.signIn()),
+    greeting: () => account?.greeting(visit, browserStorage()),
+    onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -300,6 +321,10 @@ async function boot(): Promise<void> {
     bridge,
   );
   if (!online && bridge.mode === 'hub') chat.add(PRACTICE_NOTICE, 'warning');
+  // Play goes on when the hub session ends: a line in the chat, never a question.
+  account?.onEnded((ended) =>
+    chat.add(sessionEndedText(online ? 'world' : 'practice', ended), 'warning'),
+  );
   const openShopId = () =>
     state.player.interface?.kind === 'terminal' ? state.player.interface.shopId : TERMINAL_SHOP_ID;
 
@@ -695,7 +720,11 @@ async function boot(): Promise<void> {
     });
     online.kicked.add((reason) => {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
-      showKick(reason, { hub: () => bridge.exit('exit_to_hub'), controls: openControls });
+      showKick(reason, {
+        hub: () => bridge.exit('exit_to_hub'),
+        controls: openControls,
+        account: accountButton(() => account?.signIn(), reason === 'session_expired'),
+      });
     });
   }
   /** Right-click actions on another player. */
@@ -806,6 +835,7 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
+              account: accountButton(leaveToSignIn),
               graphics,
               restoreSave: oldSave
                 ? () => {
@@ -868,6 +898,17 @@ async function boot(): Promise<void> {
     }
     requestMainMenu(sessionStore());
     location.reload();
+  }
+  /** Sign in: leave the world, or save; ask first only when this game could not be saved. */
+  function leaveToSignIn(): void {
+    if (online) {
+      online.dispose();
+      account?.signIn();
+      return;
+    }
+    // Frozen: another tab plays and saves this game, so nothing is lost here.
+    const saved = frozen || persist();
+    pauseMenu.leaveVia(() => account?.signIn(), saved ? null : UNSAVED_SIGN_IN);
   }
   const worldSeal = session ? 'World ' + session.world + ' · Live' : 'Offline · Paused';
   const testWorld = online !== null && choiceFromUrl(location.href) !== null;
@@ -1724,16 +1765,15 @@ const KICK_TEXT: Record<string, string> = {
   already_online: 'You logged in on another world.',
   world_full: 'That world is full.',
   shutdown: 'The world is restarting.',
-  session_expired: 'Your hub session has ended. Return to the hub and enter again.',
   connection_lost: 'The connection to the world was lost.',
   load_failed: 'Your character could not be loaded, so it was left as it is. Try again later.',
 };
 
 /**
- * The world is gone: say why, and offer the main menu (world select), the hub, Controller
- * settings and Full screen.
+ * The world is gone: say why, and offer signing in (when that helps), the main menu (world
+ * select), the hub, Controller settings and Full screen.
  */
-function showKick(reason: string, menu: { hub(): void; controls(): void }): void {
+function showKick(reason: string, menu: StandardActions): void {
   const box = document.createElement('div');
   box.className = 'world-select menu-screen kicked';
   const panel = document.createElement('div');
@@ -1741,7 +1781,11 @@ function showKick(reason: string, menu: { hub(): void; controls(): void }): void
   box.role = 'alertdialog';
   box.ariaModal = 'true';
   const text = document.createElement('p');
-  text.textContent = KICK_TEXT[reason] ?? `Disconnected (${reason}).`;
+  // The world can notice the end of the session before the SDK does.
+  const ended = reason === 'session_expired';
+  text.textContent = ended
+    ? sessionEndedText('world')
+    : (KICK_TEXT[reason] ?? `Disconnected (${reason}).`);
   const options = document.createElement('div');
   options.className = 'menu-options';
   // Reloading returns to world select, the main menu.
@@ -1767,6 +1811,8 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
 
 const UNSAVED_VISIT =
   'The hub did not answer, so this game is not being saved. Return to the hub to play your own save.';
+
+const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
 
 const OLD_SAVE = 'An older save with more progress was found. Settings can restore it.';
 
