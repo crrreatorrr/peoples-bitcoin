@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — One hub account: sign in from the game (2026-12-23)
+
+Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No sim change.
+
+- **Sign in** in the main menu, in Settings and on the disconnect screen goes to the hub and comes back
+  to the same page. Guests see **Create account**. Your offline game stays on this device, and the main
+  menu says so once.
+- When a hub session ends, the game says so in one line, says that your progress is saved, and lets you
+  play on.
+- An exchange that got no answer before the session ended is no longer forgotten: it goes through once,
+  or not at all, and the game says which.
+- Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
+
 ## Unreleased — Release builds no longer hold the practice server key (2026-12-23)
 
 - A build given `VITE_NAKAMA_SERVER_KEY` no longer contains Nakama's stock `defaultkey`, which the

@@ -1256,8 +1256,8 @@ Controller settings and Full screen next to what the menu already had.
   type) into `relics`, de-duplicated. This game's content decides what an id unlocks, so an id
   with no relic Sproto unlocks nothing, and a Relic from a newer hub works without waiting for
   the next re-vendor.
-- **`granted_items` is not shown.** The client reports no events, and the game has no cosmetics
-  (owner revision 2026-10-28), so nothing reads the pets an event grants. The server's
+- **`granted_items` is not shown.** The client reports no events, so it never gets that answer; it
+  tells of The Gavel by reading what the account owns ("One hub account" below). The server's
   `reportEvent` goes through the hub shell's `HostIO`, not the SDK; it already adds any string
   `granted` id, so it needed no change.
 - **Root entry only.** The new sub-path entries (`/core`, `/feedback`, ...) are vendored but
@@ -1751,3 +1751,35 @@ part of this.
   with no "Something broke" panel. A tick that ran cleanly in it counts with the next picture.
 - **Their numbers** are in `src/input/config.ts` and `src/render/config.ts`, not `balance.ts`, which is
   part of the sim version: tuning a gesture must not lock players out of a world.
+
+## One hub account: signing in from the game (2026-12-23)
+
+Needs hub-sdk 0.17.0, which is not vendored yet. `src/hub/sdkNext.ts` checks for every new member, so
+with 0.16.1 no button and no item message shows, and the words are the ones of before.
+
+- **No import (owner decided).** Online characters live on the world server, and an offline save can be
+  edited, so signing in moves nothing. The first time an account signs in from the game on a device with
+  an offline save, the main menu says once: "Your offline game stays on this device. Your online
+  character starts fresh." It is not said to a player who came from the plaza, nor to a guest who made an
+  account: a guest keeps the player id, and with it the character.
+- **Where Sign in is:** the main menu, the Settings tab and the disconnect screen. A guest sees Create
+  account. The game menu's plaques are unchanged, and the test world (`?net=loopback`) offers no sign-in.
+- **Leaving to sign in:** offline the game is saved first, and only one that cannot be saved asks. An
+  online world keeps the character, so it is simply left.
+- **`beginVisit` is the first line of `boot()`** (a test checks it). After a sign-in it puts back the
+  query and fragment the player left; anything that reads the address before it gets the hub's.
+- **A session that ends never stops play.** One line in the chat, and Sign in appears. The words are the
+  SDK's, chosen in `sessionEndedText` alone: an online character is always "saved", because the world
+  server keeps it even after a sign-out; practice after a sign-out is "on this device".
+- **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
+  ended sessions.
+- **An exchange cut off by the end of its session keeps its key** when the SDK says an earlier send is
+  unanswered (`details.queued`). The SDK sends it again in the next session, under the same key. With no
+  session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
+- **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
+  before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.
+  `peoples-bitcoin.gavelNews@<playerId>` holds `waiting` until then and `said` after, so a late grant or a
+  closed page is made up for on the next visit. An account that already owns it when first seen reads
+  nothing. When the hub cannot list the items, only a quest finished right then counts as news.
+- **The page never earns.** `earnTickets`, `reportEvent` and `reportGoal` are called nowhere outside the
+  world server's code; a test scans for them.

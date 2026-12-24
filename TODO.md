@@ -221,6 +221,16 @@ bring, and the death message says the pile is lost on reload.
 - [ ] Attacking an enemy another player left 9 to 16 ticks ago may answer "Someone else is fighting
       that." (seen in the code only: `tickPlayerAttack` could call `provoke`)
 
+## One hub account (2026-12-23)
+
+- [ ] Vendor hub-sdk 0.17.0 once it is released (`VENDOR.md`, `tests/sdk-hash.test.ts`). Sign in, the
+      session messages and The Gavel message then show by themselves, and `tests/hub-account-sdk.test.ts`
+      starts to run. Replace the types in `src/hub/sdkNext.ts` with the SDK's
+- [ ] Then try it by hand against a real hub: sign in from each menu, cancel, a guest who creates an
+      account, a session that ends in a world, and The Gavel on a real account; also on real phones
+- [ ] The hub must grant `pb_gavel` to players who finished The Way Out before it could: its catch-up is
+      on a hub branch. Without it they read nothing until they own the item
+
 ## With the next sim change (2026-12-23)
 
 Any change to the sim gives it a new version, and then the game and the hub's server have to be
