@@ -32,6 +32,9 @@ export interface ExchangeCallResult {
   verseCapLeft: number | null;
 }
 
+/** The refusal of a call the SDK did not send, because it has no session. */
+export const NO_SESSION = 'no_session';
+
 export function errorCode(err: unknown): string {
   if (err instanceof HubSdkError) return err.code;
   if (err && typeof err === 'object' && 'code' in err) {
@@ -135,9 +138,8 @@ export class HubBridge {
 
   async exchange(tickets: number, key: string): Promise<ExchangeCallResult> {
     const result = asRecord(await this.sdk.exchange(tickets, key));
-    // The SDK's answer when it has no session: nothing was sent, so it is no exchange.
-    if (result.receiptId === 'noop')
-      throw new HubSdkError('session_closed', 'There is no hub session');
+    // The SDK's answer when it has no session: this call sent nothing, so it is no exchange.
+    if (result.receiptId === 'noop') throw new HubSdkError(NO_SESSION, 'There is no hub session');
     this.reachable = true;
     const verseCapLeft = num(result.verseCapLeft);
     return {

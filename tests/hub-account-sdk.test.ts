@@ -293,7 +293,7 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       // The same amount, and another: both ask about the open one first.
       for (const amount of [100, 50]) {
         await exchange.request(amount);
-        expect(said.at(-1)).toMatch(/^An earlier exchange got no answer\./);
+        expect(said.at(-1)).toMatch(/^Your exchange of 100 Tickets is not confirmed\./);
         expect(said.at(-1)).toContain(sessionEndedWords()!.saved);
       }
       expect(keys().size).toBe(1);

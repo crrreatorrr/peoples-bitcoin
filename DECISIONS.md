@@ -1796,8 +1796,12 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
   server keeps it even after a sign-out; practice after a sign-out is "on this device".
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
-- **An exchange cut off by the end of its session keeps its key** when the SDK says an earlier send is
-  unanswered (`details.queued`). The SDK sends it again in the next session, under the same key. With no
+- **An exchange keeps its key for as long as the SDK holds it.** The SDK sends some refused exchanges
+  again by itself at the next visit: with 0.16.1 every one that failed for a session that is over, too
+  many calls, maintenance, an HTTP error or no answer. Until then the game starts no second one under a
+  new key and does not say "No Tickets were exchanged." but that it is not confirmed. `exchangeWaits`
+  (`src/hub/sdkNext.ts`) asks 0.17.0 (`rewardWaits`, `details.queued`) and knows 0.16.1's rule.
+  `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches the next one. With no
   session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
 - **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
   before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.

@@ -9,8 +9,9 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
   menu says so once.
 - When a hub session ends, the game says so in one line, says that your progress is saved, and lets you
   play on.
-- An exchange that got no answer before the session ended is no longer forgotten: it goes through once,
-  or not at all, and the game says which.
+- An exchange the hub refused for now (session over, too many calls, maintenance) could be taken at the
+  next visit after the game had called it untaken, or be taken twice if you pressed again. The game now
+  says that it is not confirmed, and pressing again asks about the same exchange. Also with 0.16.1.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
 
 ## Unreleased — The load test counts the bots that got in (2026-12-23)

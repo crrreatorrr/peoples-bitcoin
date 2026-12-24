@@ -10,13 +10,14 @@
 import { uiSound } from '../audio/uiSound';
 import { TICKETS } from '../config/balance';
 import { sessionEndedText, sessionIsOver } from '../hub/account';
-import { errorCode, type HubBridge } from '../hub/bridge';
+import { errorCode, NO_SESSION, type HubBridge } from '../hub/bridge';
+import { exchangeWaits } from '../hub/sdkNext';
 import type { GameState, MessageKind } from '../sim/state';
 
 export class OnlineExchange {
   /**
-   * The exchange in flight, or one whose answer was lost: a retry reuses its key. While one is
-   * lost no other amount starts, or both could be taken: the next request settles it first.
+   * The exchange in flight, or one that is not decided yet: a retry reuses its key. While one is
+   * undecided no other amount starts, or both could be taken: the next request settles it first.
    */
   private pending: { key: string; tickets: number; inflight: boolean } | null = null;
   /** Receipts already announced: a replayed answer for one is not a second exchange. */
@@ -73,7 +74,7 @@ export class OnlineExchange {
     await this.exchange(amount, lost?.tickets === amount ? lost.key : this.newKey());
   }
 
-  /** Runs one exchange; resolves true when the hub refused it, so nothing was taken. */
+  /** Runs one exchange; resolves true when it was an `earlier` one that is over, so another may start. */
   private async exchange(amount: number, key: string, earlier = false): Promise<boolean> {
     const sentBefore = this.pending?.key === key;
     this.pending = { key, tickets: amount, inflight: true };
@@ -87,7 +88,7 @@ export class OnlineExchange {
       }
       const verse = Math.floor(amount / TICKETS.exchangeStep);
       uiSound('shop.exchange_complete');
-      const tickets = `${amount.toLocaleString('en-US')} Tickets for ${verse} Verse`;
+      const tickets = `${ticketsText(amount)} for ${verse} Verse`;
       this.say(
         earlier
           ? `Your earlier exchange went through: ${tickets}. Choose again to exchange more.`
@@ -98,18 +99,19 @@ export class OnlineExchange {
     } catch (err) {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
-      // A lost answer may have gone through: keep the key so a retry cannot pay twice.
-      const lost = unanswered(err, sentBefore);
-      this.pending = lost ? { key, tickets: amount, inflight: false } : null;
-      if (earlier && !lost) return true; // the new amount's own answer follows
-      uiSound(exchangeFailSound(code));
+      // Without a session this try was not sent, but an earlier one still waits in the SDK.
+      const waits = code === NO_SESSION ? sentBefore : exchangeWaits(err);
+      this.pending = waits ? { key, tickets: amount, inflight: false } : null;
+      const over = sessionIsOver(err);
+      if (earlier && !waits && !over) return true; // the new amount's own answer follows
+      uiSound(waits ? 'ui.error_soft' : exchangeFailSound(code));
       this.say(
-        sessionIsOver(err)
-          ? `${lost ? EARLIER_WAITS : NOTHING_TAKEN} ${sessionEndedText('world')}`
-          : exchangeMessage(code),
+        over
+          ? `${endedMessage(amount, waits, sentBefore)} ${sessionEndedText('world')}`
+          : exchangeMessage(code, amount, waits),
         'warning',
       );
-      return !lost;
+      return false;
     } finally {
       this.refreshWallet();
     }
@@ -119,20 +121,14 @@ export class OnlineExchange {
 /** No answer came back (hub-sdk 0.12 gives up with `timeout`): the exchange may have happened. */
 const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
 
-const NOTHING_TAKEN = 'No Tickets were exchanged.';
-/** The SDK keeps that exchange and asks the hub again, under the same key, in the next session. */
-const EARLIER_WAITS =
-  'An earlier exchange got no answer. The hub settles it in your next session and never takes it twice.';
-
-/**
- * Whether this exchange may still have happened. Once the session has ended the SDK knows and says
- * so in `details.queued` (hub-sdk 0.17.0): true when an earlier send of this key got no answer,
- * false when nothing was taken. An older SDK does not say: then a key sent before stays open.
- */
-function unanswered(err: unknown, sentBefore: boolean): boolean {
-  const queued = (err as { details?: { queued?: unknown } } | null)?.details?.queued;
-  if (typeof queued === 'boolean') return queued;
-  return LOST.has(errorCode(err)) || (sentBefore && sessionIsOver(err));
+/** What became of the exchange when the session was found to be over. */
+function endedMessage(amount: number, waits: boolean, sentBefore: boolean): string {
+  if (waits)
+    return `Your exchange of ${ticketsText(amount)} is not confirmed. It may still go through on your next visit, but never twice.`;
+  // The SDK gave up a key it had sent before: that first try may have been taken after all.
+  if (sentBefore)
+    return `Your exchange of ${ticketsText(amount)} was not confirmed. Your Tickets show whether it went through.`;
+  return 'No Tickets were exchanged.';
 }
 
 /** The sound for a failed exchange: short of Tickets or the cap, no answer, or anything else. */
@@ -142,9 +138,15 @@ export function exchangeFailSound(code: string): 'shop.denied' | 'ui.error_soft'
   return 'ui.error';
 }
 
-function exchangeMessage(code: string): string {
+function exchangeMessage(code: string, amount: number, waits: boolean): string {
+  if (LOST.has(code) && waits) return 'The exchange did not answer. Try again.';
+  if (waits)
+    return `Your exchange of ${ticketsText(amount)} is not confirmed yet. Try again later: it is never taken twice.`;
   if (code === 'insufficient_tickets') return 'Not enough Tickets.';
   if (code.endsWith('_cap')) return 'The exchange limit for today is reached.';
-  if (LOST.has(code)) return 'The exchange did not answer. Try again.';
   return `The exchange failed (${code}).`;
+}
+
+function ticketsText(amount: number): string {
+  return `${amount.toLocaleString('en-US')} Tickets`;
 }

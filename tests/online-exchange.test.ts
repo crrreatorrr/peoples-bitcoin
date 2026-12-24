@@ -66,6 +66,17 @@ describe('online exchange', () => {
     expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
   });
 
+  it('goes by details.queued before the code: a refusal for want of Tickets can be undecided', async () => {
+    const none = undefined;
+    const t = setup(async () => {
+      throw new HubSdkError('insufficient_tickets', 'x', none, none, none, none, { queued: true });
+    });
+    await t.ex.request(10);
+    expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed yet\./);
+    await t.ex.request(10);
+    expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
+  });
+
   it('announces one receipt once, even if the hub answers it again', async () => {
     const t = setup(async () => ({ verse: 1, balance: 110, receiptId: 'same' }));
     await t.ex.request(10);
@@ -92,10 +103,11 @@ describe('online exchange', () => {
       });
       await t.ex.request(10);
       await t.ex.request(10);
-      expect(t.said.at(-1)).toMatch(/earlier exchange got no answer/);
+      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\. It may still/);
       expect(t.said.at(-1)).toMatch(/session has ended/);
       // Another amount does not start either: the open one is asked about first.
       await t.ex.request(50);
+      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\./);
       expect(t.calls).toEqual([
         { tickets: 10, key: 'key-1' },
         { tickets: 10, key: 'key-1' },
@@ -133,6 +145,22 @@ describe('online exchange', () => {
       await t.ex.request(10);
       await t.ex.request(10);
       expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1', 'key-1']);
+    });
+
+    it('does not call an earlier try untaken because the last one was (another tab may send it)', async () => {
+      const answers = [new HubSdkError('timeout', 'lost'), over(false), over(false)];
+      const t = setup(async () => {
+        throw answers.shift();
+      });
+      await t.ex.request(10);
+      await t.ex.request(50);
+      expect(t.said.at(-1)).toMatch(
+        /^Your exchange of 10 Tickets was not confirmed\. Your Tickets/,
+      );
+      // The other amount did not start behind it; the next press is a new exchange.
+      await t.ex.request(50);
+      expect(t.said.at(-1)).toMatch(/^No Tickets were exchanged\./);
+      expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1', 'key-2']);
     });
 
     it('announces no exchange when the SDK had no session to send it on', async () => {

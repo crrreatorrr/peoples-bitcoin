@@ -7,6 +7,7 @@
  * Read the module as `sdk.name` only: passing the namespace around would keep all of it in the build.
  */
 import * as sdk from '@metaverse/hub-sdk';
+import { HubSdkError } from '@metaverse/hub-sdk';
 import type { HubSdk, InitResult } from '@metaverse/hub-sdk';
 
 type GameId = Parameters<HubSdk['init']>[0];
@@ -42,6 +43,7 @@ export interface EarnedItem {
 interface SdkModule {
   beginHubVisit?(gameId: GameId, env: object): { kind: VisitKind };
   SESSION_ENDED_TEXT?: Readonly<Record<'saved' | 'device', string>>;
+  rewardWaits?(err: unknown): boolean;
   announceEarned?(
     sdk: HubSdk,
     init: InitResult,
@@ -70,6 +72,30 @@ export function canSignIn(hub: HubSdkNext): boolean {
 /** The words every game shows when a session ends, or undefined with an SDK that has none. */
 export function sessionEndedWords(): Readonly<Record<'saved' | 'device', string>> | undefined {
   return (sdk as unknown as SdkModule).SESSION_ENDED_TEXT;
+}
+
+/** Refusals after which 0.16.1 keeps an exchange, besides those with an HTTP status or `retryable`. */
+const KEPT: ReadonlySet<string> = new Set([
+  'rpc_failed',
+  'session_closed',
+  'session_superseded',
+  'unauthorized',
+  'not_game_session',
+  'missing_ticket_key',
+  'missing_recovery_pepper',
+]);
+
+/**
+ * Whether an exchange that failed with `err` is still undecided: the SDK holds on to it and sends it
+ * again by itself at the next visit. Then nobody may say that nothing was taken, nor start another
+ * one under a new key. 0.17.0 says so in `details.queued`; for 0.16.1 this is the rule of its outbox.
+ */
+export function exchangeWaits(err: unknown): boolean {
+  if (!(err instanceof HubSdkError) || err.code === 'offline') return true; // no answer at all
+  const next = (sdk as unknown as SdkModule).rewardWaits;
+  if (next) return next(err);
+  if (typeof err.details?.queued === 'boolean') return err.details.queued;
+  return err.status !== undefined || err.retryable || KEPT.has(err.code);
 }
 
 /** Whether this SDK and this hub can say which items the account owns. */
