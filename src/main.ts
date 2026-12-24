@@ -97,7 +97,7 @@ import { LowHpWatch } from './game/hudFeedback';
 import { PauseClock } from './game/pause';
 import { applyGodmode, browserStorage, godmodeEnabled } from './game/godmode';
 import { accountFor, chooseOnline, type OnlineSession } from './game/online';
-import type { ChatOut } from './net/protocol';
+import type { ChatOut, SocialOut } from './net/protocol';
 import type { RemoteActor } from './net/replica';
 import { FriendsPanel } from './ui/friends';
 import { HeardSpeech } from './ui/heardSpeech';
@@ -759,12 +759,15 @@ async function boot(): Promise<void> {
     online.chat.add((c: ChatOut) => heard.hear(c));
     online.pictured.add((tick) => heard.picture(tick));
     online.chat.add((c: ChatOut) => audio.chat(c, online.replica.selfId));
-    online.social.add((s) => {
+    const showLists = (s: SocialOut) => {
       friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
       blockReport?.listed(s.ignores);
       chat.setFilters(s.filters);
-    });
+    };
+    online.social.add(showLists);
+    if (online.lists) showLists(online.lists); // the first ones came while the models loaded
+    online.transport.onRejoin(() => blockReport?.rejoined());
     online.trade.add((t) => tradeWindow?.update(t));
     let trading = false;
     online.trade.add(() => {

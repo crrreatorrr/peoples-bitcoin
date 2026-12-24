@@ -1881,12 +1881,17 @@ sim, the host, the protocol and the save are not touched.
   have Ignore. Once it is on it stays on for the page: the world goes by the hub too, so what a block does
   there does not change when this page's session ends.
 - **A block is the ignore message of before.** The world makes it a block in every game. It has no message
-  of its own for "done", only the longer list, so the page says "X is blocked." when that comes and
-  leaves it to the world's own words when it sends some. Blocks go one at a time, or an answer could be
-  taken for another player's.
-- **The hub is asked directly only for people the world does not have** (a private message from another
-  world, somebody who has just left) and for those who were already ignored, maybe in this game alone.
-  Always by account, never by name.
+  of its own for "done", only the longer list. When it sends words, the page leaves it to them. Blocks go one
+  at a time, or an answer could be taken for another player's.
+- **The hub is asked too, by account and never by name:** for people the world does not have (a private
+  message from another world, somebody who has just left), for those who were already ignored, maybe in this
+  game alone, and after the longer list. A world sends the same list when the friends switch went off for the
+  player and it only ignores. So "blocked in every game" is said only when the hub has confirmed it. When it
+  says that blocks are off, the player reads that this game alone ignores X. When it cannot say (no answer, a
+  limit, an ended session), the world's answer stands: "X is blocked."
+- **After a lost connection** the block that waits is sent again, once the world has sent its list as it is
+  now. After a block without an answer, a longer list does not count for the next one: it can be the late
+  answer. Then only the name itself on the list counts.
 - **Nothing is called done, or not done, unless it is known.** With no answer the game says that the player
   may not be blocked, or that the report may not have arrived.
 - **A report holds one line at most:** the one it was opened from. The window shows it before anything is

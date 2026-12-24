@@ -26,6 +26,7 @@ import {
 import { ASK } from '../src/input/config';
 import type { ChatOut, SocialIn } from '../src/net/protocol';
 import { LoopbackTransport } from '../src/net/loopbackTransport';
+import type { Listeners } from '../src/net/transport';
 import { OnlineDriver } from '../src/game/onlineDriver';
 import { content } from './helpers';
 
@@ -193,6 +194,7 @@ function setup(over: Partial<BlockReportDeps> = {}) {
   return { sent, said, asked, opened, hub, block: new BlockReport(deps) };
 }
 const BOB: Person = { userId: 'b0b', name: 'Bob' };
+const CEM: Person = { userId: 'cem', name: 'Cem' };
 const system = (text: string): ChatOut => ({ ch: 'system', text });
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -247,7 +249,7 @@ describe('a block', () => {
     expect(t.sent).toEqual([{ op: 'addIgnore', name: 'Bob', id: 'p:b0b' }]);
   });
 
-  it('says that it is done when the list has grown, and not before', () => {
+  it('says that it is done when the list has grown, and not before', async () => {
     const t = setup();
     t.block.listed(['Eve']);
     t.block.block(BOB);
@@ -255,35 +257,66 @@ describe('a block', () => {
     expect(t.said).toEqual([]);
     t.block.listed(['Eve', 'bob_1984']); // the list has usernames
     t.block.listed(['Eve', 'bob_1984', 'Cem']); // blocked in the plaza
+    await flush();
     vi.advanceTimersByTime(ASK.answerMs * 2);
-    expect(t.said).toEqual(['Bob is blocked.']);
+    expect(t.hub.block.mock.calls).toEqual([['b0b']]);
+    expect(t.said).toEqual(['Bob is blocked in every game.']);
   });
 
-  it('does not take the first list of the world for an answer', () => {
+  it('does not take the first list of the world for an answer', async () => {
     const t = setup();
     t.block.block(BOB);
     t.block.listed(['Eve', 'Cem']);
+    await flush();
     expect(t.said).toEqual([]);
     t.block.listed(['Eve', 'Cem', 'Bob']);
-    expect(t.said).toEqual(['Bob is blocked.']);
+    await flush();
+    expect(t.said).toEqual(['Bob is blocked in every game.']);
   });
+
+  it('does not say "in every game" when the switch went off and the world only ignores', async () => {
+    const t = setup();
+    t.block.listed([]);
+    t.hub.block.mockRejectedValue(refusal('unsupported'));
+    t.block.block(BOB);
+    t.block.listed(['Bob']);
+    await flush();
+    expect(t.said).toEqual([
+      '! You ignore Bob in this game. Bob may not be blocked in the others. This is switched off right now.',
+    ]);
+  });
+
+  it.each([refusal('session_closed'), refusal('rate_limited'), new TypeError('no network')])(
+    "keeps to the world's answer when the hub cannot add to it (%s)",
+    async (err) => {
+      const t = setup();
+      t.block.listed([]);
+      t.hub.block.mockRejectedValue(err);
+      t.block.block(BOB);
+      t.block.listed(['Bob']);
+      await flush();
+      expect(t.said).toEqual(['Bob is blocked.']);
+    },
+  );
 
   it.each([
     'Bob could not be blocked in the hub. They are ignored in this game only.',
     'Bob is now blocked in every game, and no longer your friend.',
-  ])('leaves it to the world when it says more: %s', (text) => {
+  ])('leaves it to the world when it says more: %s', async (text) => {
     const t = setup();
     t.block.listed([]);
     t.block.block(BOB);
-    t.block.block({ userId: 'cem', name: 'Cem' });
+    t.block.block(CEM);
     expect(t.block.heard(system(text))).toBe(false); // so it is shown
     t.block.listed(['Bob']);
+    await flush();
     expect(t.said).toEqual([]);
     // The list with Bob on it was not the answer for Cem.
     expect(t.sent).toHaveLength(2);
     t.block.listed(['Bob', 'Cem']);
-    expect(t.said).toEqual(['Cem is blocked.']);
-    expect(t.hub.block).not.toHaveBeenCalled();
+    await flush();
+    expect(t.said).toEqual(['Cem is blocked in every game.']);
+    expect(t.hub.block.mock.calls).toEqual([['cem']]);
   });
 
   it.each([
@@ -294,7 +327,7 @@ describe('a block', () => {
   ])("shows the world's own refusal, and that is the end of it: %s", (text) => {
     const t = setup();
     t.block.block(BOB);
-    t.block.block({ userId: 'cem', name: 'Cem' });
+    t.block.block(CEM);
     expect(t.block.heard(system(text))).toBe(false);
     expect(t.sent.map((m) => 'name' in m && m.name)).toEqual(['Bob', 'Cem']);
     vi.advanceTimersByTime(ASK.answerMs);
@@ -344,20 +377,89 @@ describe('a block', () => {
     t.block.heard(system('Bob is already on your list.'));
     await flush();
     expect(t.said).toEqual([
-      '! You ignore Bob in this game. Bob is not blocked in the others. Not so fast. Try again in a moment.',
+      '! You ignore Bob in this game. Bob may not be blocked in the others. Not so fast. Try again in a moment.',
     ]);
   });
 
   it('says that nobody answered when the world is silent, and takes the next one', () => {
     const t = setup();
     t.block.block(BOB);
-    t.block.block({ userId: 'cem', name: 'Cem' });
+    t.block.block(CEM);
     expect(t.sent).toHaveLength(1);
     vi.advanceTimersByTime(ASK.answerMs);
     expect(t.said).toEqual([
       '! The world did not answer, so Bob may not be blocked. Try again in a moment.',
     ]);
     expect(t.sent).toHaveLength(2);
+  });
+
+  it('does not take an answer that comes late for the one of the next', async () => {
+    const t = setup();
+    t.block.listed(['Eve']);
+    t.block.block(BOB);
+    t.block.block(CEM);
+    vi.advanceTimersByTime(ASK.answerMs);
+    t.block.listed(['Eve', 'bob_1984']);
+    await flush();
+    expect(t.said).toEqual([
+      '! The world did not answer, so Bob may not be blocked. Try again in a moment.',
+    ]);
+    t.block.listed(['Eve', 'bob_1984', 'Cem']);
+    await flush();
+    expect(t.said.slice(1)).toEqual(['Cem is blocked in every game.']);
+  });
+
+  it('goes out again after a lost connection, once the world has sent its list', async () => {
+    const t = setup();
+    t.block.listed(['Eve']);
+    t.block.block(BOB);
+    t.block.rejoined();
+    expect(t.sent).toHaveLength(1);
+    t.block.listed(['Eve', 'Dan']); // Dan was blocked in the plaza meanwhile
+    expect(t.sent.map((m) => 'name' in m && m.name)).toEqual(['Bob', 'Bob']);
+    await flush();
+    expect(t.said).toEqual([]);
+    t.block.listed(['Eve', 'Dan', 'bob_1984']);
+    await flush();
+    expect(t.said).toEqual(['Bob is blocked in every game.']);
+  });
+
+  it('is not sent before the list when it was asked for right after a lost connection', () => {
+    const t = setup();
+    t.block.listed(['Eve']);
+    t.block.rejoined();
+    t.block.block(BOB);
+    expect(t.sent).toEqual([]);
+    t.block.listed(['Eve']);
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it('asks the hub, and sends nothing again, when the list after a lost connection has them', async () => {
+    const t = setup();
+    t.block.listed([]);
+    t.hub.block.mockRejectedValue(refusal('session_closed'));
+    t.block.block(BOB);
+    t.block.rejoined();
+    t.block.listed(['Bob']);
+    await flush();
+    expect(t.sent).toHaveLength(1);
+    // They may have been on it before, in this game alone.
+    expect(t.said).toEqual([
+      `! You ignore Bob in this game. Bob may not be blocked in the others. ${sessionEndedText('world')}`,
+    ]);
+  });
+
+  it('says that nobody answered when no list comes after a lost connection', () => {
+    const t = setup();
+    t.block.block(BOB);
+    vi.advanceTimersByTime(ASK.answerMs - 1);
+    t.block.rejoined();
+    vi.advanceTimersByTime(ASK.answerMs - 1);
+    expect(t.said).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(t.said).toEqual([
+      '! The world did not answer, so Bob may not be blocked. Try again in a moment.',
+    ]);
   });
 
   it('is over when the world is gone', () => {
@@ -368,45 +470,118 @@ describe('a block', () => {
     expect(t.said).toEqual([]);
   });
 
-  it('leaves every other line of the world alone', () => {
+  it('leaves every other line of the world alone', async () => {
     const t = setup();
     expect(t.block.heard(system('Bob is already on your list.'))).toBe(false); // nobody was blocked
     t.block.block(BOB);
     expect(t.block.heard(system('Cem has logged in.'))).toBe(false);
     expect(t.block.heard({ ch: 'public', from: 'Bob', text: 'x', id: 'p:b0b' })).toBe(false);
     t.block.listed(['Bob']);
-    expect(t.said).toEqual(['Bob is blocked.']);
+    await flush();
+    expect(t.said).toEqual(['Bob is blocked in every game.']);
   });
 });
 
 describe("against the game's own world", () => {
-  it('knows its answers: added, already there, left', async () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** `late`: the page still loads its models while the world sends the first messages. */
+  async function world(late = false) {
     const transport = new LoopbackTransport({
       content: content(),
-      bots: 2,
+      bots: 3,
       chat: false,
       autoLoop: false,
     });
+    // While the connection is gone, what either side sends is dropped.
+    let up = true;
+    const { messages, rejoins } = transport as unknown as {
+      messages: Listeners<[number, string]>;
+      rejoins: Listeners<[]>;
+    };
+    const [send, emit] = [transport.send.bind(transport), messages.emit.bind(messages)];
+    transport.send = (op, body) => void (up && send(op, body));
+    messages.emit = (op, text) => void (up && emit(op, text));
+
     const online = new OnlineDriver(content(), START_ZONE_ID, transport, () => 0);
     const t = setup({ send: (m) => online.sendSocial(m) });
     const shown: string[] = [];
-    online.chat.add((c) => {
-      if (!t.block.heard(c) && c.ch === 'system') shown.push(c.text);
-    });
-    online.social.add((s) => t.block.listed(s.ignores));
-    await transport.join();
+    const listen = () => {
+      online.chat.add((c) => {
+        if (!t.block.heard(c) && c.ch === 'system') shown.push(c.text);
+      });
+      online.social.add((s) => t.block.listed(s.ignores));
+      if (online.lists) t.block.listed(online.lists.ignores);
+      transport.onRejoin(() => t.block.rejoined());
+    };
     const loops = (n: number) => {
       for (let i = 0; i < n; i++) transport.pump();
     };
+    if (!late) listen();
+    await transport.join();
     loops(20);
-    const bot = { userId: 'bot1', name: 'Bot 1' };
-    t.block.block(bot);
-    loops(20);
-    expect(t.said).toEqual(['Bot 1 is blocked.']);
+    if (late) listen();
+    return {
+      ...t,
+      online,
+      shown,
+      loops,
+      cut: () => (up = false),
+      back: () => {
+        up = true;
+        rejoins.emit();
+      },
+      ignored: () => transport.host.viewOf!('me')!.player.social.ignores.map((i) => i.id),
+    };
+  }
+  const bot = (n: number): Person => ({ userId: `bot${n}`, name: `Bot ${n}` });
 
-    t.block.block(bot);
+  it('says only of the right one that they are blocked when the connection is lost', async () => {
+    const t = await world();
+    t.block.block(bot(2));
+    t.cut();
+    t.loops(5); // the world has it, and its answer is lost
+    expect(t.ignored()).toEqual(['bot2']);
+    t.block.block(bot(3));
+    vi.advanceTimersByTime(ASK.answerMs); // the one for Bot 3 is lost as well
+    expect(t.said).toEqual([
+      '! The world did not answer, so Bot 2 may not be blocked. Try again in a moment.',
+    ]);
+    t.back();
+    t.loops(20);
+    await flush();
+    expect(t.ignored()).toEqual(['bot2', 'bot3']);
+    expect(t.said.slice(1)).toEqual(['Bot 3 is blocked in every game.']);
+    expect(t.hub.block.mock.calls).toEqual([['bot3']]);
+    t.block.stop();
+    t.online.dispose();
+  });
+
+  it('knows the list that came while the page was still loading', async () => {
+    const t = await world(true);
+    t.block.block({ userId: 'bot1', name: 'Bot' }); // a nameplate cut from a longer username
+    t.loops(20);
+    await flush();
+    expect(t.ignored()).toEqual(['bot1']);
+    vi.advanceTimersByTime(ASK.answerMs);
+    expect(t.said).toEqual(['Bot is blocked in every game.']);
+    t.block.stop();
+    t.online.dispose();
+  });
+
+  it('knows its answers: added, already there, left', async () => {
+    const t = await world();
+    const { online, shown, loops } = t;
+    t.block.block(bot(1));
+    loops(20);
+    await flush();
+    expect(t.said).toEqual(['Bot 1 is blocked in every game.']);
+
+    t.block.block(bot(1));
     loops(5);
     await flush();
+    expect(t.hub.block).toHaveBeenCalledTimes(2);
     expect(t.hub.block).toHaveBeenLastCalledWith('bot1');
 
     t.block.block(BOB);

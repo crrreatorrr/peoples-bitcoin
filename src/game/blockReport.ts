@@ -3,10 +3,12 @@
  * friends and blocks (src/hub/social.ts). Elsewhere players have Ignore, as before.
  *
  * A block goes to the world as the same message as an ignore, and the world makes it one in every
- * game. It says how that went, or only sends the longer list. The world can take only somebody who
- * is in it now. For everybody else (a private message from another world, somebody who has just
- * left) the hub is asked directly, by account: by name it could be another player.
+ * game. It says when that did not work, or only sends the longer list. The world can take only
+ * somebody who is in it now. For everybody else (a private message from another world, somebody who
+ * has just left) the hub is asked directly, by account: by name it could be another player. It is
+ * also asked after a longer list, because a world without the hub's blocks sends the same one.
  */
+import { errorCode } from '../hub/bridge';
 import { ASK } from '../input/config';
 import {
   accountOf,
@@ -65,9 +67,11 @@ export class BlockReport {
   /** Blocks that wait for the world, the first of them sent: one at a time, so answers are clear. */
   private readonly waiting: Person[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** The ignore list as the world last sent it (null: not yet), and as it was before the block. */
+  /** The ignore list as the world last sent it (null: not known), and as it was before the block. */
   private ignores: readonly string[] | null = null;
   private before: readonly string[] | null = null;
+  /** The connection was lost and is back: no block goes out before the list as it is now. */
+  private rejoining = false;
   /** The world has said in words how the first one went. */
   private told = false;
 
@@ -109,12 +113,22 @@ export class BlockReport {
   /** The world sent the lists. */
   listed(ignores: readonly string[]): void {
     this.ignores = ignores;
+    const back = this.rejoining;
+    this.rejoining = false;
     const [who] = this.waiting;
     if (!who) return;
     const longer = this.before !== null && ignores.length > this.before.length;
-    if (!longer && (!ignores.includes(who.name) || this.before?.includes(who.name))) return;
-    if (!this.told) this.deps.say(`${who.name} is blocked.`, 'game');
-    this.next();
+    if (longer || (ignores.includes(who.name) && !this.before?.includes(who.name))) {
+      // Without a list from before, they may have been on it already.
+      if (!this.told) void this.blockInHub(who, this.before ? 'added' : 'listed');
+      this.next();
+    } else if (back) this.sendFirst();
+  }
+
+  /** The connection to the world was lost and is back. What was sent in between never arrived. */
+  rejoined(): void {
+    this.rejoining = true;
+    this.sendFirst();
   }
 
   /** A line from the world. True when it is not to be shown: this file says how it went instead. */
@@ -122,7 +136,7 @@ export class BlockReport {
     const [who] = this.waiting;
     if (!who || c.ch !== 'system') return false;
     if (LEFT.test(c.text) || LISTED.test(c.text)) {
-      void this.blockInHub(who, LISTED.test(c.text));
+      void this.blockInHub(who, LEFT.test(c.text) ? 'left' : 'listed');
       this.next();
       return true;
     }
@@ -139,39 +153,53 @@ export class BlockReport {
   }
 
   private sendFirst(): void {
+    clearTimeout(this.timer);
     const [who] = this.waiting;
     if (!who) return;
-    this.before = this.ignores;
+    this.before = this.rejoining ? null : this.ignores;
     this.told = false;
-    this.deps.send({ op: 'addIgnore', name: who.name, id: `p:${who.userId}` });
+    if (!this.rejoining) this.deps.send({ op: 'addIgnore', name: who.name, id: `p:${who.userId}` });
     this.timer = setTimeout(() => {
       if (!this.told)
         this.deps.say(
           `The world did not answer, so ${who.name} may not be blocked. Try again in a moment.`,
           'warning',
         );
+      // The answer can still come, and the list that is longer by it is not the next one's answer.
+      this.ignores = null;
       this.next();
     }, ASK.answerMs);
   }
 
   private next(): void {
-    clearTimeout(this.timer);
     this.waiting.shift();
     this.sendFirst();
   }
 
-  /** `ignored`: the world has them on the ignore list, which can be for this game alone. */
-  private async blockInHub({ userId, name }: Person, ignored: boolean): Promise<void> {
+  /**
+   * `left`: the world does not have them. `listed`: they are on its list, maybe for this game alone.
+   * `added`: they are new on it, and the world has said nothing against a block in every game.
+   */
+  private async blockInHub(
+    { userId, name }: Person,
+    inWorld: 'left' | 'listed' | 'added',
+  ): Promise<void> {
+    const left = inWorld === 'left';
     try {
       await this.deps.social.block(userId);
-      const soon = ignored ? '' : ' It can take half a minute to count in this world.';
+      const soon = left ? ' It can take half a minute to count in this world.' : '';
       this.deps.say(`${name} is blocked in every game.${soon}`, 'game');
     } catch (err) {
-      const here = ignored ? `You ignore ${name} in this game. ` : '';
-      const where = ignored ? ' in the others' : '';
+      // Only with the hub's switch off does a world keep quiet about a block in this game alone.
+      if (inWorld === 'added' && errorCode(err) !== 'unsupported') {
+        this.deps.say(`${name} is blocked.`, 'game');
+        return;
+      }
+      const here = left ? '' : `You ignore ${name} in this game. `;
+      const where = left ? '' : ' in the others';
       const what = unanswered(err)
         ? `The hub did not answer, so ${name} may not be blocked${where}. Try again in a moment.`
-        : `${name} is not blocked${where}. ${refusalText(err)}`;
+        : `${name} ${left ? 'is not' : 'may not be'} blocked${where}. ${refusalText(err)}`;
       this.deps.say(here + what, 'warning');
     }
   }

@@ -15,6 +15,8 @@ world, players have Ignore as before. No sim change.
 - Friends in the plaza see that you are in this game for as long as your hub session lasts.
 - A press right after a window came up, changed or closed counts for nothing, so a double tap can neither
   block nor send.
+- Online, the friends list and the chat filters are right from the start, also when the models of the first
+  zone take long to load. Before, they could stay empty for up to half a minute.
 
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
