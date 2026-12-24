@@ -367,6 +367,24 @@ describe('the main menu', () => {
     expect(status()).toBe(doubles.words.saved);
   });
 
+  it('keeps that sentence when the worlds cannot be listed: it comes only once', async () => {
+    doubles.worlds = async () => {
+      throw new Error('offline');
+    };
+    void open(fakeHub(), memory({ 'peoples-bitcoin.save': '{}' }));
+    await settle();
+    expect(status()).toBe(`${OFFLINE_STAYS} Worlds are unavailable (offline).`);
+  });
+
+  it('says once that the session has ended when the list says so as well', async () => {
+    doubles.worlds = async () => {
+      throw new HubSdkError('session_closed', 'The hub session has ended');
+    };
+    void open(fakeHub({ state: ended('expired') }));
+    await settle();
+    expect(status()).toBe(doubles.words.saved);
+  });
+
   it('says so when the session ends while it is open, and offers Sign in', async () => {
     const hub = fakeHub();
     void open(hub);

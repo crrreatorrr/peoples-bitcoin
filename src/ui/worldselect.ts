@@ -206,11 +206,10 @@ export class WorldSelect {
       this.worlds = [];
       this.selected = null;
       this.group = 0;
-      this.setStatus(
-        sessionIsOver(err)
-          ? sessionEndedText('world')
-          : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').',
-      );
+      const problem = sessionIsOver(err)
+        ? sessionEndedText('world')
+        : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').';
+      this.setStatus(message && message !== problem ? `${message} ${problem}` : problem);
     }
     this.loading = false;
     this.paint();
