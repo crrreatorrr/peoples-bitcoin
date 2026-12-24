@@ -24,6 +24,10 @@ const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
 /** Before hub-sdk 0.17.0 the only way back in is the hub itself. */
 const ENDED_WITHOUT_SIGN_IN = 'Your hub session has ended. Return to the hub and enter again.';
 
+/** The SDK's words all say where the progress is kept, which would be untrue here. */
+const ENDED_UNSAVED =
+  'Your hub session has ended. This game is not being saved. Sign in to earn rewards again.';
+
 /** The refusals that mean the hub session is over. They can come before `onSessionState` says so. */
 const OVER = /not_game_session|no_session|session_closed|session_superseded|session_expired/;
 
@@ -39,12 +43,18 @@ export function sessionIsOver(err: unknown): boolean {
  *   session ended, so its progress is always saved.
  * - `practice`: offline play, kept in this browser. After a hub sign-out it waits here for the
  *   account to come back.
+ * - `unsaved`: offline play that this browser does not keep (storage full or blocked, or a visit
+ *   whose owner is not known).
  *
  * After a sign-out before this page loaded, what is played now belongs to no account.
  */
-export function sessionEndedText(playing: 'world' | 'practice', state?: SessionState): string {
+export function sessionEndedText(
+  playing: 'world' | 'practice' | 'unsaved',
+  state?: SessionState,
+): string {
   const words = sessionEndedWords();
   if (!words) return ENDED_WITHOUT_SIGN_IN;
+  if (playing === 'unsaved') return ENDED_UNSAVED;
   if (state?.status !== 'ended' || state.savesContinue) return words.saved;
   if (state.atLoad && words.loaded) return words.loaded;
   return playing === 'world' ? words.saved : words.device;

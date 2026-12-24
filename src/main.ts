@@ -334,9 +334,11 @@ async function boot(): Promise<void> {
   );
   if (!online && bridge.mode === 'hub') chat.add(PRACTICE_NOTICE, 'warning');
   // Play goes on when the hub session ends: a line in the chat, never a question.
-  account?.onEnded((ended) =>
-    chat.add(sessionEndedText(online ? 'world' : 'practice', ended), 'warning'),
-  );
+  account?.onEnded((ended) => {
+    // Another tab that took this game over saves it.
+    const playing = online ? 'world' : frozen || persist() ? 'practice' : 'unsaved';
+    chat.add(sessionEndedText(playing, ended), 'warning');
+  });
   const openShopId = () =>
     state.player.interface?.kind === 'terminal' ? state.player.interface.shopId : TERMINAL_SHOP_ID;
 

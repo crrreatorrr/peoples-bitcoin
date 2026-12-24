@@ -324,6 +324,17 @@ describe('the words when a session ends', () => {
     expect(sessionEndedText('world')).toBe(doubles.words.saved);
   });
 
+  it('never says that a game is kept which this browser does not save', () => {
+    for (const reason of ['expired', 'signed_out'] as const) {
+      const text = sessionEndedText('unsaved', ended(reason));
+      expect(text).toMatch(/^Your hub session has ended\. This game is not being saved\./);
+      expect(Object.values(doubles.words)).not.toContain(text);
+    }
+    // Saved once more at that moment, so the line is about now and not about the last autosave.
+    const main = new TextDecoder().decode(readFileSync('src/main.ts'));
+    expect(main).toContain("online ? 'world' : frozen || persist() ? 'practice' : 'unsaved'");
+  });
+
   it('says practice stays on this device after a hub sign-out only', () => {
     expect(sessionEndedText('practice', ended('expired'))).toBe(doubles.words.saved);
     expect(sessionEndedText('practice', ended('superseded'))).toBe(doubles.words.saved);
