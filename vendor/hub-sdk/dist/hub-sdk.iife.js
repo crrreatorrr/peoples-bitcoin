@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk 0.16.1 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
+/*! @metaverse/hub-sdk 0.17.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
 "use strict";
 var HubSDK = (() => {
   var __defProp = Object.defineProperty;
@@ -1692,7 +1692,7 @@ var HubSDK = (() => {
   var index_exports = {};
   __export(index_exports, {
     BOARD_IDS: () => BOARD_IDS,
-    BoardId: () => BoardId,
+    BoardId: () => BoardId2,
     CHAT_COLORS: () => CHAT_COLORS,
     CHAT_EFFECTS: () => CHAT_EFFECTS,
     CHAT_RATE: () => CHAT_RATE,
@@ -1712,6 +1712,8 @@ var HubSDK = (() => {
     HUB_OUTBOX_DB_SCOPED: () => HUB_OUTBOX_DB_SCOPED,
     HubEvent: () => HubEvent,
     HubSdkError: () => HubSdkError,
+    IMPORT_TEXT: () => IMPORT_TEXT,
+    ITEM_TEXT: () => ITEM_TEXT,
     LOCAL_NAKAMA: () => LOCAL_NAKAMA,
     MOCK_TICKET_EARN_CAP: () => MOCK_TICKET_EARN_CAP,
     MOCK_TICKET_KEY: () => MOCK_TICKET_KEY,
@@ -1721,8 +1723,11 @@ var HubSDK = (() => {
     RELIC_BY_GAME: () => RELIC_BY_GAME,
     RELIC_IDS: () => RELIC_IDS,
     SAVE_MAX_BYTES: () => SAVE_MAX_BYTES,
+    SESSION_ENDED_TEXT: () => SESSION_ENDED_TEXT,
     TICKETS_PER_VERSE: () => TICKETS_PER_VERSE,
     VERSE_DAILY_CAP: () => VERSE_DAILY_CAP,
+    announceEarned: () => announceEarned,
+    beginHubVisit: () => beginHubVisit,
     canonicalGameId: () => canonicalGameId,
     chatRuleOutcome: () => chatRuleOutcome,
     conflictSave: () => conflictSave,
@@ -1731,7 +1736,10 @@ var HubSDK = (() => {
     createNakamaClient: () => createNakamaClient,
     createProgressStore: () => createProgressStore,
     createRealtime: () => createRealtime,
+    createSocial: () => createSocial,
+    earnedText: () => earnedText,
     encodeSave: () => encodeSave,
+    equipText: () => equipText,
     errorCodeFromMessage: () => errorCodeFromMessage,
     feedbackTransportFromSdk: () => feedbackTransportFromSdk,
     fitFeedbackMeta: () => fitFeedbackMeta,
@@ -1741,24 +1749,32 @@ var HubSDK = (() => {
     installHubSdk: () => installHubSdk,
     isBoardId: () => isBoardId,
     isGameId: () => isGameId,
+    isMissing: () => isMissing,
     isRelicId: () => isRelicId,
     memoryKeyValue: () => memoryKeyValue,
     mintMockTicket: () => mintMockTicket,
     mockLabelMatches: () => mockLabelMatches,
     normalizeChatText: () => normalizeChatText,
+    readLook: () => readLook,
     readSaveResult: () => readSaveResult,
     readTicketParam: () => readTicketParam,
     realtimeFromSdk: () => realtimeFromSdk,
     relicForEvent: () => relicForEvent,
+    reportGoal: () => reportGoal,
+    rewardWaits: () => rewardWaits,
+    runPartyArrival: () => runPartyArrival,
+    socialFromSdk: () => socialFromSdk,
     stripTicketParam: () => stripTicketParam,
     takeChatToken: () => takeChatToken,
     tokenExpiryMs: () => tokenExpiryMs,
+    usableHere: () => usableHere,
     userIdFromToken: () => userIdFromToken,
     validateChatContent: () => validateChatContent,
-    verifyMockTicket: () => verifyMockTicket
+    verifyMockTicket: () => verifyMockTicket,
+    waitingText: () => waitingText
   });
 
-  // packages/hub-sdk/src/types.ts
+  // packages/hub-sdk/src/registry.gen.ts
   var GAME_IDS = [
     "hpos10i",
     "nobu",
@@ -1770,22 +1786,11 @@ var HubSDK = (() => {
     "sproto-open-world",
     "sproto-racer"
   ];
-  var RELIC_IDS = [
-    "hpos10i_core",
-    "genesis_shard",
-    "cones_tip",
-    "tinubu_crown",
-    "tidebreaker_belt",
-    "breakwater_coin",
-    "marina_anchor",
-    "dragon_scale"
-  ];
-  var FOUR_LIGHTS_RELIC_IDS = ["hpos10i_core", "genesis_shard", "cones_tip", "tinubu_crown"];
-  var RELIC_BY_GAME = {
-    hpos10i: "hpos10i_core",
+  var GAME_RELICS = {
+    "hpos10i": "hpos10i_core",
+    "nobu": "cones_tip",
     "peoples-bitcoin": "genesis_shard",
-    nobu: "cones_tip",
-    sproto: "tinubu_crown",
+    "sproto": "tinubu_crown",
     "sproto-fighter": "tidebreaker_belt",
     "sproto-arcade": "breakwater_coin",
     "sproto-coop-battle": "marina_anchor"
@@ -1797,18 +1802,35 @@ var HubSDK = (() => {
     SprotoWins: "sproto_wins",
     Meta: "meta"
   };
-  var BOARD_IDS = [
-    BoardId.Hpos10iActTime,
-    BoardId.NobuTrialTime,
-    BoardId.PbTotalXp,
-    BoardId.SprotoWins,
-    BoardId.Meta
+  var BOARD_ORDER = {
+    hpos10i_act_time: "asc",
+    nobu_trial_time: "asc",
+    pb_total_xp: "desc",
+    sproto_wins: "incr",
+    meta: "desc"
+  };
+
+  // packages/hub-sdk/src/types.ts
+  var RELIC_IDS = [
+    "hpos10i_core",
+    "genesis_shard",
+    "cones_tip",
+    "tinubu_crown",
+    "tidebreaker_belt",
+    "breakwater_coin",
+    "marina_anchor",
+    "dragon_scale"
   ];
+  var FOUR_LIGHTS_RELIC_IDS = ["hpos10i_core", "genesis_shard", "cones_tip", "tinubu_crown"];
+  var RELIC_BY_GAME = GAME_RELICS;
+  var BoardId2 = BoardId;
+  var BOARD_IDS = Object.values(BoardId2);
   var TICKETS_PER_VERSE = 10;
   var VERSE_DAILY_CAP = 50;
   var MOCK_TICKET_EARN_CAP = 1e3;
   var MOCK_TICKET_TTL_SECONDS = 60;
   var SAVE_MAX_BYTES = 16384;
+  var HPOS_ACT_TIME = { zone: "z1_retro_rush_hills", act: 1, least: 23, most: 1800 };
   var NOBU_TRIAL_FLOOR_MS = {
     "1": 15e3,
     "2": 15e3,
@@ -1834,6 +1856,17 @@ var HubSDK = (() => {
     return BOARD_IDS.includes(value);
   }
 
+  // packages/hub-sdk/src/earnRules.ts
+  var MOCK_EARN_RULES = {
+    hpos10i: { level_end: 20 },
+    nobu: { level_end: 20 },
+    sproto: { win: 0, duel_win: 0 },
+    "sproto-fighter": { fighter_win: 0 },
+    "sproto-arcade": { arcade_clear: 20 }
+  };
+  var SERVER_ONLY_GAME = "peoples-bitcoin";
+  var MOCK_SESSION_CAP = 200;
+
   // packages/hub-sdk/src/events.ts
   var HubEvent = {
     Ready: "ready",
@@ -1858,7 +1891,7 @@ var HubSDK = (() => {
       if (payload.zone === "z1_retro_rush_hills" && payload.act === 1) return own;
       return void 0;
     }
-    if (eventId === HubEvent.PbQuestComplete && game === "peoples-bitcoin") {
+    if (eventId === HubEvent.PbQuestComplete && game === SERVER_ONLY_GAME) {
       if (payload.questId === "quest_tutorial") return own;
       return void 0;
     }
@@ -1890,14 +1923,9 @@ var HubSDK = (() => {
   var HubSdkError = class extends Error {
     code;
     status;
-    /** Tickets still allowed under the cap that rejected the call. */
     capLeft;
     sessionCapLeft;
     dailyCapLeft;
-    /**
-     * Every other field of the server's error body (0.12.0), for example `verseCapLeft`,
-     * `relic_granted`, `retryAt` or `tickets`. Absent when the body had none.
-     */
     details;
     constructor(code, message, status, capLeft, sessionCapLeft, dailyCapLeft, details) {
       super(message);
@@ -1909,16 +1937,11 @@ var HubSDK = (() => {
       this.dailyCapLeft = dailyCapLeft ?? (code === "daily_ticket_cap" ? capLeft : void 0);
       if (details && Object.keys(details).length) this.details = details;
     }
-    /**
-     * True when sending the same request again later may succeed (0.12.0): a request timeout
-     * (`timeout`), `rate_limited`, `too_soon`, `maintenance`, or an HTTP 408, 429 or 5xx.
-     */
     get retryable() {
       if (RETRYABLE_CODES.has(this.code)) return true;
       const status = this.status;
       return status === 408 || status === 429 || status !== void 0 && status >= 500;
     }
-    /** `details.retryAt` as epoch milliseconds, when the server named one (seconds are converted). */
     get retryAt() {
       const raw = this.details?.retryAt;
       const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
@@ -1996,6 +2019,9 @@ var HubSDK = (() => {
       fallbackStores[kind] = store;
     }
     return store;
+  }
+  function isPageOnly(store) {
+    return store === fallbackStores.local || store === fallbackStores.session;
   }
   function browserKeyValue(kind) {
     if (typeof window === "undefined") return fallbackStore(kind);
@@ -2101,22 +2127,25 @@ var HubSDK = (() => {
       return null;
     }
   }
+  function readHashParam(hash, key) {
+    return new URLSearchParams(hash.replace(/^#/, "")).get(key);
+  }
+  function dropHashParams(hash, keys) {
+    const named = (part, before) => keys.some((key) => readHashParam(before + part, key) !== null);
+    const rest = hash.replace(/^#/, "").split("&").filter((part) => part !== "" && !named(part, "#&"));
+    let first = 0;
+    while (first < rest.length && named(rest[first], "#")) first += 1;
+    return first < rest.length ? `#${rest.slice(first).join("&")}` : "";
+  }
   function readTicketParam(hash) {
-    const raw = hash.startsWith("#") ? hash.slice(1) : hash;
-    if (!raw) return null;
-    return new URLSearchParams(raw).get("t");
+    return readHashParam(hash, "t");
   }
   function withTicketParam(hash, ticket) {
-    const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
-    params.set("t", ticket);
-    return `#${params.toString()}`;
+    const rest = dropHashParams(hash, ["t"]).slice(1);
+    return `#${rest ? `${rest}&` : ""}t=${encodeURIComponent(ticket)}`;
   }
   function stripTicketParam(hash) {
-    const raw = hash.startsWith("#") ? hash.slice(1) : hash;
-    const params = new URLSearchParams(raw);
-    params.delete("t");
-    const next = params.toString();
-    return next ? `#${next}` : "";
+    return dropHashParams(hash, ["t"]);
   }
 
   // packages/hub-sdk/src/progress.ts
@@ -2152,7 +2181,7 @@ var HubSDK = (() => {
     let keepaliveBody = null;
     let offBeforeExit = null;
     const heldDirty = /* @__PURE__ */ new Set();
-    const listeners = /* @__PURE__ */ new Set();
+    const listeners2 = /* @__PURE__ */ new Set();
     const slotKey = (o) => o.kind === "device" ? key : o.kind === "account" ? `${key}@${o.playerId}` : null;
     const dirtyKey = (o) => o.kind === "account" ? `${key}@${o.playerId}:unsynced` : null;
     function readRaw(k) {
@@ -2216,13 +2245,20 @@ var HubSDK = (() => {
     }
     let value = readSlot(owner);
     const emit = () => {
-      for (const listener of listeners) listener();
+      for (const listener of listeners2) listener();
     };
     function clearTimers() {
       if (pushTimer) clearTimeout(pushTimer);
       if (retryTimer) clearTimeout(retryTimer);
       pushTimer = null;
       retryTimer = null;
+    }
+    function otherPlayer() {
+      const now = cloud?.getSession?.()?.playerId;
+      return owner.kind === "account" && now !== void 0 && now !== owner.playerId;
+    }
+    function checkPlayer() {
+      if (otherPlayer()) throw new HubSdkError("session_closed", "Another player has signed in on this page; this progress waits on the device for its own player");
     }
     function schedulePush(delay) {
       if (owner.kind !== "account" || !cloud) return;
@@ -2244,7 +2280,9 @@ var HubSDK = (() => {
       emit();
       const startRevision = revision;
       pushing = (async () => {
+        await null;
         try {
+          checkPlayer();
           let remote = await api.loadSave();
           if (at !== epoch) return;
           let fromRemote = false;
@@ -2260,6 +2298,7 @@ var HubSDK = (() => {
             cloudVersion = base;
             if (stable(body) === stable(toCloud(theirs ?? model.empty()))) break;
             try {
+              checkPlayer();
               const saved = await api.writeSave(body, base === void 0 ? void 0 : { ifVersion: base });
               if (at !== epoch) return;
               cloudVersion = saved?.data ? saved.version : void 0;
@@ -2314,7 +2353,7 @@ var HubSDK = (() => {
       owner = next;
     }
     function flushKeepalive() {
-      if (owner.kind !== "account" || !cloud?.writeSave || !isDirty(owner)) return false;
+      if (owner.kind !== "account" || !cloud?.writeSave || !isDirty(owner) || otherPlayer()) return false;
       if (pushTimer) {
         clearTimeout(pushTimer);
         pushTimer = null;
@@ -2350,7 +2389,163 @@ var HubSDK = (() => {
       );
       return true;
     }
-    return {
+    const importedByKey = `${key}:imported-by`;
+    const notMineKey = `${key}:not-mine`;
+    const heldNotMine = /* @__PURE__ */ new Set();
+    let warned = false;
+    function readNotMine() {
+      const list = readRaw(notMineKey);
+      return [...Array.isArray(list) ? list.filter((id) => typeof id === "string") : [], ...heldNotMine];
+    }
+    function writeMark(k, mark) {
+      try {
+        if (mark === null) storage?.removeItem(k);
+        else storage?.setItem(k, JSON.stringify(mark));
+      } catch {
+      }
+    }
+    function importedBy() {
+      const mark = readRaw(importedByKey);
+      return typeof mark === "string" ? mark : null;
+    }
+    function mergeToFit(account, added) {
+      const merged = model.merge(account, model.normalize(added));
+      try {
+        encodeSave(toCloud(merged));
+        return merged;
+      } catch (error) {
+        options.onError?.(error);
+        return null;
+      }
+    }
+    async function addDevice(rules, o, api, at) {
+      let remote = await api.loadSave();
+      const takenBefore = importedBy();
+      const hasAll = (account) => !rules.from(readSlot({ kind: "device" }), account);
+      const refused = (gone = false) => {
+        let keep = takenBefore !== null || importedBy() !== o.playerId;
+        try {
+          keep ||= !gone && hasAll(readSlot(o));
+        } catch {
+        }
+        if (!keep) writeMark(importedByKey, null);
+        return "failed";
+      };
+      try {
+        for (let attempt = 0; ; attempt += 1) {
+          if (at !== epoch) return refused();
+          const takenBy = importedBy();
+          if (takenBy !== null && takenBy !== o.playerId) return "failed";
+          const theirs = remote.data ? fromCloud(remote.data) : null;
+          const ours = model.merge(value, readSlot(o));
+          const account = theirs ? model.merge(ours, theirs) : ours;
+          const device = readSlot({ kind: "device" });
+          const added = rules.from(device, account);
+          if (!added && takenBefore !== o.playerId && [model.empty(), model.normalize(null)].some((none) => stable(device) === stable(none))) return refused(true);
+          const next = added ? mergeToFit(account, added) : account;
+          if (!next) return refused();
+          const body = toCloud(next);
+          const base = remote.data ? remote.version : "";
+          const sent = revision;
+          writeMark(importedByKey, o.playerId);
+          if (importedBy() !== o.playerId) throw new Error("This browser cannot store whose progress this is");
+          let version = base;
+          let lost = null;
+          try {
+            checkPlayer();
+            if (stable(body) !== stable(toCloud(theirs ?? model.empty()))) {
+              const saved = await api.writeSave(body, base === void 0 ? void 0 : { ifVersion: base });
+              version = saved?.data ? saved.version : void 0;
+            }
+          } catch (error) {
+            const current = conflictSave(error);
+            if (current && attempt + 1 < CONFLICT_RETRIES) {
+              remote = current;
+              continue;
+            }
+            if (current || isFinal(error)) throw error;
+            lost = error;
+          }
+          if (importedBy() === null) writeMark(importedByKey, o.playerId);
+          if (at !== epoch) return "pending";
+          try {
+            value = model.merge(model.merge(value, readSlot(o)), next);
+            writeSlot(o, value);
+            if (lost !== null) {
+              setDirty(o, true);
+              failed(lost);
+            } else {
+              cloudVersion = version;
+              if (revision === sent) {
+                setDirty(o, false);
+                status = "synced";
+              } else {
+                status = "syncing";
+              }
+            }
+            if (theirs && stable(account) !== stable(ours)) options.onRemote?.(value);
+            emit();
+            return status === "synced" && hasAll(value) ? "added" : "pending";
+          } catch (error) {
+            options.onError?.(error);
+            return "pending";
+          }
+        }
+      } catch (error) {
+        options.onError?.(error);
+        return refused();
+      }
+    }
+    async function findImport() {
+      const rules = options.import;
+      if (!rules || !cloud?.importStatus || !cloud.recordImport) return null;
+      await pushing?.catch(() => void 0);
+      const o = owner;
+      const api = cloud;
+      const at = epoch;
+      if (o.kind !== "account" || status !== "synced") return null;
+      const takenBy = importedBy();
+      if (takenBy !== null && takenBy !== o.playerId || readNotMine().includes(o.playerId)) return null;
+      const device = readSlot({ kind: "device" });
+      const next = rules.from(device, value);
+      if (next ? !mergeToFit(value, next) : takenBy !== o.playerId) return null;
+      const hub = await api.importStatus();
+      if (at !== epoch || otherPlayer() || !hub || hub.decision !== null) return null;
+      if (!next) {
+        await api.recordImport("imported");
+        return null;
+      }
+      return {
+        accountName: hub.accountName,
+        summary: rules.summary?.(device, value) ?? [],
+        async accept() {
+          while (pushing) await pushing.catch(() => void 0);
+          if (at !== epoch) return "failed";
+          const adding = addDevice(rules, o, api, at).catch((error) => {
+            options.onError?.(error);
+            return "failed";
+          }).finally(() => {
+            pushing = null;
+          });
+          pushing = adding.then(() => void 0);
+          const result = await adding;
+          if (result !== "added") return result;
+          try {
+            if (at !== epoch || otherPlayer()) return "pending";
+            await api.recordImport("imported");
+            return "imported";
+          } catch (error) {
+            options.onError?.(error);
+            return "pending";
+          }
+        },
+        async decline() {
+          heldNotMine.add(o.playerId);
+          writeMark(notMineKey, [...new Set(readNotMine())].slice(-50));
+        }
+      };
+    }
+    const store = {
       get: () => value,
       owner: () => owner,
       sync: () => status,
@@ -2376,9 +2571,9 @@ var HubSDK = (() => {
         return changed === null || changed === slotKey(owner);
       },
       subscribe(listener) {
-        listeners.add(listener);
+        listeners2.add(listener);
         return () => {
-          listeners.delete(listener);
+          listeners2.delete(listener);
         };
       },
       hold() {
@@ -2395,6 +2590,10 @@ var HubSDK = (() => {
         const next = { kind: "account", playerId };
         moveTo(next);
         cloud = api;
+        if (options.import && !warned && (!api.importStatus || !api.recordImport)) {
+          warned = true;
+          console.warn("hub-sdk: the import question never appears: attach() got an object without importStatus and recordImport. Pass the SDK itself, or add both to the wrapper.");
+        }
         offBeforeExit = api.onBeforeExit?.(() => void flushKeepalive()) ?? null;
         value = readSlot(next);
         if (earned) {
@@ -2427,8 +2626,17 @@ var HubSDK = (() => {
           pushTimer = null;
         }
         return push();
+      },
+      async importOffer() {
+        try {
+          return await findImport();
+        } catch (error) {
+          options.onError?.(error);
+          return null;
+        }
       }
     };
+    return store;
   }
   function hubVisitStarting(game, hash, session) {
     const fragment = hash ?? (typeof location !== "undefined" ? location.hash : "");
@@ -2440,6 +2648,20 @@ var HubSDK = (() => {
       return false;
     }
   }
+
+  // packages/hub-sdk/src/progressImport.ts
+  var IMPORT_TEXT = Object.freeze({
+    question({ accountName, summary }) {
+      const what = summary.length ? ` ${summary.join(", ")}.` : "";
+      return `Add progress from this device to ${accountName}?${what} You can do this once for each game. If you choose Not mine, we will not ask again on this device.`;
+    },
+    accept: "Add it",
+    decline: "Not mine",
+    later: "Ask me later",
+    imported: "Added to your account.",
+    pending: "Added on this device. The hub does not have all of it yet. The game tries again by itself.",
+    failed: "Nothing was added. Try again later."
+  });
 
   // packages/hub-sdk/src/env.ts
   function defaultEnv() {
@@ -2469,123 +2691,275 @@ var HubSDK = (() => {
   }
   function resolveHubEnv(env) {
     const browser = typeof window !== "undefined" ? defaultEnv() : null;
+    const writeHash = env.writeHash ?? browser?.writeHash ?? (() => void 0);
     return {
       hubUrl: env.hubUrl ?? browser?.hubUrl ?? "/hub/",
       local: env.local ?? browser?.local ?? memoryKeyValue(),
       session: env.session ?? browser?.session ?? memoryKeyValue(),
       now: env.now ?? browser?.now ?? (() => Date.now()),
       readHash: env.readHash ?? browser?.readHash ?? (() => ""),
-      writeHash: env.writeHash ?? browser?.writeHash ?? (() => void 0),
+      writeHash: (hash) => {
+        try {
+          writeHash(hash);
+        } catch {
+        }
+      },
       assign: env.assign ?? browser?.assign ?? (() => void 0),
       releasePointer: env.releasePointer ?? browser?.releasePointer ?? (() => void 0),
       clearBeforeUnload: env.clearBeforeUnload ?? browser?.clearBeforeUnload ?? (() => void 0)
     };
   }
 
-  // packages/hub-sdk/src/pbShop.ts
-  var PB_SHOP = {
-    "shop_staffwright:item_coom": { shopId: "shop_staffwright", itemId: "item_coom", packSize: 100, price: 7, sellPrice: 2 },
-    "shop_staffwright:item_hopium_soda": { shopId: "shop_staffwright", itemId: "item_hopium_soda", packSize: 1, price: 4, sellPrice: 0 },
-    "shop_staffwright:item_moonward_hat": { shopId: "shop_staffwright", itemId: "item_moonward_hat", packSize: 1, price: 65, sellPrice: 7 },
-    "shop_staffwright:item_moonward_robe": { shopId: "shop_staffwright", itemId: "item_moonward_robe", packSize: 1, price: 88, sellPrice: 13 },
-    "shop_staffwright:item_tp_soundbite": { shopId: "shop_staffwright", itemId: "item_tp_soundbite", packSize: 1, price: 9, sellPrice: 0 },
-    "shop_staffwright:staff_apprentice": { shopId: "shop_staffwright", itemId: "staff_apprentice", packSize: 1, price: 25, sellPrice: 1 },
-    "shop_staffwright:staff_hopium": { shopId: "shop_staffwright", itemId: "staff_hopium", packSize: 1, price: 78, sellPrice: 11 },
-    "shop_staffwright:staff_moonward": { shopId: "shop_staffwright", itemId: "staff_moonward", packSize: 1, price: 155, sellPrice: 50 },
-    "shop_terminal:contract_grunt": { shopId: "shop_terminal", itemId: "contract_grunt", packSize: 1, price: 78, sellPrice: 10 },
-    "shop_terminal:contract_heavy": { shopId: "shop_terminal", itemId: "contract_heavy", packSize: 1, price: 205, sellPrice: 74 },
-    "shop_terminal:contract_medic": { shopId: "shop_terminal", itemId: "contract_medic", packSize: 1, price: 49, sellPrice: 4 },
-    "shop_terminal:contract_recruit": { shopId: "shop_terminal", itemId: "contract_recruit", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:contract_sniper": { shopId: "shop_terminal", itemId: "contract_sniper", packSize: 1, price: 123, sellPrice: 26 },
-    "shop_terminal:gun_ballot_blaster": { shopId: "shop_terminal", itemId: "gun_ballot_blaster", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:gun_campaign_pistol": { shopId: "shop_terminal", itemId: "gun_campaign_pistol", packSize: 1, price: 2, sellPrice: 1 },
-    "shop_terminal:gun_confetti_shotgun": { shopId: "shop_terminal", itemId: "gun_confetti_shotgun", packSize: 1, price: 65, sellPrice: 29 },
-    "shop_terminal:gun_diamond_minigun": { shopId: "shop_terminal", itemId: "gun_diamond_minigun", packSize: 1, price: 471, sellPrice: 150 },
-    "shop_terminal:gun_flippening_railgun": { shopId: "shop_terminal", itemId: "gun_flippening_railgun", packSize: 1, price: 1236, sellPrice: 150 },
-    "shop_terminal:gun_golden_veto": { shopId: "shop_terminal", itemId: "gun_golden_veto", packSize: 1, price: 792, sellPrice: 150 },
-    "shop_terminal:gun_gremlin_blaster": { shopId: "shop_terminal", itemId: "gun_gremlin_blaster", packSize: 1, price: 295, sellPrice: 132 },
-    "shop_terminal:gun_hash_cannon": { shopId: "shop_terminal", itemId: "gun_hash_cannon", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:gun_press_pass_smg": { shopId: "shop_terminal", itemId: "gun_press_pass_smg", packSize: 1, price: 115, sellPrice: 51 },
-    "shop_terminal:gun_treasury_rifle": { shopId: "shop_terminal", itemId: "gun_treasury_rifle", packSize: 1, price: 182, sellPrice: 81 },
-    "shop_terminal:item_aviators": { shopId: "shop_terminal", itemId: "item_aviators", packSize: 1, price: 78, sellPrice: 35 },
-    "shop_terminal:item_black_book": { shopId: "shop_terminal", itemId: "item_black_book", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_briefcase_bludgeon": { shopId: "shop_terminal", itemId: "item_briefcase_bludgeon", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_business_cards": { shopId: "shop_terminal", itemId: "item_business_cards", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_campaign_hat": { shopId: "shop_terminal", itemId: "item_campaign_hat", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_campaign_jacket": { shopId: "shop_terminal", itemId: "item_campaign_jacket", packSize: 1, price: 49, sellPrice: 22 },
-    "shop_terminal:item_campaign_loafers": { shopId: "shop_terminal", itemId: "item_campaign_loafers", packSize: 1, price: 39, sellPrice: 17 },
-    "shop_terminal:item_campaign_slacks": { shopId: "shop_terminal", itemId: "item_campaign_slacks", packSize: 1, price: 39, sellPrice: 17 },
-    "shop_terminal:item_charm_tea": { shopId: "shop_terminal", itemId: "item_charm_tea", packSize: 1, price: 39, sellPrice: 2 },
-    "shop_terminal:item_circuit_board": { shopId: "shop_terminal", itemId: "item_circuit_board", packSize: 1, price: 65, sellPrice: 6 },
-    "shop_terminal:item_combat_boots": { shopId: "shop_terminal", itemId: "item_combat_boots", packSize: 1, price: 107, sellPrice: 48 },
-    "shop_terminal:item_concrete_bag": { shopId: "shop_terminal", itemId: "item_concrete_bag", packSize: 1, price: 25, sellPrice: 1 },
-    "shop_terminal:item_diamond_boots": { shopId: "shop_terminal", itemId: "item_diamond_boots", packSize: 1, price: 324, sellPrice: 145 },
-    "shop_terminal:item_diamond_gauntlets": { shopId: "shop_terminal", itemId: "item_diamond_gauntlets", packSize: 1, price: 324, sellPrice: 145 },
-    "shop_terminal:item_diamond_greaves": { shopId: "shop_terminal", itemId: "item_diamond_greaves", packSize: 1, price: 324, sellPrice: 145 },
-    "shop_terminal:item_diamond_helm": { shopId: "shop_terminal", itemId: "item_diamond_helm", packSize: 1, price: 279, sellPrice: 125 },
-    "shop_terminal:item_diamond_plate": { shopId: "shop_terminal", itemId: "item_diamond_plate", packSize: 1, price: 387, sellPrice: 150 },
-    "shop_terminal:item_donor_list": { shopId: "shop_terminal", itemId: "item_donor_list", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_filibuster_mace": { shopId: "shop_terminal", itemId: "item_filibuster_mace", packSize: 1, price: 387, sellPrice: 150 },
-    "shop_terminal:item_flak_helmet": { shopId: "shop_terminal", itemId: "item_flak_helmet", packSize: 1, price: 78, sellPrice: 10 },
-    "shop_terminal:item_flak_pants": { shopId: "shop_terminal", itemId: "item_flak_pants", packSize: 1, price: 88, sellPrice: 39 },
-    "shop_terminal:item_flak_vest": { shopId: "shop_terminal", itemId: "item_flak_vest", packSize: 1, price: 107, sellPrice: 20 },
-    "shop_terminal:item_focus_soda": { shopId: "shop_terminal", itemId: "item_focus_soda", packSize: 1, price: 25, sellPrice: 0 },
-    "shop_terminal:item_gala_tailcoat": { shopId: "shop_terminal", itemId: "item_gala_tailcoat", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_gala_top_hat": { shopId: "shop_terminal", itemId: "item_gala_top_hat", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_gala_trousers": { shopId: "shop_terminal", itemId: "item_gala_trousers", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_gavel_of_order": { shopId: "shop_terminal", itemId: "item_gavel_of_order", packSize: 1, price: 574, sellPrice: 150 },
-    "shop_terminal:item_gavel_pendant": { shopId: "shop_terminal", itemId: "item_gavel_pendant", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_gold_cards": { shopId: "shop_terminal", itemId: "item_gold_cards", packSize: 1, price: 78, sellPrice: 9 },
-    "shop_terminal:item_grip_gloves": { shopId: "shop_terminal", itemId: "item_grip_gloves", packSize: 1, price: 49, sellPrice: 22 },
-    "shop_terminal:item_hard_hat": { shopId: "shop_terminal", itemId: "item_hard_hat", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_hi_vis_vest": { shopId: "shop_terminal", itemId: "item_hi_vis_vest", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_hopium_soda": { shopId: "shop_terminal", itemId: "item_hopium_soda", packSize: 1, price: 4, sellPrice: 0 },
-    "shop_terminal:item_iron_gavel": { shopId: "shop_terminal", itemId: "item_iron_gavel", packSize: 1, price: 88, sellPrice: 39 },
-    "shop_terminal:item_kevlar_fedora": { shopId: "shop_terminal", itemId: "item_kevlar_fedora", packSize: 1, price: 155, sellPrice: 42 },
-    "shop_terminal:item_kevlar_suit": { shopId: "shop_terminal", itemId: "item_kevlar_suit", packSize: 1, price: 226, sellPrice: 90 },
-    "shop_terminal:item_kevlar_trousers": { shopId: "shop_terminal", itemId: "item_kevlar_trousers", packSize: 1, price: 182, sellPrice: 58 },
-    "shop_terminal:item_miners_espresso": { shopId: "shop_terminal", itemId: "item_miners_espresso", packSize: 1, price: 39, sellPrice: 2 },
-    "shop_terminal:item_networking_mints": { shopId: "shop_terminal", itemId: "item_networking_mints", packSize: 1, price: 39, sellPrice: 2 },
-    "shop_terminal:item_oak_gavel": { shopId: "shop_terminal", itemId: "item_oak_gavel", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_patent_shoes": { shopId: "shop_terminal", itemId: "item_patent_shoes", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_pick_quantum": { shopId: "shop_terminal", itemId: "item_pick_quantum", packSize: 1, price: 155, sellPrice: 37 },
-    "shop_terminal:item_pick_rusty": { shopId: "shop_terminal", itemId: "item_pick_rusty", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_pick_steel": { shopId: "shop_terminal", itemId: "item_pick_steel", packSize: 1, price: 78, sellPrice: 35 },
-    "shop_terminal:item_platinum_cards": { shopId: "shop_terminal", itemId: "item_platinum_cards", packSize: 1, price: 155, sellPrice: 37 },
-    "shop_terminal:item_power_fedora": { shopId: "shop_terminal", itemId: "item_power_fedora", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_power_loafers": { shopId: "shop_terminal", itemId: "item_power_loafers", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_power_suit": { shopId: "shop_terminal", itemId: "item_power_suit", packSize: 1, price: 155, sellPrice: 37 },
-    "shop_terminal:item_power_trousers": { shopId: "shop_terminal", itemId: "item_power_trousers", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_press_blazer": { shopId: "shop_terminal", itemId: "item_press_blazer", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_press_headset": { shopId: "shop_terminal", itemId: "item_press_headset", packSize: 1, price: 123, sellPrice: 23 },
-    "shop_terminal:item_press_lanyard": { shopId: "shop_terminal", itemId: "item_press_lanyard", packSize: 1, price: 78, sellPrice: 35 },
-    "shop_terminal:item_press_slacks": { shopId: "shop_terminal", itemId: "item_press_slacks", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_press_sneakers": { shopId: "shop_terminal", itemId: "item_press_sneakers", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_protein_shake": { shopId: "shop_terminal", itemId: "item_protein_shake", packSize: 1, price: 25, sellPrice: 0 },
-    "shop_terminal:item_rolodex": { shopId: "shop_terminal", itemId: "item_rolodex", packSize: 1, price: 78, sellPrice: 35 },
-    "shop_terminal:item_rounds": { shopId: "shop_terminal", itemId: "item_rounds", packSize: 100, price: 3, sellPrice: 1 },
-    "shop_terminal:item_smooth_lozenge": { shopId: "shop_terminal", itemId: "item_smooth_lozenge", packSize: 1, price: 39, sellPrice: 2 },
-    "shop_terminal:item_steel_beam": { shopId: "shop_terminal", itemId: "item_steel_beam", packSize: 1, price: 39, sellPrice: 2 },
-    "shop_terminal:item_steel_toe_boots": { shopId: "shop_terminal", itemId: "item_steel_toe_boots", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_thick_skin_tonic": { shopId: "shop_terminal", itemId: "item_thick_skin_tonic", packSize: 1, price: 25, sellPrice: 0 },
-    "shop_terminal:item_ticker_amulet": { shopId: "shop_terminal", itemId: "item_ticker_amulet", packSize: 1, price: 387, sellPrice: 150 },
-    "shop_terminal:item_ticket_bunker": { shopId: "shop_terminal", itemId: "item_ticket_bunker", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_ticket_treasury": { shopId: "shop_terminal", itemId: "item_ticket_treasury", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_ticket_trenches": { shopId: "shop_terminal", itemId: "item_ticket_trenches", packSize: 1, price: 25, sellPrice: 11 },
-    "shop_terminal:item_toolkit_basic": { shopId: "shop_terminal", itemId: "item_toolkit_basic", packSize: 1, price: 39, sellPrice: 17 },
-    "shop_terminal:item_toolkit_elite": { shopId: "shop_terminal", itemId: "item_toolkit_elite", packSize: 1, price: 245, sellPrice: 110 },
-    "shop_terminal:item_toolkit_master": { shopId: "shop_terminal", itemId: "item_toolkit_master", packSize: 1, price: 490, sellPrice: 150 },
-    "shop_terminal:item_toolkit_pro": { shopId: "shop_terminal", itemId: "item_toolkit_pro", packSize: 1, price: 123, sellPrice: 55 },
-    "shop_terminal:item_tp_mic_drop": { shopId: "shop_terminal", itemId: "item_tp_mic_drop", packSize: 1, price: 25, sellPrice: 2 },
-    "shop_terminal:item_tp_soundbite": { shopId: "shop_terminal", itemId: "item_tp_soundbite", packSize: 1, price: 9, sellPrice: 0 },
-    "shop_terminal:item_tp_zinger": { shopId: "shop_terminal", itemId: "item_tp_zinger", packSize: 1, price: 15, sellPrice: 0 },
-    "shop_terminal:item_trigger_gloves": { shopId: "shop_terminal", itemId: "item_trigger_gloves", packSize: 1, price: 155, sellPrice: 69 },
-    "shop_terminal:item_veto_hammer": { shopId: "shop_terminal", itemId: "item_veto_hammer", packSize: 1, price: 205, sellPrice: 92 },
-    "shop_terminal:item_victory_smoothie": { shopId: "shop_terminal", itemId: "item_victory_smoothie", packSize: 1, price: 65, sellPrice: 6 },
-    "shop_terminal:item_work_trousers": { shopId: "shop_terminal", itemId: "item_work_trousers", packSize: 1, price: 123, sellPrice: 55 }
+  // packages/hub-sdk/src/inventory.ts
+  var GOALS = {
+    "hpos10i.emeralds_complete": { data: { count: 8, godMode: false }, itemId: "hpos_speed_trail" },
+    "nobu.kennel_complete": { data: { all: true }, itemId: "pet_kennel_pup" },
+    "sproto.gauntlet_complete": { data: { complete: true, godMode: false }, itemId: "duel_warlock_robe" },
+    "openworld.boss_defeated": { data: { boss: "scrapjaw", godMode: false }, itemId: "pet_scrapjaw" },
+    "arcade.campaign_complete": { data: { complete: true }, itemId: "arc_the_remote" }
   };
-  function pbShopRow(shopId, itemId) {
-    return PB_SHOP[shopId + ":" + itemId];
+  var goalSends = /* @__PURE__ */ new WeakMap();
+  var itemIds = (value) => Array.isArray(value) ? value.filter((id) => typeof id === "string" && id !== "") : [];
+  var undecided = (error) => !(error instanceof HubSdkError) || error.retryable;
+  async function reportGoal(sdk, init, goal, facts = {}) {
+    let send;
+    try {
+      const rule = Object.prototype.hasOwnProperty.call(GOALS, goal) ? GOALS[goal] : void 0;
+      if (!rule || facts.godMode || init.items?.includes(rule.itemId)) return [];
+      const sends = goalSends.get(sdk) ?? /* @__PURE__ */ new Map();
+      goalSends.set(sdk, sends);
+      const id = `${init.playerId}
+${goal}`;
+      send = sends.get(id) ?? { key: `goal:${goal}:${crypto.randomUUID()}`, open: true };
+      sends.set(id, send);
+      if (!send.open) return [];
+      send.open = false;
+      return itemIds((await sdk.reportEvent(goal, { ...facts, ...rule.data }, send.key)).granted_items);
+    } catch (error) {
+      if (send) send.open = undecided(error);
+      return error instanceof HubSdkError ? itemIds(error.details?.granted_items) : [];
+    }
+  }
+  function usableHere(def, target, competitive) {
+    const use = def?.uses[target];
+    return use && !(competitive && use.kind === "perk") ? use : null;
+  }
+  function earnedText(def, targetNames) {
+    const places = Object.entries(targetNames).filter(([target]) => def.uses[target]).map(([, name]) => name);
+    const last = places.pop();
+    if (!last) return `You earned ${def.name}.`;
+    return `You earned ${def.name}. Use it in ${places.length ? `${places.join(", ")} and ` : ""}${last}.`;
+  }
+  var NOT_NOW = ["too_soon", "rate_limited", "maintenance"];
+  function waitingText(name, error) {
+    const code = error?.code;
+    if (code === "session_closed") return `Your ${name} is saved. Sign in to receive it.`;
+    return `${NOT_NOW.includes(code) ? "" : "The hub did not answer. "}Your ${name} is saved and will be sent again.`;
+  }
+  var ITEM_TEXT = Object.freeze({
+    worn: "Worn",
+    owned: "Owned",
+    locked: "Locked",
+    loading: "Loading your items…",
+    failed: "Your items could not be loaded."
+  });
+  var REFUSED = {
+    not_owned: "That item is not on this account, so nothing changed.",
+    bad_slot: "That item cannot be worn there, so nothing changed.",
+    stale_seq: "This was changed on another screen. Here is what is saved now.",
+    no_session: "You are not connected to the hub, so nothing changed.",
+    session_closed: "Your hub session has ended, so nothing changed. Sign in again.",
+    unsupported: "The hub does not have items yet, so nothing changed.",
+    rate_limited: "That was too many changes at once, so this one was not saved. Wait a minute."
+  };
+  function equipText(result) {
+    const { ok, reason, code } = result ?? {};
+    if (ok === true) return "";
+    const why = String(reason ?? code);
+    return Object.prototype.hasOwnProperty.call(REFUSED, why) ? REFUSED[why] : "The hub did not answer, so this change may not be saved.";
+  }
+  var known = /* @__PURE__ */ new WeakMap();
+  var pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  async function announceEarned(sdk, init, show, granted) {
+    if (granted ? !granted.length : !init.items?.length || init.account?.guest !== false) return;
+    const players = known.get(sdk) ?? /* @__PURE__ */ new Map();
+    known.set(sdk, players);
+    const old = players.get(init.playerId) ?? /* @__PURE__ */ new Set();
+    players.set(init.playerId, old);
+    const { items: had = [], newItems = [] } = init;
+    for (const id of [...had.filter((item) => !newItems.includes(item)), ...init.relics, ...init.otherRelics ?? []]) old.add(id);
+    let ended = false;
+    const off = sdk.onSessionState?.((state) => {
+      if (state.status !== "live") ended = true;
+    });
+    const over = () => ended || sdk.getSession !== void 0 && sdk.getSession()?.playerId !== init.playerId;
+    try {
+      let waited = 0;
+      for (const at of granted ? [0, 4e3] : [2e3, 6e3]) {
+        await pause(at - waited);
+        waited = at;
+        if (over() || !granted && !sdk.supports?.("items.v1")) return;
+        const inventory = await sdk.getInventory?.().catch(() => null);
+        if (over()) return;
+        if (!inventory) continue;
+        const { defs, items, targetNames, worn } = inventory;
+        const fromHere = (def) => granted ? granted.includes(def.id) : def.sourceGame === worn.game?.target && !newItems.includes(def.id);
+        for (const { id, from } of items) {
+          const def = defs.get(id);
+          if (!def || !fromHere(def) || old.has(id)) continue;
+          old.add(id);
+          if (from !== "derived") show({ def, text: earnedText(def, targetNames) });
+        }
+        if (![...defs.values()].some((def) => def.status === "live" && fromHere(def) && !old.has(def.id))) return;
+      }
+    } finally {
+      off?.();
+    }
+  }
+  var LOOK_ID = /^[a-z0-9_]{1,48}$/;
+  function readLook(value) {
+    const out = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+    for (const [slot, id] of Object.entries(value)) {
+      if (LOOK_ID.test(slot) && typeof id === "string" && LOOK_ID.test(id)) out[slot] = id;
+    }
+    return out;
+  }
+  var emptyRow = (target) => ({ target, slots: {}, seq: 0, updatedAt: 0 });
+  function noSessionInventory() {
+    return { catalogVersion: "", defs: /* @__PURE__ */ new Map(), targetNames: {}, matureOk: false, items: [], worn: { hub: emptyRow("hub"), game: null }, shown: {} };
+  }
+  function noSessionEquip(input) {
+    return { ok: false, v: 1, ...emptyRow(input.target), reason: "no_session" };
+  }
+  var READ_WAIT_MS = 5e3;
+  function createInventoryClient(options) {
+    let version = "";
+    let defs = /* @__PURE__ */ new Map();
+    let targetNames = {};
+    let visit = 0;
+    const stored = /* @__PURE__ */ new Map();
+    const sentLast = /* @__PURE__ */ new Map();
+    let holder = null;
+    let skew = null;
+    let queue = Promise.resolve();
+    const sessionNow = () => options.session?.() ?? null;
+    function caller() {
+      const mine = visit;
+      const asked = sessionNow();
+      if (asked !== null && asked !== holder) {
+        stored.clear();
+        sentLast.clear();
+        holder = asked;
+      }
+      return () => {
+        const now = sessionNow();
+        return mine === visit && (now === null ? asked === null || asked === holder : now === asked);
+      };
+    }
+    const overForThem = () => new HubSdkError("no_session", "The session of this call is over");
+    const copy = ({ target, slots, seq, updatedAt }) => ({ target, slots: { ...slots }, seq, updatedAt });
+    function note(row) {
+      if (!row || !Number.isSafeInteger(row.seq) || row.seq < (stored.get(row.target)?.seq ?? 0)) return;
+      stored.set(row.target, copy(row));
+    }
+    function upToDate(answer) {
+      const { hub, game, games } = answer.worn;
+      const own = game ?? hub;
+      const renewed = (row) => {
+        const known2 = stored.get(row.target);
+        return known2 && known2.seq > row.seq ? copy(known2) : row;
+      };
+      const { slots } = renewed(own);
+      const shown = { ...answer.shown };
+      for (const slot of Object.keys({ ...own.slots, ...slots })) {
+        const itemId = slots[slot];
+        if (itemId === own.slots[slot]) continue;
+        if (itemId) shown[slot] = itemId;
+        else delete shown[slot];
+      }
+      const worn = game ? { hub, game: renewed(game) } : { hub: renewed(hub), game };
+      if (games) {
+        const added = [...stored.values()].filter(({ target, seq }) => target !== "hub" && seq > 0 && !games.some((row) => row.target === target));
+        worn.games = [...games.map(renewed), ...added.map(copy)];
+      }
+      return { ...answer, worn, shown };
+    }
+    async function ask(known2) {
+      const answer = await options.call("inventory.get", known2 ? { v: 1, catalogVersion: known2 } : { v: 1 });
+      if (typeof answer.serverTime === "number") skew = answer.serverTime - options.now();
+      if (Array.isArray(answer.catalog)) {
+        version = answer.catalogVersion;
+        defs = new Map(answer.catalog.map((def) => [def.id, def]));
+        targetNames = answer.targetNames ?? {};
+      }
+      return answer;
+    }
+    async function read(same) {
+      let answer = await ask(version);
+      if (answer.catalogVersion !== version) {
+        if (!same()) throw overForThem();
+        answer = await ask("");
+      }
+      if (!same()) throw overForThem();
+      for (const row of [answer.worn.hub, answer.worn.game, ...answer.worn.games ?? []]) note(row);
+      return { catalogVersion: version, defs, targetNames, matureOk: answer.matureOk === true, items: answer.items, worn: answer.worn, shown: readLook(answer.shown) };
+    }
+    async function get() {
+      const same = caller();
+      let timer;
+      const enough = new Promise((done) => {
+        timer = setTimeout(done, READ_WAIT_MS);
+      });
+      const quiet = async () => {
+        let changes;
+        do {
+          changes = queue;
+          await Promise.race([changes, enough]);
+        } while (changes !== queue);
+        if (!same()) throw overForThem();
+      };
+      try {
+        await quiet();
+        const answer = await read(same);
+        await quiet();
+        return upToDate(answer);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return {
+      get,
+      equip({ target, slot, itemId }) {
+        const same = caller();
+        const sent = queue.then(async () => {
+          if (same() && skew === null) await read(same).catch(() => void 0);
+          if (!same()) throw overForThem();
+          const seq = Math.max(stored.get(target)?.seq ?? 0, sentLast.get(target) ?? 0, Math.floor(options.now() + (skew ?? 0)) - 1) + 1;
+          if (skew !== null) sentLast.set(target, seq);
+          try {
+            const answer = await options.call("loadout.equip", { v: 1, target, slot, itemId, seq });
+            if (typeof answer.ok !== "boolean") throw new HubSdkError("rpc_failed", "The hub sent an empty answer", 502);
+            if (same()) note(answer);
+            return answer;
+          } catch (error) {
+            if (same() && error instanceof HubSdkError && error.code === "bad_json") {
+              sentLast.delete(target);
+              skew = null;
+            }
+            throw error;
+          }
+        });
+        queue = sent.catch(() => void 0);
+        return sent;
+      },
+      forget() {
+        visit += 1;
+        stored.clear();
+        sentLast.clear();
+        queue = Promise.resolve();
+      }
+    };
   }
 
   // packages/hub-sdk/src/nakama.ts
@@ -2736,11 +3110,471 @@ var HubSDK = (() => {
     };
   }
 
+  // packages/hub-sdk/src/features.ts
+  var HUB_FEATURES = ["identity.v1", "import.v1", "items.v1", "rewards.v1", "friends.v1", "party.v1"];
+  function readFeatures(value) {
+    if (!Array.isArray(value)) return [];
+    return value.filter((name) => typeof name === "string" && /^[a-z0-9_.-]{1,40}$/.test(name));
+  }
+
+  // packages/hub-sdk/src/liveFeatures.ts
+  var NONE = { status: "none" };
+  var LOOK_AGAIN_MS = 6e4;
+  var SERVER_REASONS = { expired: "expired", superseded: "superseded", signed_out: "signed_out", closed: "closed" };
+  function readAccount(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+    const { name, guest, matureOk } = value;
+    return { name: typeof name === "string" && name ? name : null, guest: guest === true, matureOk: matureOk === true };
+  }
+  function createLiveFeatures(link) {
+    let features = null;
+    let account;
+    let worn;
+    let state = NONE;
+    let leaseTimer = null;
+    let asking = null;
+    let visit = 0;
+    const here = () => `${visit} ${link.sid()}`;
+    let askedAt = 0;
+    let told = false;
+    let watching = false;
+    let kept = null;
+    const listeners2 = /* @__PURE__ */ new Set();
+    const inventory = createInventoryClient({ call: (id, body) => link.call(id, body), now: () => link.resolved.now(), session: () => link.sid() });
+    function setState(next) {
+      if (JSON.stringify(next) === JSON.stringify(state)) return;
+      state = next;
+      for (const listener of [...listeners2]) {
+        try {
+          listener({ ...state });
+        } catch (error) {
+          console.warn("hub-sdk: a session-state listener failed", error);
+        }
+      }
+    }
+    function clearLease() {
+      if (leaseTimer !== null) clearTimeout(leaseTimer);
+      leaseTimer = null;
+    }
+    function end(reason, savesContinue) {
+      clearLease();
+      setState({ status: "ended", reason, savesContinue, ...!savesContinue && !link.lost() ? { atLoad: true } : {} });
+    }
+    function watchLease(leaseUntil) {
+      clearLease();
+      if (typeof setTimeout !== "function") return;
+      leaseTimer = setTimeout(() => {
+        leaseTimer = null;
+        if (!link.active()) return;
+        const asked = here();
+        void ask().catch(() => {
+          if (asked === here() && link.active() && state.status !== "ended") end("expired", true);
+        });
+      }, Math.max(0, leaseUntil - link.resolved.now()) + 1e3);
+      leaseTimer.unref?.();
+    }
+    function readSession(value, serverTime) {
+      const row = value && typeof value === "object" ? value : null;
+      told = typeof row?.state === "string";
+      if (!row) {
+        if (state.status === "none") setState({ status: "live" });
+        return;
+      }
+      const reason = typeof row.state === "string" ? SERVER_REASONS[row.state] : void 0;
+      if (reason === "signed_out") {
+        link.signedOut();
+        end(reason, false);
+        return;
+      }
+      if (reason) {
+        end(reason, true);
+        return;
+      }
+      if (typeof row.leaseUntil !== "number" || typeof serverTime !== "number") {
+        setState({ status: "live" });
+        return;
+      }
+      const left = row.leaseUntil - serverTime;
+      const until = link.resolved.now() + left;
+      const known2 = state.status === "live" ? state.leaseUntil : void 0;
+      const leaseUntil = known2 !== void 0 && Math.abs(known2 - until) < 1e3 ? known2 : until;
+      setState({ status: "live", leaseUntil });
+      watchLease(leaseUntil);
+    }
+    function read(profile) {
+      const body = profile;
+      askedAt = link.resolved.now();
+      features = readFeatures(body.features);
+      if (body.account !== void 0) account = readAccount(body.account);
+      if (body.worn !== void 0) worn = readLook(body.worn);
+      readSession(body.session, body.serverTime);
+    }
+    function ask() {
+      const asked = here();
+      if (asking?.of === asked) return asking.answer;
+      askedAt = link.resolved.now();
+      const request = link.call("profile.get", {}).then((profile) => {
+        if (asked === here() && link.active()) read(profile);
+      }).finally(() => {
+        if (asking?.answer === request) asking = null;
+      });
+      asking = { of: asked, answer: request };
+      return request;
+    }
+    const explains = () => features?.includes("identity.v1") === true;
+    function look() {
+      if (!link.active() || features !== null && !explains()) return;
+      void ask().catch(() => void 0);
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible" && Math.abs(link.resolved.now() - askedAt) >= LOOK_AGAIN_MS) look();
+    }
+    function watchPage(on) {
+      if (on === watching || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+      watching = on;
+      if (on) document.addEventListener("visibilitychange", onVisible);
+      else document.removeEventListener("visibilitychange", onVisible);
+    }
+    function endClosed() {
+      if (link.active() && state.status !== "ended") end("closed", true);
+    }
+    async function explain() {
+      if (features !== null && !explains()) return false;
+      const asked = here();
+      told = false;
+      await ask().catch(() => void 0);
+      if (!told && explains() && asked === here()) endClosed();
+      return explains();
+    }
+    async function need(feature, send) {
+      const asked = here();
+      const mine = visit;
+      if (features === null) await ask();
+      if (mine === visit && !link.active()) return link.call("profile.get", {});
+      if (asked !== here()) throw new HubSdkError("no_session", "The session of this call is over");
+      if (!features?.includes(feature)) throw new HubSdkError("unsupported", `This hub does not have ${feature}`);
+      return send();
+    }
+    const members = {
+      supports: (feature) => link.active() && features !== null && features.includes(feature),
+      async rpc(id, body = {}) {
+        const asked = here();
+        const answer = await link.call(id, body);
+        if (id === "profile.get" && answer && typeof answer === "object" && asked === here() && link.active()) read(answer);
+        return answer;
+      },
+      sessionState: () => ({ ...state }),
+      onSessionState(listener) {
+        listeners2.add(listener);
+        return () => {
+          listeners2.delete(listener);
+        };
+      },
+      async setMatureOk(ok) {
+        if (!link.active()) throw new HubSdkError("no_session", "There is no hub session");
+        const asked = here();
+        const answer = await need("identity.v1", () => link.call("account.mature_set", { ok }));
+        const matureOk = answer.matureOk === true;
+        if (account && asked === here()) account = { ...account, matureOk };
+        return { matureOk };
+      },
+      async importStatus() {
+        if (!link.active() || !link.verified()) return null;
+        try {
+          const answer = await need("import.v1", () => !account || account.guest ? null : link.call("account.import_get", {}));
+          if (typeof answer?.name !== "string" || !answer.name) return null;
+          return { decision: answer.decision === "imported" ? "imported" : null, accountName: answer.name };
+        } catch {
+          return null;
+        }
+      },
+      async recordImport(decision) {
+        if (!link.active()) throw new HubSdkError("no_session", "There is no hub session");
+        await need("import.v1", () => link.call("account.import_decide", { decision }));
+      },
+      async getInventory() {
+        if (!link.active() && !link.lost()) return noSessionInventory();
+        return need("items.v1", () => inventory.get());
+      },
+      async equipItem(input) {
+        if (!link.active() && !link.lost()) return noSessionEquip(input);
+        const sid = link.sid();
+        try {
+          return await need("items.v1", () => inventory.equip(input));
+        } finally {
+          if (sid === link.sid()) worn = void 0;
+          if (kept) kept.worn = void 0;
+        }
+      }
+    };
+    function opened() {
+      if (state.status === "none" && kept?.sid === link.sid()) {
+        features ??= kept.features;
+        account ??= kept.account;
+        worn ??= kept.worn;
+        const { state: was } = kept;
+        setState(was);
+        if (was.status === "live" && was.leaseUntil) watchLease(was.leaseUntil);
+      }
+      if (state.status === "none") setState({ status: "live" });
+      watchPage(true);
+    }
+    function forget2() {
+      asking = null;
+      askedAt = 0;
+      features = null;
+      account = void 0;
+      worn = void 0;
+      inventory.forget();
+      clearLease();
+      setState(NONE);
+    }
+    return {
+      members,
+      begin() {
+        visit += 1;
+        kept = { sid: link.sid(), state, features, account, worn };
+        forget2();
+        const mine = visit;
+        return () => {
+          if (mine !== visit) return;
+          if (link.active()) opened();
+          else if (link.lost() && state.status === "none") end("signed_out", false);
+        };
+      },
+      forget: forget2,
+      read,
+      decorate(result) {
+        if (features?.length) result.features = [...features];
+        if (account) result.account = { ...account };
+        if (worn) result.worn = { ...worn };
+        return result;
+      },
+      opened,
+      end,
+      look,
+      async closed() {
+        if (features !== null && !explains()) return endClosed();
+        const asked = here();
+        if (!await explain() && asked === here()) endClosed();
+      },
+      explain,
+      isOver: () => state.status === "ended",
+      stop() {
+        visit += 1;
+        clearLease();
+        watchPage(false);
+        setState(NONE);
+      }
+    };
+  }
+
+  // packages/hub-sdk/src/visit.ts
+  var RESERVED_HASH_KEYS = ["t", "state", "signin", "from", "realm", "reset", "g"];
+  function signInKey(game) {
+    return `hub:${game}:signin`;
+  }
+  function visitKey(game) {
+    return `hub:${game}:visit`;
+  }
+  var DEEP_LINK_MS = 15 * 6e4;
+  function readJson(store, key) {
+    try {
+      const value = JSON.parse(store.getItem(key) ?? "null");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function forgetKey(store, key) {
+    try {
+      store.removeItem(key);
+    } catch {
+    }
+  }
+  function readMark(store, game) {
+    const mark = readJson(store, visitKey(game));
+    if (typeof mark?.t !== "string" || mark.kind !== "portal" && mark.kind !== "signed_in") return null;
+    return { t: mark.t, kind: mark.kind, verified: mark.verified === true };
+  }
+  function takeSignIn(store, game, state) {
+    const record2 = readJson(store, signInKey(game));
+    forgetKey(store, signInKey(game));
+    if (!record2 || !state || record2.state !== state) return null;
+    return {
+      state,
+      search: typeof record2.search === "string" ? record2.search : "",
+      hash: typeof record2.hash === "string" ? record2.hash : "",
+      at: typeof record2.at === "number" ? record2.at : 0
+    };
+  }
+  function hostOf(url) {
+    if (!url || !/^https?:\/\//i.test(url)) return null;
+    try {
+      return new URL(url).host;
+    } catch {
+      return null;
+    }
+  }
+  function hubHostOf(hubUrl, pageHost) {
+    return hostOf(hubUrl) ?? (pageHost.startsWith("play.") ? pageHost.slice("play.".length) : null);
+  }
+  function isLocalHost(host) {
+    return /^(localhost|[a-z0-9.-]+\.localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+  }
+  function ticketOrigin(referrer, pageHost, hubHost) {
+    const from = hostOf(referrer);
+    if (!from) return { verified: false };
+    if (hubHost && from === hubHost) return { verified: true };
+    if (!hubHost || from === pageHost) return { verified: false };
+    if (isLocalHost(pageHost) && isLocalHost(from)) return { verified: false };
+    return null;
+  }
+  function openedWith(ticket, navigation) {
+    try {
+      const page = navigation ?? performance.getEntriesByType("navigation")[0];
+      if (!page) return true;
+      if (page.type !== "navigate") return false;
+      const first = readHashParam(new URL(page.name).hash, "t");
+      return first === null || first === ticket;
+    } catch {
+      return true;
+    }
+  }
+  var answers = /* @__PURE__ */ new WeakMap();
+  function beginHubVisit(gameId, env = {}) {
+    const game = canonicalGameId(gameId);
+    const location2 = env.location ?? (typeof window === "undefined" ? void 0 : window.location);
+    if (!game || !location2) return { kind: "none" };
+    const before = answers.get(location2);
+    const ticket = readHashParam(location2.hash, "t");
+    const same = ticket === null || ticket === before?.ticket && before.start.kind !== "refused";
+    if (before && before.game === game && same) return { ...before.start };
+    const came = before ? before.came && before.ticket === ticket : openedWith(ticket, env.navigation);
+    const start = judge(game, env, location2, ticket, came);
+    answers.set(location2, { game, ticket, came, start });
+    return { ...start };
+  }
+  function judge(game, env, location2, ticket, came) {
+    const session = env.session ?? browserKeyValue("session");
+    const now = env.now ?? (() => Date.now());
+    const replaceUrl = env.replaceUrl ?? ((url) => window.history.replaceState(window.history.state, "", url));
+    const state = readHashParam(location2.hash, "state");
+    const cancelled = readHashParam(location2.hash, "signin") === "cancelled";
+    const own = dropHashParams(location2.hash, ["t", "state", "signin"]);
+    const hint = readHashParam(location2.hash, "g");
+    function show(search, hash, withTicket) {
+      const rest = hash.replace(/^#/, "");
+      const parts = [withTicket === null ? "" : `t=${encodeURIComponent(withTicket)}`, rest].filter(Boolean);
+      try {
+        replaceUrl(`${location2.pathname}${search}${parts.length ? `#${parts.join("&")}` : ""}`);
+      } catch {
+      }
+    }
+    function restore(record3, withTicket) {
+      if (now() - record3.at > DEEP_LINK_MS) return show(location2.search, own, withTicket);
+      const back = dropHashParams(record3.hash, RESERVED_HASH_KEYS).slice(1);
+      show(record3.search, [hint === null ? "" : `g=${encodeURIComponent(hint)}`, back].filter(Boolean).join("&"), withTicket);
+    }
+    function remember2(mark) {
+      try {
+        session.setItem(visitKey(game), JSON.stringify(mark));
+      } catch {
+      }
+    }
+    const record2 = state === null ? null : takeSignIn(session, game, state);
+    if (cancelled && ticket === null && record2) {
+      restore(record2, null);
+      return { kind: "cancelled" };
+    }
+    if (ticket !== null && record2) {
+      restore(record2, ticket);
+      remember2({ t: ticket, kind: "signed_in", verified: true });
+      return { kind: "signed_in" };
+    }
+    if (ticket === null) {
+      if (cancelled || state !== null) show(location2.search, own, null);
+      return { kind: readJson(session, `hub:${game}:session`) ? "resume" : "none" };
+    }
+    const known2 = readMark(session, game);
+    if (known2?.t === ticket) {
+      if (cancelled || state !== null) show(location2.search, own, ticket);
+      return known2.kind === "signed_in" ? { kind: "signed_in" } : { kind: "portal", verified: known2.verified };
+    }
+    const referrer = env.referrer ?? (typeof document === "undefined" ? "" : document.referrer);
+    const from = ticketOrigin(referrer, location2.host, hubHostOf(env.hubUrl, location2.host));
+    if (!from) {
+      show(location2.search, own, null);
+      return { kind: "refused", reason: "origin" };
+    }
+    if (cancelled || state !== null) show(location2.search, own, ticket);
+    const verified = from.verified && came;
+    remember2({ t: ticket, kind: "portal", verified });
+    return { kind: "portal", verified };
+  }
+  function isVerifiedVisit(game, ticket, session) {
+    const mark = readMark(session, game);
+    return mark !== null && mark.t === ticket && mark.verified;
+  }
+  var pages = /* @__PURE__ */ new WeakMap();
+  function visitEnvOf(env, resolved) {
+    const visit = { hubUrl: resolved.hubUrl, session: resolved.session, now: resolved.now, ...env.visit };
+    if (visit.location) {
+      const hash = resolved.readHash();
+      const ticket = readHashParam(hash, "t");
+      if (ticket === null || ticket === readHashParam(visit.location.hash, "t")) return visit;
+      const now2 = typeof window !== "undefined" && window.location.host === visit.location.host ? window.location : visit.location;
+      const { host, pathname, search } = now2;
+      return { ...visit, location: { host, pathname, search, hash }, navigation: { type: "reload", name: "" } };
+    }
+    if (!env.readHash && typeof window !== "undefined") return visit;
+    const page = typeof window === "undefined" ? null : window.location;
+    const now = { host: page?.host ?? "", pathname: page?.pathname ?? "/", search: page?.search ?? "", hash: resolved.readHash() };
+    const location2 = Object.assign(pages.get(env) ?? now, now);
+    pages.set(env, location2);
+    return {
+      ...visit,
+      location: location2,
+      replaceUrl: visit.replaceUrl ?? ((url) => {
+        const end = url.includes("#") ? url.indexOf("#") : url.length;
+        const address = url.slice(0, end);
+        try {
+          if (page && address !== `${page.pathname}${page.search}`) window.history.replaceState(window.history.state, "", address + page.hash);
+        } catch {
+        }
+        resolved.writeHash(url.slice(end));
+      })
+    };
+  }
+  function goSignIn(game, options, env, assign) {
+    const location2 = env.location ?? window.location;
+    const session = env.session ?? browserKeyValue("session");
+    const base = (env.hubUrl ?? "/hub/").replace(/\/$/, "");
+    const record2 = {
+      state: bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32))),
+      search: options.search ?? location2.search,
+      hash: dropHashParams(options.hash ?? location2.hash, RESERVED_HASH_KEYS),
+      at: (env.now ?? Date.now)()
+    };
+    try {
+      if (isPageOnly(session)) throw new Error("sessionStorage is blocked");
+      session.setItem(signInKey(game), JSON.stringify(record2));
+    } catch {
+      assign(`${base}/#from=${game}`);
+      return;
+    }
+    assign(`${base}/#signin=${game}&state=${record2.state}`);
+  }
+
   // packages/hub-sdk/src/live.ts
   var HUB_OUTBOX_DB = "hub-outbox";
   var HUB_OUTBOX_DB_SCOPED = "hub-outbox-scoped";
   var OUTBOX_STORE = "writes";
+  var REWARD_RPCS = /* @__PURE__ */ new Set(["session.event", "tickets.earn"]);
+  var SESSION_TICKET_CAP = 200;
+  var LONGEST_RETRY_MS = 6 * 36e5;
   var memoryWrites = /* @__PURE__ */ new Map();
+  var BROWSER_OUTBOX = { memory: memoryWrites, durable: true };
   var NO_SESSION_EARN = Object.freeze({ balance: 0, capped: false, ok: false, reason: "no_session" });
   function flatEffects(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -2775,10 +3609,15 @@ var HubSDK = (() => {
     return typeof value === "number" && Number.isFinite(value) ? value : 0;
   }
   function cloneBody(body) {
-    return JSON.parse(JSON.stringify(body));
+    try {
+      return JSON.parse(JSON.stringify(body));
+    } catch {
+      throw new HubSdkError("bad_event", "The data must be plain JSON");
+    }
   }
   var STORAGE_SILENT_MS = 2e3;
   var silentOps = 0;
+  var inBrowser = /* @__PURE__ */ new Set();
   function answered(work) {
     return new Promise((resolve, reject) => {
       let late = false;
@@ -2803,8 +3642,8 @@ var HubSDK = (() => {
       );
     });
   }
-  function useIndexedDb() {
-    if (silentOps > 0) return false;
+  function useIndexedDb(box) {
+    if (!box.durable || silentOps > 0) return false;
     try {
       return typeof indexedDB !== "undefined";
     } catch {
@@ -2880,6 +3719,7 @@ var HubSDK = (() => {
       tx = db.transaction(OUTBOX_STORE, mode);
     }
     const done = transactionDone(tx);
+    done.catch(() => void 0);
     const result = await run(tx.objectStore(OUTBOX_STORE));
     await done;
     return result;
@@ -2894,49 +3734,63 @@ var HubSDK = (() => {
   function rowId(record2) {
     return JSON.stringify([tokenUser(record2.token) ?? "", record2.gameId, record2.key]);
   }
-  async function readWrite(id) {
-    const held = memoryWrites.get(id);
-    if (held || !useIndexedDb()) return held ?? null;
+  async function readWrite(box, id) {
+    const held = box.memory.get(id);
+    if (held || !useIndexedDb(box)) return held ?? null;
     try {
-      return await withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.get(id))) ?? null;
+      const row = await withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.get(id))) ?? null;
+      if (row) inBrowser.add(id);
+      return row;
     } catch (error) {
       warnStorage(error);
       return null;
     }
   }
-  async function listWrites() {
-    if (!useIndexedDb()) return [...memoryWrites.values()];
+  async function listWrites(box) {
+    if (!useIndexedDb(box)) return [...box.memory.values()];
     const rows = await withStore(HUB_OUTBOX_DB_SCOPED, "readonly", (store) => requestDone(store.getAll()));
-    return [...rows.filter((row) => !memoryWrites.has(row.id ?? rowId(row))), ...memoryWrites.values()];
+    return [...rows.filter((row) => !box.memory.has(row.id ?? rowId(row))), ...box.memory.values()];
   }
-  async function putWrite(record2) {
+  async function putWrite(box, record2) {
     const row = record2.id ? record2 : { ...record2, id: rowId(record2) };
-    if (useIndexedDb()) {
+    if (useIndexedDb(box)) {
       try {
         await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
           store.put(row);
         });
-        memoryWrites.delete(row.id);
+        inBrowser.add(row.id);
+        box.memory.delete(row.id);
         return;
       } catch (error) {
+        if (silentOps > 0) inBrowser.add(row.id);
         warnStorage(error);
       }
     }
-    memoryWrites.set(row.id, row);
+    box.memory.set(row.id, row);
   }
-  async function remember(record2) {
+  async function remember(box, record2) {
     const id = rowId(record2);
-    const existing = await readWrite(id);
+    const existing = await readWrite(box, id);
     if (existing) {
-      if (memoryWrites.has(id)) await putWrite(existing);
-      return existing;
+      if (box.memory.has(id)) await putWrite(box, existing);
+      return { row: existing, known: true };
     }
     const stored = { ...record2, id, body: cloneBody(record2.body) };
-    await putWrite(stored);
-    return stored;
+    await putWrite(box, stored);
+    return { row: stored, known: false };
   }
-  async function adoptLegacyWrites() {
-    if (!useIndexedDb()) return;
+  async function waitingRewards(box, session) {
+    const player = tokenUser(session.token);
+    let rows;
+    try {
+      rows = await listWrites(box);
+    } catch {
+      rows = [...box.memory.values()];
+    }
+    return rows.filter((row) => REWARD_RPCS.has(row.rpc) && row.gameId === session.game && tokenUser(row.token) === player).length;
+  }
+  async function adoptLegacyWrites(box) {
+    if (!useIndexedDb(box)) return;
     let rows;
     try {
       rows = await withStore(HUB_OUTBOX_DB, "readonly", (store) => requestDone(store.getAll()));
@@ -2948,8 +3802,8 @@ var HubSDK = (() => {
       if (!row || typeof row.key !== "string" || typeof row.token !== "string" || typeof row.rpc !== "string") continue;
       try {
         const moved = { rpc: row.rpc, body: row.body ?? {}, key: row.key, token: row.token, gameId: typeof row.gameId === "string" ? row.gameId : "" };
-        await remember(moved);
-        if (memoryWrites.has(rowId(moved))) continue;
+        await remember(box, moved);
+        if (box.memory.has(rowId(moved))) continue;
         await withStore(HUB_OUTBOX_DB, "readwrite", (store) => {
           store.delete(row.key);
         });
@@ -2958,10 +3812,14 @@ var HubSDK = (() => {
       }
     }
   }
+  var CLOSED_CODES = /* @__PURE__ */ new Set(["session_closed", "session_superseded"]);
   function deadSession(error) {
     if (!(error instanceof HubSdkError)) return false;
-    if (error.code === "session_closed" || error.code === "unauthorized" || error.code === "not_game_session") return true;
+    if (CLOSED_CODES.has(error.code) || error.code === "unauthorized" || error.code === "not_game_session") return true;
     return error.code === "rpc_failed" && error.status === 401;
+  }
+  function saysOver(error) {
+    return error instanceof HubSdkError && (CLOSED_CODES.has(error.code) || error.code === "not_game_session");
   }
   function expiredToken(error) {
     if (!(error instanceof HubSdkError)) return false;
@@ -2982,27 +3840,55 @@ var HubSDK = (() => {
     if (error.status !== void 0 || error.code === "rpc_failed" || error.retryable) return false;
     return !deadSession(error) && !RETRY_CODES.has(error.code);
   }
-  async function forget(row) {
+  function rewardWaits(error) {
+    const queued = error instanceof HubSdkError ? error.details?.queued : void 0;
+    return typeof queued === "boolean" ? queued : !finalRefusal(error);
+  }
+  function fitsNextSession(row, error) {
+    if (row.rpc !== "tickets.earn" || !(error instanceof HubSdkError) || error.code !== "session_ticket_cap") return false;
+    return typeof row.body.amount === "number" && row.body.amount <= SESSION_TICKET_CAP;
+  }
+  async function forget(box, row) {
     const id = row.id ?? rowId(row);
-    memoryWrites.delete(id);
-    if (!useIndexedDb()) return;
+    box.memory.delete(id);
+    if (!useIndexedDb(box)) return !inBrowser.has(id);
     try {
       await withStore(HUB_OUTBOX_DB_SCOPED, "readwrite", (store) => {
         store.delete(id);
       });
+      inBrowser.delete(id);
+      return true;
     } catch (error) {
       warnStorage(error);
+      return !inBrowser.has(id);
     }
   }
   function createLiveHubSdk(env, client) {
     const resolved = resolveHubEnv(env);
+    const box = client.outbox ? { memory: client.outbox, durable: false } : BROWSER_OUTBOX;
     let active = null;
+    const live = createLiveFeatures({
+      resolved,
+      active: () => active !== null,
+      lost: () => lost !== null,
+      sid: () => active?.sid ?? null,
+      verified: () => active !== null && isVerifiedVisit(active.game, active.ticket, resolved.session),
+      call(id, body) {
+        const session = active;
+        if (!session) return Promise.reject(lost ? sessionEnded() : new HubSdkError("no_session", "There is no hub session"));
+        return authed(session, (token) => client.rpc(id, body, { token }));
+      },
+      signedOut() {
+        if (active) loseSession(active);
+      }
+    });
     function sessionKey(game) {
       return `hub:${game}:session`;
     }
+    let unstored = false;
     function readCached(game) {
       const raw = resolved.session.getItem(sessionKey(game));
-      if (!raw) return null;
+      if (!raw) return unstored && active?.game === game ? active : null;
       try {
         const parsed = JSON.parse(raw);
         if (parsed.game !== game || !parsed.token || !parsed.playerId || !parsed.sid) return null;
@@ -3025,12 +3911,28 @@ var HubSDK = (() => {
         return null;
       }
     }
-    function writeCached(session) {
-      for (const game of GAME_IDS) resolved.session.removeItem(sessionKey(game));
-      resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
+    function tabIsOf({ sid }) {
+      return GAME_IDS.every((game) => (readCached(game)?.sid ?? sid) === sid);
+    }
+    function forgetCached(session) {
+      if (tabIsOf(session)) resolved.session.removeItem(sessionKey(session.game));
+    }
+    function take(session) {
+      const before = lost ?? active;
+      lost = before?.playerId === owner && session.playerId !== owner ? before : null;
       active = session;
       ended = null;
-      endedGame = null;
+    }
+    function writeCached(session, opened2 = false) {
+      take(session);
+      if (opened2 || tabIsOf(session)) {
+        for (const game of GAME_IDS) resolved.session.removeItem(sessionKey(game));
+        try {
+          resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
+        } catch {
+        }
+        unstored = resolved.session.getItem(sessionKey(session.game)) === null;
+      }
       scheduleRenew(session);
     }
     function sessionInfo(session) {
@@ -3044,16 +3946,13 @@ var HubSDK = (() => {
     }
     let shownItems;
     let shownGates;
+    function itemIds2(value) {
+      return Array.isArray(value) ? value.filter((id) => typeof id === "string" && id !== "" && !id.includes("/")) : [];
+    }
     function readInventory(profile) {
       shownItems = void 0;
       shownGates = void 0;
-      if (Array.isArray(profile.items)) {
-        const items = [];
-        for (const id of profile.items) {
-          if (typeof id === "string" && id && !id.includes("://") && !id.includes("/")) items.push(id);
-        }
-        shownItems = items;
-      }
+      if (Array.isArray(profile.items)) shownItems = itemIds2(profile.items);
       if (!Array.isArray(profile.gates)) return;
       const gates = [];
       for (const row of profile.gates) {
@@ -3090,6 +3989,7 @@ var HubSDK = (() => {
     function standalone(serverTime) {
       active = null;
       clearRenew();
+      clearResend();
       return {
         playerId: getOrCreateDeviceId(resolved.local),
         ranked: false,
@@ -3114,36 +4014,68 @@ var HubSDK = (() => {
       session.relics.push(granted);
       writeCached(session);
     }
-    async function transmit(row) {
+    function stillQueued(error) {
+      if (!(error instanceof HubSdkError)) return error;
+      return new HubSdkError(error.code, error.message, error.status, error.capLeft, error.sessionCapLeft, error.dailyCapLeft, { ...error.details, queued: true });
+    }
+    async function transmit(row, waited = false) {
       let response;
       try {
         response = await client.rpc(row.rpc, { ...row.body, key: row.key }, { token: row.token, needsAnswer: true });
       } catch (error) {
-        if (finalRefusal(error)) await forget(row);
+        if (finalRefusal(error) && !(waited && fitsNextSession(row, error)) && !await forget(box, row) && !REWARD_RPCS.has(row.rpc)) throw stillQueued(error);
         throw error;
       }
-      await forget(row);
+      await forget(box, row);
       if (active && row.gameId === active.game && row.rpc === "session.event" && tokenUser(row.token) === tokenUser(active.token)) noteGrant(active, response);
       return response;
     }
     async function rebind(row) {
       if (!active || row.gameId !== active.game || row.token === active.token) return row;
-      const owner = tokenUser(row.token);
-      if (!owner || owner !== tokenUser(active.token)) return row;
+      const owner2 = tokenUser(row.token);
+      if (!owner2 || owner2 !== tokenUser(active.token)) return row;
       const next = { ...row, token: active.token };
-      await putWrite(next);
+      await putWrite(box, next);
       return next;
     }
+    async function overError(session, reward, queued) {
+      const text = !queued ? "The hub session has ended; nothing was sent" : reward ? "The hub session has ended; the reward waits for the next one" : "The hub session has ended; an earlier try had no answer and is checked in the next one";
+      const details = reward ? { queued, waiting: await waitingRewards(box, session) } : { queued };
+      return new HubSdkError("session_closed", text, void 0, void 0, void 0, void 0, details);
+    }
     async function sendOnce(session, rpc, key, body) {
-      const row = await remember({ rpc, body, key, token: session.token, gameId: session.game });
-      return authed(session, async () => transmit(await rebind(row)));
+      const reward = REWARD_RPCS.has(rpc);
+      const write = { rpc, body, key, token: session.token, gameId: session.game };
+      const over = active !== session || live.isOver();
+      if (over && !reward && !await readWrite(box, rowId(write))) throw await overError(session, false, inBrowser.has(rowId(write)));
+      const { row, known: known2 } = await remember(box, write);
+      if (over && (!known2 || active !== session)) throw await overError(session, reward, true);
+      try {
+        return await withToken(session, async () => transmit(await rebind(row)));
+      } catch (error) {
+        if (active === session && saysOver(error)) void live.closed();
+        if (!saysOver(error) && !(over && !finalRefusal(error))) throw error;
+        const queued = reward || known2 || !await forget(box, row);
+        throw await overError(session, reward, queued);
+      }
     }
     function dropActive() {
-      if (active) resolved.session.removeItem(sessionKey(active.game));
+      if (active) forgetCached(active);
       active = null;
       shownItems = void 0;
       shownGates = void 0;
       clearRenew();
+      clearResend();
+    }
+    function loseSession(session) {
+      dropActive();
+      ended = session;
+      lost = session.playerId === owner ? session : null;
+    }
+    function settle(playerId) {
+      if (active?.playerId !== playerId) return;
+      owner = playerId;
+      lost = null;
     }
     let refreshing = null;
     function refreshShared(refreshToken) {
@@ -3155,20 +4087,43 @@ var HubSDK = (() => {
       refreshing = { refreshToken, promise };
       return promise;
     }
-    function newerSession(game, staleToken) {
-      if (active && active.game === game && active.token !== staleToken) return active;
-      const cached = readCached(game);
-      return cached && cached.token !== staleToken ? cached : null;
+    function newerSession({ game, playerId }, staleToken) {
+      return [active, readCached(game)].find((other) => other?.game === game && other.playerId === playerId && other.token !== staleToken) ?? null;
     }
+    let lost = null;
+    let owner = null;
     let ended = null;
-    let endedGame = null;
     const beforeExit = /* @__PURE__ */ new Set();
     const REFRESH_AHEAD_MS = 3e5;
     const RENEW_TIMER_AHEAD_MS = 6e5;
     let renewTimer = null;
+    let resendTimer = null;
+    let resendDue = null;
     function clearRenew() {
       if (renewTimer !== null) clearTimeout(renewTimer);
       renewTimer = null;
+    }
+    function clearResend() {
+      if (resendTimer !== null) clearTimeout(resendTimer);
+      resendTimer = null;
+      resendDue = null;
+    }
+    function holdResend() {
+      const due = resendDue;
+      clearResend();
+      return () => {
+        if (due && !resendDue && active?.sid === due.sid) scheduleResend(active, due.at - resolved.now());
+      };
+    }
+    function scheduleResend(session, waitMs) {
+      clearResend();
+      if (waitMs > LONGEST_RETRY_MS || typeof setTimeout !== "function") return;
+      resendDue = { sid: session.sid, at: resolved.now() + waitMs };
+      resendTimer = setTimeout(() => {
+        clearResend();
+        if (active === session && !live.isOver()) void drain(session.game, true).catch((error) => warnRow("waiting rewards were not sent", error));
+      }, Math.max(0, waitMs) + 1e3);
+      resendTimer.unref?.();
     }
     function scheduleRenew(session) {
       clearRenew();
@@ -3191,21 +4146,19 @@ var HubSDK = (() => {
       } catch (error) {
         if (session.token !== staleToken) return true;
         if (!refreshRefused(error)) return false;
-        const newer = newerSession(session.game, staleToken);
-        if (newer && newer !== session) {
+        const newer = newerSession(session, staleToken);
+        if (newer) {
           session.token = newer.token;
           session.refreshToken = newer.refreshToken ?? session.refreshToken;
           if (active === session) writeCached(session);
           return true;
         }
         if (!expired) return false;
-        const closed = new HubSdkError("session_closed", "The hub session has ended; re-enter from the hub to keep saving");
         if (active === session) {
-          dropActive();
-          ended = closed;
-          endedGame = session.game;
+          loseSession(session);
+          live.end("signed_out", false);
         }
-        throw closed;
+        throw sessionEnded();
       }
       if (session.token === staleToken) {
         session.token = fresh.token;
@@ -3214,7 +4167,7 @@ var HubSDK = (() => {
       }
       return true;
     }
-    async function authed(session, run) {
+    async function withToken(session, run) {
       const expiresAt = tokenExpiryMs(session.token);
       if (expiresAt && expiresAt - resolved.now() <= REFRESH_AHEAD_MS) {
         await renew(session, session.token, expiresAt <= resolved.now());
@@ -3228,29 +4181,62 @@ var HubSDK = (() => {
         return run(session.token);
       }
     }
+    async function authed(session, run) {
+      try {
+        return await withToken(session, run);
+      } catch (error) {
+        if (active === session && saysOver(error)) live.look();
+        throw error;
+      }
+    }
+    function sessionEnded() {
+      return new HubSdkError("session_closed", "The hub session has ended; re-enter from the hub to keep saving");
+    }
+    function runBeforeExit() {
+      for (const callback of [...beforeExit]) {
+        try {
+          callback();
+        } catch (error) {
+          console.warn("hub-sdk: a before-exit callback failed", error);
+        }
+      }
+    }
     function saveSession() {
-      if (active) return active;
-      if (ended) throw ended;
-      return null;
+      if (lost) throw sessionEnded();
+      return active;
     }
     function warnRow(what, error) {
       if (error instanceof HubSdkError) return;
       console.warn(`hub-sdk: ${what}; left queued`, error);
     }
-    async function drain(game) {
-      await adoptLegacyWrites();
+    async function drain(game, midVisit = false) {
+      let retryAt = 0;
+      let gave = null;
+      let gaveTo = null;
+      const note = (row, answer) => {
+        const { granted, granted_items: items, relic_granted: relic } = answer ?? {};
+        const named = itemIds2(items);
+        const given = typeof granted === "string" || relic === true || named.length > 0;
+        const user = tokenUser(row.token);
+        if (!given || !active || user !== tokenUser(active.token)) return;
+        gave = [...gaveTo === user ? gave ?? [] : [], ...named];
+        gaveTo = user;
+      };
+      await adoptLegacyWrites(box);
       let rows;
       try {
-        rows = await listWrites();
+        rows = await listWrites(box);
       } catch (error) {
         console.warn("hub-sdk: could not read the outbox; queued writes wait for the next init", error);
-        rows = [...memoryWrites.values()];
+        rows = [...box.memory.values()];
       }
       let deadToken = null;
       let timedOut = false;
       for (const queued of rows) {
         if (timedOut) break;
         const own = typeof queued.gameId === "string" && canonicalGameId(queued.gameId) === game;
+        const over = live.isOver() ? active ?? ended : null;
+        if (own && over && tokenUser(queued.token) === tokenUser(over.token)) continue;
         if (!own) {
           const expiresAt = tokenExpiryMs(queued.token);
           if (expiresAt && expiresAt <= resolved.now()) continue;
@@ -3260,20 +4246,49 @@ var HubSDK = (() => {
         try {
           if (own) row = await rebind(queued);
           if (deadToken !== null && row.token === deadToken) continue;
-          if (own && session && row.token === session.token) await authed(session, async () => transmit(await rebind(row)));
-          else await transmit(row);
+          if (own && session && row.token === session.token) note(row, await withToken(session, async () => transmit(await rebind(row), true)));
+          else note(row, await transmit(row, true));
         } catch (error) {
           if (own && session && row.token === session.token && deadSession(error)) {
             deadToken = session.token;
-            if (active === session) dropActive();
+            if (active === session && !await live.explain() && active === session) {
+              if (!midVisit) loseSession(session);
+              live.end("closed", midVisit);
+            }
             continue;
           }
-          if (error instanceof HubSdkError && error.code === "timeout") timedOut = true;
+          if (error instanceof HubSdkError) {
+            note(row, error.details);
+            if (error.code === "timeout") timedOut = true;
+            if (error.code === "too_soon" && own && session && active === session && row.token === session.token) retryAt = Math.max(retryAt, error.retryAt ?? 0);
+          }
           warnRow(`outbox row ${queued.key} failed`, error);
         }
       }
+      return { retryAt, gave: !active || gaveTo !== tokenUser(active.token) ? null : gave, silent: timedOut };
     }
-    async function rememberAuth(game, auth, ticket) {
+    async function readAgain(named, silent) {
+      const session = active;
+      if (!session) return [];
+      const profile = silent ? null : await client.rpc("profile.get", {}, { token: session.token }).catch(() => null);
+      if (active !== session) return [];
+      const [items, gates] = [shownItems, shownGates];
+      if (profile) {
+        live.read(profile);
+        if (active !== session) return [];
+        session.relics = [.../* @__PURE__ */ new Set([...session.relics, ...asRelics(profile.relics)])];
+        session.otherRelics = [.../* @__PURE__ */ new Set([...session.otherRelics ?? [], ...otherRelicIds(profile.relics)])];
+        readInventory(profile);
+        if (!shownGates?.length) shownGates = gates;
+        writeCached(session);
+        if (shownItems?.length) return shownItems.filter((id) => named.includes(id) || items?.length && !items.includes(id));
+      }
+      shownItems = items?.length ? [.../* @__PURE__ */ new Set([...items, ...named])] : items;
+      return [...new Set(named)];
+    }
+    let redeems = 0;
+    let opened = 0;
+    async function rememberAuth(game, auth, ticket, nth) {
       const vars = sessionVarsFromToken(auth.token);
       let relics = [];
       let otherRelics = [];
@@ -3282,19 +4297,23 @@ var HubSDK = (() => {
       let playerId = auth.userId;
       let ranked = vars.ranked === "1";
       let serverTime = 0;
+      let seen = null;
       try {
         const profile = await client.rpc("profile.get", {}, { token: auth.token });
         relics = asRelics(profile.relics);
         otherRelics = otherRelicIds(profile.relics);
         effects = flatEffects(profile.effects);
-        readInventory(profile);
+        seen = profile;
         if (typeof profile.ticketsCapLeft === "number") ticketsCapLeft = profile.ticketsCapLeft;
         if (profile.playerId) playerId = profile.playerId;
         if (profile.ranked === true) ranked = true;
         serverTime = clockMs(profile.serverTime);
       } catch {
       }
-      if (!vars.sid) return serverTime;
+      if (!vars.sid || nth < opened) return serverTime;
+      opened = nth;
+      live.forget();
+      readInventory(seen ?? {});
       writeCached({
         game,
         playerId,
@@ -3307,22 +4326,25 @@ var HubSDK = (() => {
         otherRelics,
         ticketsCapLeft,
         ticket
-      });
+      }, true);
+      if (seen) live.read(seen);
+      if (active) live.opened();
       return serverTime;
     }
     async function redeemCustom(game, ticket) {
       const authenticateCustom = client.authenticateCustom;
       if (!authenticateCustom) throw new HubSdkError("auth_failed", "Custom authentication is unavailable");
+      const nth = redeems += 1;
       let auth;
       try {
         auth = await authenticateCustom(`t:${ticket}`, false, { game });
       } catch (error) {
-        if (redeemUnanswered(error) && !readTicketParam(resolved.readHash())) {
+        if (redeemUnanswered(error) && nth === redeems && !readTicketParam(resolved.readHash())) {
           resolved.writeHash(withTicketParam(resolved.readHash(), ticket));
         }
         throw error;
       }
-      const serverTime = await rememberAuth(game, auth, ticket);
+      const serverTime = await rememberAuth(game, auth, ticket, nth);
       return { token: auth.token, refreshToken: auth.refreshToken, serverTime };
     }
     function resumesSession(game, ticket, error) {
@@ -3331,106 +4353,148 @@ var HubSDK = (() => {
       if (!cached) return false;
       return error.code === "ticket_used" || cached.ticket === ticket;
     }
+    function takeTicket(game) {
+      const arrived = resolved.readHash();
+      const { kind } = beginHubVisit(game, visitEnvOf(env, { ...resolved, readHash: () => arrived }));
+      const hash = resolved.readHash();
+      const ticket = readTicketParam(arrived);
+      if (ticket !== null) resolved.writeHash(stripTicketParam(hash));
+      return kind === "refused" ? null : ticket;
+    }
+    async function load(game) {
+      const token = takeTicket(game);
+      let serverTime = 0;
+      shownItems = void 0;
+      shownGates = void 0;
+      if (lost?.game !== game) lost = ended = null;
+      let refused = null;
+      if (token) {
+        try {
+          serverTime = (await redeemCustom(game, token)).serverTime;
+        } catch (error) {
+          if (!resumesSession(game, token, error)) throw error;
+          refused = error;
+        }
+        if (!refused && !active) throw new HubSdkError("ticket_invalid", "Redeem did not return a session");
+      }
+      if (!token || refused) {
+        const cached = readCached(game);
+        if (!cached) {
+          active = null;
+          if (lost) live.end("signed_out", false);
+        } else {
+          const loadProfile = (sessionToken) => client.rpc("profile.get", {}, { token: sessionToken });
+          let profile = null;
+          let dead = false;
+          let current = cached;
+          const replaced = () => active !== current && readCached(game)?.sid !== current.sid;
+          const leaveOther = () => {
+            if (active?.sid !== current.sid) live.forget();
+          };
+          const retryProfile = async () => {
+            try {
+              profile = await loadProfile(current.token);
+            } catch (retryError) {
+              dead = deadSession(retryError);
+            }
+          };
+          try {
+            profile = await loadProfile(current.token);
+          } catch (error) {
+            if (expiredToken(error) && current.refreshToken && client.sessionRefresh) {
+              const staleToken = current.token;
+              try {
+                const fresh = await refreshShared(current.refreshToken);
+                if (!replaced()) {
+                  current.token = fresh.token;
+                  current.refreshToken = fresh.refreshToken || current.refreshToken;
+                  leaveOther();
+                  writeCached(current);
+                  await retryProfile();
+                }
+              } catch (refreshError) {
+                const newer = refreshRefused(refreshError) ? newerSession(current, staleToken) : null;
+                if (newer) {
+                  current = newer;
+                  await retryProfile();
+                } else {
+                  dead = refreshRefused(refreshError);
+                }
+              }
+            } else {
+              dead = deadSession(error);
+            }
+          }
+          if (replaced()) {
+          } else if (dead) {
+            forgetCached(current);
+            loseSession(current);
+            live.end("signed_out", false);
+          } else if (profile) {
+            const loaded = profile;
+            current.relics = asRelics(loaded.relics);
+            current.otherRelics = otherRelicIds(loaded.relics);
+            readInventory(loaded);
+            if (loaded.playerId) current.playerId = loaded.playerId;
+            if (typeof loaded.ticketsCapLeft === "number") current.ticketsCapLeft = loaded.ticketsCapLeft;
+            serverTime = clockMs(loaded.serverTime);
+            leaveOther();
+            writeCached(current);
+            live.read(loaded);
+          } else {
+            leaveOther();
+            take(current);
+            scheduleRenew(current);
+          }
+        }
+      }
+      if (refused && !active) throw refused;
+      if (active) live.opened();
+      const clockAhead = serverTime ? serverTime - resolved.now() : 0;
+      const { retryAt, gave, silent } = await drain(game);
+      const newItems = gave ? await readAgain(gave, silent) : [];
+      if (!active) return standalone(serverTime);
+      if (retryAt) scheduleResend(active, retryAt - clockAhead - resolved.now());
+      const result = live.decorate(withInventory(profileOf(active, serverTime)));
+      if (newItems.length) result.newItems = newItems;
+      const waiting = await waitingRewards(box, active);
+      if (waiting) result.waiting = waiting;
+      return result;
+    }
     return {
       async redeemTicket({ game: gameId }) {
         const game = canonicalGameId(gameId);
         if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
-        const ticket = readTicketParam(resolved.readHash());
-        resolved.writeHash(stripTicketParam(resolved.readHash()));
+        const ticket = takeTicket(game);
         if (!ticket) throw new HubSdkError("ticket_invalid", "Missing ticket");
-        return redeemCustom(game, ticket);
+        const answer = await redeemCustom(game, ticket);
+        if (active?.token === answer.token) settle(active.playerId);
+        return answer;
       },
       async init(gameId) {
         const game = canonicalGameId(gameId);
         if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
-        const token = readTicketParam(resolved.readHash());
-        let serverTime = 0;
-        shownItems = void 0;
-        shownGates = void 0;
-        ended = null;
-        endedGame = null;
-        let refused = null;
-        if (token) {
-          resolved.writeHash(stripTicketParam(resolved.readHash()));
-          try {
-            serverTime = (await redeemCustom(game, token)).serverTime;
-          } catch (error) {
-            if (!resumesSession(game, token, error)) throw error;
-            refused = error;
-          }
-          if (!refused && !active) throw new HubSdkError("ticket_invalid", "Redeem did not return a session");
+        const loaded = live.begin();
+        const sendAgain = holdResend();
+        try {
+          const result = await load(game);
+          settle(result.playerId);
+          return result;
+        } finally {
+          loaded();
+          sendAgain();
         }
-        if (!token || refused) {
-          const cached = readCached(game);
-          if (!cached) {
-            active = null;
-          } else {
-            const loadProfile = (sessionToken) => client.rpc("profile.get", {}, { token: sessionToken });
-            let profile = null;
-            let dead = false;
-            let current = cached;
-            const retryProfile = async () => {
-              try {
-                profile = await loadProfile(current.token);
-              } catch (retryError) {
-                dead = deadSession(retryError);
-              }
-            };
-            try {
-              profile = await loadProfile(current.token);
-            } catch (error) {
-              if (expiredToken(error) && current.refreshToken && client.sessionRefresh) {
-                const staleToken = current.token;
-                try {
-                  const fresh = await refreshShared(current.refreshToken);
-                  current.token = fresh.token;
-                  current.refreshToken = fresh.refreshToken || current.refreshToken;
-                  writeCached(current);
-                  await retryProfile();
-                } catch (refreshError) {
-                  const newer = refreshRefused(refreshError) ? newerSession(game, staleToken) : null;
-                  if (newer) {
-                    current = newer;
-                    await retryProfile();
-                  } else {
-                    dead = refreshRefused(refreshError);
-                  }
-                }
-              } else {
-                dead = deadSession(error);
-              }
-            }
-            if (dead) {
-              resolved.session.removeItem(sessionKey(game));
-              active = null;
-              clearRenew();
-            } else if (profile) {
-              const loaded = profile;
-              current.relics = asRelics(loaded.relics);
-              current.otherRelics = otherRelicIds(loaded.relics);
-              readInventory(loaded);
-              if (loaded.playerId) current.playerId = loaded.playerId;
-              if (typeof loaded.ticketsCapLeft === "number") current.ticketsCapLeft = loaded.ticketsCapLeft;
-              serverTime = clockMs(loaded.serverTime);
-              writeCached(current);
-            } else {
-              active = current;
-            }
-          }
-        }
-        if (refused && !active) throw refused;
-        await drain(game);
-        return withInventory(active ? profileOf(active, serverTime) : standalone(serverTime));
       },
       async reportEvent(eventId, data, key, opts) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!data || typeof data !== "object" || Array.isArray(data)) {
           throw new HubSdkError("bad_event", "Event data must be an object");
         }
-        if (!active) return {};
+        const session = lost ?? active;
+        if (!session) return {};
         const body = { eventId, data };
         if (opts?.godMode === true) body.godMode = true;
-        const result = await sendOnce(active, "session.event", key, body);
+        const result = await sendOnce(session, "session.event", key, body);
         const answer = result && typeof result === "object" ? result : {};
         const out = {};
         if (typeof answer.granted === "string") {
@@ -3449,7 +4513,7 @@ var HubSDK = (() => {
       async submitScore(boardId, value, meta) {
         if (!isBoardId(boardId)) throw new HubSdkError("bad_board", `Unknown board "${boardId}"`);
         if (!Number.isFinite(value) || value < 0) throw new HubSdkError("bad_score", "Score must be a non-negative number");
-        if (!active) return;
+        if (!active || lost) return;
         const godMode = meta?.godMode === true;
         return authed(active, (token) => client.rpc("score.submit", { boardId, value, meta: meta ?? {}, godMode }, { token }));
       },
@@ -3467,7 +4531,7 @@ var HubSDK = (() => {
         try {
           fresh = await refreshShared(session.refreshToken);
         } catch (error) {
-          const newer = active ? newerSession(active.game, staleToken) : null;
+          const newer = active === session ? newerSession(session, staleToken) : active;
           if (newer) return sessionInfo(newer);
           throw error;
         }
@@ -3481,7 +4545,7 @@ var HubSDK = (() => {
       async getLeaderboard(boardId, opts) {
         if (!isBoardId(boardId)) throw new HubSdkError("bad_board", `Unknown board "${boardId}"`);
         const variant = opts?.variant ?? "";
-        if (!active) return { boardId, variant, order: boardId === "hpos10i_act_time" || boardId === "nobu_trial_time" ? "asc" : "desc", rows: [], me: null };
+        if (!active) return { boardId, variant, order: BOARD_ORDER[boardId] === "asc" ? "asc" : "desc", rows: [], me: null };
         const body = { boardId };
         if (opts?.variant !== void 0) body.variant = opts.variant;
         if (opts?.limit !== void 0) body.limit = opts.limit;
@@ -3518,18 +4582,20 @@ var HubSDK = (() => {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!Number.isFinite(amount) || amount <= 0) throw new HubSdkError("bad_amount", "Ticket amount must be positive");
         if (!reason) throw new HubSdkError("bad_reason", "A reason is required");
-        if (!active) return { ...NO_SESSION_EARN };
+        const session = lost ?? active;
+        if (!session) return { ...NO_SESSION_EARN };
         const body = { amount: Math.floor(amount), reason };
         if (opts?.godMode === true) body.godMode = true;
-        return sendOnce(active, "tickets.earn", key, body);
+        return sendOnce(session, "tickets.earn", key, body);
       },
       async exchange(tickets, key) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
         if (!Number.isFinite(tickets) || tickets <= 0) {
           throw new HubSdkError("bad_amount", "Exchange amount must be positive");
         }
-        if (!active) return { verse: 0, ticketsLeft: 0, balance: 0, receiptId: "noop", verseCapLeft: 0 };
-        return sendOnce(active, "tickets.exchange", key, { tickets: Math.floor(tickets) });
+        const session = lost ?? active;
+        if (!session) return { verse: 0, ticketsLeft: 0, balance: 0, receiptId: "noop", verseCapLeft: 0 };
+        return sendOnce(session, "tickets.exchange", key, { tickets: Math.floor(tickets) });
       },
       async spendTickets(shopId, itemId, packs, key) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
@@ -3538,9 +4604,10 @@ var HubSDK = (() => {
           throw new HubSdkError("bad_amount", "Quantity must be a positive integer");
         }
         const packsOut = Math.floor(packs);
-        if (!active) return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, spent: 0, balance: 0 };
-        return sendOnce(active, "tickets.spend", key, {
-          game: active.game,
+        const session = lost ?? active;
+        if (!session) return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, spent: 0, balance: 0 };
+        return sendOnce(session, "tickets.spend", key, {
+          game: session.game,
           shop_id: shopId,
           item_id: itemId,
           packs: packsOut
@@ -3553,15 +4620,17 @@ var HubSDK = (() => {
           throw new HubSdkError("bad_amount", "Quantity must be a positive integer");
         }
         const packsOut = Math.floor(packs);
-        if (!active) return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, credited: 0, balance: 0 };
-        return sendOnce(active, "tickets.sell", key, {
-          game: active.game,
+        const session = lost ?? active;
+        if (!session) return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, credited: 0, balance: 0 };
+        return sendOnce(session, "tickets.sell", key, {
+          game: session.game,
           shop_id: shopId,
           item_id: itemId,
           packs: packsOut
         });
       },
       async getTicketBalance() {
+        if (lost) throw sessionEnded();
         if (!active) return { balance: 0, sessionCapLeft: 0, dailyCapLeft: 0, serverTime: 0 };
         const session = active;
         const body = await authed(session, (token) => client.rpc("tickets.balance", { game: session.game }, { token }));
@@ -3572,6 +4641,15 @@ var HubSDK = (() => {
           serverTime: clockMs(body.serverTime)
         };
       },
+      ...live.members,
+      signIn(gameId, opts) {
+        const game = canonicalGameId(gameId);
+        if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
+        if (active) runBeforeExit();
+        resolved.clearBeforeUnload();
+        resolved.releasePointer();
+        goSignIn(game, opts ?? {}, visitEnvOf(env, resolved), resolved.assign);
+      },
       onBeforeExit(callback) {
         beforeExit.add(callback);
         return () => {
@@ -3579,22 +4657,19 @@ var HubSDK = (() => {
         };
       },
       exit(reason) {
-        const game = active?.game ?? endedGame;
+        const game = (active ?? ended)?.game;
         if (!game) return;
         if (active) {
-          for (const callback of [...beforeExit]) {
-            try {
-              callback();
-            } catch (error) {
-              console.warn("hub-sdk: a before-exit callback failed", error);
-            }
-          }
+          runBeforeExit();
         }
         const token = active?.token;
-        resolved.session.removeItem(sessionKey(game));
+        if (active) forgetCached(active);
         active = null;
-        endedGame = null;
+        lost = null;
+        ended = null;
         clearRenew();
+        clearResend();
+        live.stop();
         resolved.clearBeforeUnload();
         resolved.releasePointer();
         if (token) void client.rpc("session.close", { reason: reason ?? "" }, { token, keepalive: true }).catch(() => void 0);
@@ -3605,24 +4680,9 @@ var HubSDK = (() => {
   }
 
   // packages/hub-sdk/src/createHubSdk.ts
-  var BOARD_MODE = {
-    hpos10i_act_time: "asc-best",
-    nobu_trial_time: "asc-best",
-    pb_total_xp: "desc-set",
-    sproto_wins: "desc-incr",
-    meta: "desc-set"
-  };
   function isNobuVariant(value) {
     return Object.prototype.hasOwnProperty.call(NOBU_TRIAL_FLOOR_MS, value);
   }
-  var MOCK_EARN_RULES = {
-    hpos10i: { level_end: 20 },
-    nobu: { level_end: 20 },
-    "peoples-bitcoin": { pb_bank: 200, pb_drop: 200, pb_lobby: 200, pb_sell: 200, pb_quest: 158 },
-    sproto: { win: 0, duel_win: 0 },
-    "sproto-fighter": { fighter_win: 0 },
-    "sproto-arcade": { arcade_clear: 20 }
-  };
   function dayKey(now) {
     return new Date(now).toISOString().slice(0, 10);
   }
@@ -3710,7 +4770,7 @@ var HubSDK = (() => {
     function creditRooms(session) {
       const sessionEarned = readNumber(resolved.session, sessionCreditKey(session.sid));
       return {
-        sessionRoom: Math.max(0, 200 - sessionEarned),
+        sessionRoom: Math.max(0, MOCK_SESSION_CAP - sessionEarned),
         dailyRoom: capLeft(session.game)
       };
     }
@@ -3730,6 +4790,10 @@ var HubSDK = (() => {
       const balance = readNumber(resolved.local, ticketsKey(session.game)) + amount;
       writeNumber(resolved.local, ticketsKey(session.game), balance);
       return balance;
+    }
+    function refuseShop(session) {
+      if (session.game === SERVER_ONLY_GAME) throw new HubSdkError("server_only", "This shop is run by the game's server");
+      throw new HubSdkError("unknown_item", "Unknown item");
     }
     function readSave(session) {
       const raw = resolved.local.getItem(`hub:save:${session.playerId}:${session.game}`);
@@ -3856,6 +4920,7 @@ var HubSDK = (() => {
         if (!data || typeof data !== "object") throw new HubSdkError("bad_event", "Event data must be an object");
         if (!active) return {};
         const session = active;
+        if (session.game === SERVER_ONLY_GAME) throw new HubSdkError("server_reason", "This game's events are granted by its server");
         return withIdem(session.playerId, key, "session.event", stable2({ eventId, data }), () => {
           const relic = relicForEvent(session.game, eventId, data);
           if (!relic) return {};
@@ -3870,10 +4935,15 @@ var HubSDK = (() => {
         if (!Number.isFinite(value) || value < 0) throw new HubSdkError("bad_score", "Score must be a non-negative number");
         if (!active) return;
         const metaObj = meta && typeof meta === "object" ? meta : {};
-        if (boardId === "meta" || boardId === "sproto_wins") return { accepted: false, reason: "server_board" };
-        if (!active.ranked && (active.game === "hpos10i" || active.game === "sproto")) return { accepted: false, reason: "unranked" };
+        if (boardId === "meta" || BOARD_ORDER[boardId] === "incr") return { accepted: false, reason: "server_board" };
+        if (!active.ranked && active.game === "sproto") return { accepted: false, reason: "unranked" };
         if (metaObj.godMode === true) return { accepted: false, reason: "god_mode" };
         let variant = "";
+        if (boardId === "hpos10i_act_time" && active.game === "hpos10i") {
+          if (metaObj.zone !== HPOS_ACT_TIME.zone || metaObj.act !== HPOS_ACT_TIME.act) throw new HubSdkError("bad_variant", "Unknown act");
+          if (value < HPOS_ACT_TIME.least || value > HPOS_ACT_TIME.most) throw new HubSdkError("implausible_score", "Time is out of bounds");
+          if (!active.ranked) variant = "open";
+        }
         if (boardId === "nobu_trial_time") {
           variant = String(metaObj.level ?? "");
           if (!isNobuVariant(variant)) throw new HubSdkError("bad_variant", "Unknown level");
@@ -3884,15 +4954,13 @@ var HubSDK = (() => {
         const storageKey = `hub:score:${active.playerId}:${boardId}${variant ? `:${variant}` : ""}`;
         const previous = readNumber(resolved.local, storageKey);
         const hasPrevious = resolved.local.getItem(storageKey) !== null;
-        const mode = BOARD_MODE[boardId];
+        const best = BOARD_ORDER[boardId] === "asc";
         const whole = Math.round(value);
-        let next = whole;
-        if (mode === "asc-best") next = hasPrevious ? Math.min(previous, whole) : whole;
-        if (mode === "desc-incr") next = previous + whole;
+        const next = best && hasPrevious ? Math.min(previous, whole) : whole;
         const posted = !hasPrevious || next !== previous;
         writeNumber(resolved.local, storageKey, next);
         if (posted) resolved.local.setItem(`${storageKey}:meta`, stable2(metaObj));
-        return { accepted: true, posted, value: next, order: mode === "asc-best" ? "asc" : "desc" };
+        return { accepted: true, posted, value: next, order: best ? "asc" : "desc" };
       },
       getSession() {
         return mockSessionInfo();
@@ -3900,10 +4968,22 @@ var HubSDK = (() => {
       async refreshSession() {
         return mockSessionInfo();
       },
+      supports: () => false,
+      sessionState: () => active ? { status: "live" } : { status: "none" },
+      onSessionState: () => () => void 0,
+      importStatus: async () => null,
+      recordImport: () => Promise.reject(new HubSdkError("unsupported", "This hub does not have import.v1")),
+      getInventory: async () => noSessionInventory(),
+      equipItem: async (input) => noSessionEquip(input),
+      signIn(gameId, opts) {
+        const game = canonicalGameId(gameId);
+        if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
+        goSignIn(game, opts ?? {}, visitEnvOf(env, resolved), resolved.assign);
+      },
       async getLeaderboard(boardId, opts) {
         if (!isBoardId(boardId)) throw new HubSdkError("bad_board", `Unknown board "${boardId}"`);
         const variant = opts?.variant ?? "";
-        const order = BOARD_MODE[boardId] === "asc-best" ? "asc" : "desc";
+        const order = BOARD_ORDER[boardId] === "asc" ? "asc" : "desc";
         if (!active) return { boardId, variant, order, rows: [], me: null };
         if (boardId === "nobu_trial_time" && !isNobuVariant(variant)) throw new HubSdkError("bad_variant", "Unknown level");
         const raw = resolved.local.getItem(`hub:score:${active.playerId}:${boardId}${variant ? `:${variant}` : ""}`);
@@ -3948,6 +5028,7 @@ var HubSDK = (() => {
         const whole = Math.floor(amount);
         if (whole < 1 || whole > 1e6) throw new HubSdkError("bad_amount", "Ticket amount must be a positive whole number");
         if (reason.startsWith("srv_")) throw new HubSdkError("server_reason", "This reason is granted by the server");
+        if (session.game === SERVER_ONLY_GAME) throw new HubSdkError("server_reason", "This game's Tickets are granted by its server");
         return withIdem(session.playerId, key, "tickets.earn", stable2({ amount: whole, reason }), () => {
           const rules = MOCK_EARN_RULES[session.game] ?? {};
           const most = Object.prototype.hasOwnProperty.call(rules, reason) ? rules[reason] : void 0;
@@ -3992,17 +5073,7 @@ var HubSDK = (() => {
         }
         const whole = Math.floor(packs);
         if (!active) return { shop_id: shopId, item_id: itemId, packs: whole, units: whole, spent: 0, balance: 0 };
-        const session = active;
-        return withIdem(session.playerId, key, "tickets.spend", stable2({ shopId, itemId, packs: whole }), () => {
-          const row = session.game === "peoples-bitcoin" ? pbShopRow(shopId, itemId) : void 0;
-          if (!row) throw new HubSdkError("unknown_item", "Unknown item");
-          const spent = row.price * whole;
-          const balance = readNumber(resolved.local, ticketsKey(session.game));
-          if (balance < spent) throw new HubSdkError("insufficient_tickets", "Not enough Tickets");
-          const next = balance - spent;
-          writeNumber(resolved.local, ticketsKey(session.game), next);
-          return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, spent, balance: next };
-        });
+        return refuseShop(active);
       },
       async sellItem(shopId, itemId, packs, key) {
         if (!key) throw new HubSdkError("bad_key", "Idempotency key is required");
@@ -4012,15 +5083,7 @@ var HubSDK = (() => {
         }
         const whole = Math.floor(packs);
         if (!active) return { shop_id: shopId, item_id: itemId, packs: whole, units: whole, credited: 0, balance: 0 };
-        const session = active;
-        return withIdem(session.playerId, key, "tickets.sell", stable2({ shopId, itemId, packs: whole }), () => {
-          const row = session.game === "peoples-bitcoin" ? pbShopRow(shopId, itemId) : void 0;
-          if (!row) throw new HubSdkError("unknown_item", "Unknown item");
-          const credited = row.sellPrice * whole;
-          if (credited <= 0) throw new HubSdkError("zero_value", "This item cannot be sold");
-          const balance = applyCredit(session, credited);
-          return { shop_id: shopId, item_id: itemId, packs: whole, units: row.packSize * whole, credited, balance };
-        });
+        return refuseShop(active);
       },
       async getTicketBalance() {
         const serverTime = bucketNow();
@@ -4063,10 +5126,460 @@ var HubSDK = (() => {
     return sdk;
   }
 
+  // packages/hub-sdk/src/sessionState.ts
+  var SESSION_ENDED_TEXT = Object.freeze({
+    saved: "Your hub session has ended. Your progress is saved. Sign in again to keep earning rewards.",
+    device: "Your hub session has ended. Your progress is kept on this device until you sign in. Sign in again to keep earning rewards.",
+    loaded: "You are signed out of the hub. Sign in to continue with your account's progress. What you do before that stays on this device."
+  });
+
   // packages/hub-sdk/src/realtime/friends.ts
-  function createFriendsStub() {
-    const nope = () => Promise.reject(new HubSdkError("not_implemented", "Friends are not available yet"));
-    return { list: nope, add: nope, remove: nope, block: nope };
+  function missing(what) {
+    return new HubSdkError("unsupported", `This hub does not have ${what}`, 404);
+  }
+  function isMissing(error) {
+    const { code, status } = error ?? {};
+    return code === "unsupported" && status === 404;
+  }
+  function asUnsupported(error) {
+    if (!(error instanceof HubSdkError)) return error;
+    return error.status === 404 || /^RPC function not found/.test(error.message) ? missing("friends and parties") : error;
+  }
+  function createFriends(rpc) {
+    async function call(id, body) {
+      try {
+        return await rpc(id, body);
+      } catch (error) {
+        throw asUnsupported(error);
+      }
+    }
+    return {
+      async list(state) {
+        const answer = await call("friends.list", state === void 0 ? {} : { state });
+        return answer.friends ?? [];
+      },
+      async add(target) {
+        return call("friends.add", { ...target });
+      },
+      async remove(userId) {
+        await call("friends.remove", { userId });
+      },
+      async block(userId) {
+        await call("friends.block", { userId });
+      },
+      async unblock(userId) {
+        await call("friends.unblock", { userId });
+      }
+    };
+  }
+
+  // packages/hub-sdk/src/social.ts
+  var BEAT_MS = 45e3;
+  var ARRIVAL_GIVE_UP_MS = 3e4;
+  var ARRIVAL_RETRY_MS = 2e3;
+  var ARRIVAL_UNLISTED_MS = 6e3;
+  var SEATED = ["version_mismatch", "room_failed", "game_unavailable"];
+  var LAST_MATCH_MS = 2e4;
+  var JOIN_RETRY_MS = 2e3;
+  var JOIN_LIMIT_MS = 6e4;
+  var JOIN_AGAIN = ["rt_disconnected", "rt_timeout", "rt_connect_failed", "rt_closed", "timeout", "rate_limited", void 0];
+  var REPORT_WAIT_MS = 2e3;
+  var PARTY_CHANGED = 1101;
+  var PARTY_INVITE = 1102;
+  var PARTY_TRAVEL = 1103;
+  var FRIENDS_CHANGED = [1104, -1, -2, -3, -9];
+  var realTimers = {
+    now: () => Date.now(),
+    set: (run, ms) => setTimeout(run, ms),
+    clear: (timer) => clearTimeout(timer)
+  };
+  function codeOf(error) {
+    const code = error?.code;
+    const plain = typeof code === "string" ? code.replace(/^match_rejected:/, "") : "";
+    return /^[a-z0-9_]{1,40}$/.test(plain) ? plain : "failed";
+  }
+  var isOver = (error) => ["session_closed", "unauthorized", "no_session"].includes(codeOf(error));
+  function listeners() {
+    const all = /* @__PURE__ */ new Set();
+    return {
+      on(listener) {
+        all.add(listener);
+        return () => {
+          all.delete(listener);
+        };
+      },
+      tell(value) {
+        for (const listener of [...all]) {
+          try {
+            listener(value);
+          } catch (error) {
+            console.warn("hub-sdk: a social listener failed", error);
+          }
+        }
+      }
+    };
+  }
+  function readInvite(content) {
+    const { inviteId, partyId, from, name, size, expiresAt } = content ?? {};
+    if (typeof inviteId !== "string" || typeof partyId !== "string" || typeof from !== "string") return null;
+    if (typeof size !== "number" || typeof expiresAt !== "number") return null;
+    return { inviteId, partyId, from: { userId: from, name: typeof name === "string" ? name : "" }, size, expiresAt };
+  }
+  var listsParties = /* @__PURE__ */ new WeakMap();
+  function createSocial(options) {
+    const timers = options.timers ?? realTimers;
+    const partyChanged = listeners();
+    const invited = listeners();
+    const inviteGone = listeners();
+    const friendsChanged = listeners();
+    const met = /* @__PURE__ */ new Set();
+    async function listed(feature) {
+      if (!options.supports || met.has(feature)) return true;
+      if (!await options.supports(feature)) return met.has(feature);
+      met.add(feature);
+      return true;
+    }
+    async function ask(id, body) {
+      try {
+        return await options.rpc(id, body);
+      } catch (error) {
+        throw asUnsupported(error);
+      }
+    }
+    async function call(feature, id, body) {
+      if (!await listed(feature)) throw missing(feature);
+      const answer = await ask(id, body);
+      met.add(feature);
+      return answer;
+    }
+    let current = null;
+    let asked = 0;
+    let taken = 0;
+    function take(party, request) {
+      if (party && current?.partyId === party.partyId) {
+        if (party.rev < current.rev) return;
+      } else if (request < taken) {
+        if (party || current) void readSoon();
+        return;
+      }
+      taken = Math.max(taken, request);
+      if (JSON.stringify(party) === JSON.stringify(current)) return;
+      current = party;
+      partyChanged.tell(party);
+    }
+    async function askParty(id, body) {
+      const request = ++asked;
+      const answer = await call("party.v1", id, body);
+      const party = answer.party ?? null;
+      take(party, request);
+      return { ...answer, party };
+    }
+    const set = async (body) => {
+      await askParty("party.set", body);
+    };
+    const seen = /* @__PURE__ */ new Set();
+    const open = /* @__PURE__ */ new Set();
+    function noteInvite(invite, tell) {
+      if (seen.has(invite.inviteId)) return;
+      seen.add(invite.inviteId);
+      open.add(invite.inviteId);
+      if (tell) invited.tell(invite);
+    }
+    function dropInvite(inviteId) {
+      if (open.delete(inviteId)) inviteGone.tell(inviteId);
+    }
+    async function read(tellInvites) {
+      const before = [...open];
+      const { party, invites = [] } = await askParty("party.get", {});
+      for (const id of before) if (!invites.some((invite) => invite.inviteId === id)) dropInvite(id);
+      for (const invite of invites) noteInvite(invite, tellInvites);
+      return { party, invites };
+    }
+    let reading = false;
+    let readAgain = false;
+    async function readSoon() {
+      readAgain = true;
+      if (reading) return;
+      reading = true;
+      while (readAgain) {
+        readAgain = false;
+        await read(true).catch(() => void 0);
+      }
+      reading = false;
+    }
+    function hear({ code, content }) {
+      if (FRIENDS_CHANGED.includes(code)) friendsChanged.tell();
+      else if (code === PARTY_TRAVEL) void readSoon();
+      else if (code === PARTY_CHANGED) {
+        const { partyId, rev } = content ?? {};
+        if (current?.partyId !== partyId || typeof rev !== "number" || rev > current.rev) void readSoon();
+      } else if (code === PARTY_INVITE) {
+        const invite = readInvite(content);
+        if (invite) noteInvite(invite, true);
+        else void readSoon();
+      }
+    }
+    let deafen = null;
+    function listen() {
+      deafen ??= options.realtime?.onNotification(hear) ?? null;
+    }
+    listen();
+    let shard;
+    let every = BEAT_MS;
+    let requests = null;
+    let run = 0;
+    let runs = 0;
+    let timer = null;
+    let nextAt = 0;
+    let unlisted = false;
+    async function beat() {
+      const mine = run;
+      const had = met.has("friends.v1");
+      if (timer !== null) timers.clear(timer);
+      timer = null;
+      nextAt = timers.now() + every;
+      const request = ++asked;
+      try {
+        const answer = await call("friends.v1", "social.beat", shard === void 0 ? {} : { shard });
+        if (run !== mine) return;
+        if (typeof answer.nextMs === "number" && answer.nextMs >= 1e3) every = answer.nextMs;
+        take(answer.party ?? null, request);
+        if ((answer.invites ?? 0) !== open.size) void readSoon();
+        const before = requests ?? 0;
+        requests = answer.requests ?? 0;
+        if (requests !== before) friendsChanged.tell();
+      } catch (error) {
+        if (run !== mine) return;
+        unlisted = isMissing(error) && !had;
+        if (isOver(error) || unlisted) return halt();
+      }
+      if (run !== mine) return;
+      nextAt = timers.now() + every;
+      timer = timers.set(() => void beat(), every);
+      timer?.unref?.();
+    }
+    function begin() {
+      unlisted = false;
+      if (!run && typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
+      run = ++runs;
+      void beat();
+    }
+    function onVisible() {
+      if (!run || document.visibilityState !== "visible" || timers.now() < nextAt) return;
+      run = ++runs;
+      void beat();
+    }
+    function halt() {
+      if (!run) return;
+      run = 0;
+      if (timer !== null) timers.clear(timer);
+      timer = null;
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
+    }
+    const rest = createFriends((id, body) => call("friends.v1", id, body));
+    const changing = async (change) => {
+      const answer = await change;
+      friendsChanged.tell();
+      return answer;
+    };
+    const social = {
+      friends: {
+        list: (state) => rest.list(state),
+        add: (target) => changing(rest.add(target)),
+        remove: (userId) => changing(rest.remove(userId)),
+        unblock: (userId) => changing(rest.unblock(userId)),
+        async block(userId) {
+          await changing(rest.block(userId));
+          if (current) await readSoon();
+        }
+      },
+      party: {
+        get current() {
+          return current;
+        },
+        get: async () => (await read(true)).party,
+        invites: async () => (await read(false)).invites,
+        async invite(userId) {
+          await call("party.v1", "party.invite", { userId });
+          if (!current) await readSoon();
+        },
+        async respond(inviteId, accept) {
+          try {
+            const { party } = await askParty("party.respond", { inviteId, accept });
+            dropInvite(inviteId);
+            return party;
+          } catch (error) {
+            if (codeOf(error) === "invite_invalid") {
+              dropInvite(inviteId);
+              void readSoon();
+            }
+            throw error;
+          }
+        },
+        join: async (friendId) => (await askParty("party.join", { friendId })).party,
+        async leave() {
+          const request = ++asked;
+          await call("party.v1", "party.leave", {});
+          take(null, request);
+        },
+        kick: (userId) => set({ kick: userId }),
+        lead: (userId) => set({ leader: userId }),
+        setOpen: (open2) => set({ open: open2 }),
+        travel: async (game, opts) => (await askParty("party.travel", { game, ...opts })).party,
+        async cancelTravel() {
+          await askParty("party.travel", { cancel: true });
+        },
+        async stay(travelId) {
+          await call("party.v1", "party.stay", { travelId });
+          await readSoon();
+        }
+      },
+      prefs: () => call("friends.v1", "social.prefs", {}),
+      setPrefs: (patch) => call("friends.v1", "social.prefs", { set: patch }),
+      async report(input) {
+        await call("friends.v1", "social.report", input);
+      },
+      async arrival(versions) {
+        try {
+          const answer = await ask("party.arrival", versions ? { versions } : {});
+          met.add("party.v1").add("friends.v1");
+          if (unlisted) begin();
+          return answer.arrival ?? null;
+        } catch (error) {
+          if (isMissing(error) || codeOf(error) === "unsupported" && !await listed("party.v1")) return null;
+          throw error;
+        }
+      },
+      async arrived(travelId, result) {
+        await call("party.v1", "party.arrived", { travelId, ...result });
+      },
+      start(opts) {
+        shard = opts?.shard;
+        listen();
+        begin();
+      },
+      stop() {
+        halt();
+        unlisted = false;
+        deafen?.();
+        deafen = null;
+      },
+      onParty: partyChanged.on,
+      onInvite: invited.on,
+      onInviteGone: inviteGone.on,
+      onFriends: (cb) => friendsChanged.on(() => cb())
+    };
+    listsParties.set(social, () => listed("party.v1"));
+    return social;
+  }
+  function socialFromSdk(sdk, options = {}) {
+    if (!sdk.rpc || !sdk.getSession?.()) return null;
+    let second = null;
+    return createSocial({
+      ...options,
+      rpc: (id, body) => sdk.rpc(id, body),
+      async supports(feature) {
+        if (HUB_FEATURES.some((name) => sdk.supports?.(name))) return sdk.supports?.(feature) === true;
+        second ??= sdk.rpc("profile.get");
+        try {
+          await second;
+        } catch (error) {
+          second = null;
+          throw error;
+        }
+        return sdk.supports?.(feature) === true;
+      }
+    });
+  }
+  function within(work, ms, late, timers) {
+    return new Promise((done, fail) => {
+      const timer = timers.set(() => done(late), Math.max(0, ms));
+      const end = () => timers.clear(timer);
+      work.then((value) => {
+        end();
+        done(value);
+      }, (error) => {
+        end();
+        fail(error);
+      });
+    });
+  }
+  async function runPartyArrival(social, adapter, timers = realTimers) {
+    const giveUpAt = timers.now() + ARRIVAL_GIVE_UP_MS;
+    const unlistedUntil = timers.now() + ARRIVAL_UNLISTED_MS;
+    const left = () => giveUpAt - timers.now();
+    const wait = (ms) => new Promise((done) => void timers.set(done, ms));
+    const failed = (code) => ({ result: "failed", code });
+    const report = (travelId2, result) => within(social.arrived(travelId2, result).catch(() => void 0), REPORT_WAIT_MS, void 0, timers);
+    let travelId = null;
+    let seated = false;
+    const noTrip = async () => {
+      const lists = listsParties.get(social);
+      if (seated || !lists) return false;
+      return !await within(lists().catch(() => true), 0, true, timers);
+    };
+    for (; ; ) {
+      let again = ARRIVAL_RETRY_MS;
+      try {
+        const asking = social.arrival(adapter.versions);
+        let arrival = "late";
+        const soon = unlistedUntil - timers.now();
+        if (!seated && soon > 0) {
+          arrival = await within(asking, soon, "late", timers);
+          if (arrival === "late" && await noTrip()) return { result: "none" };
+        }
+        if (arrival === "late") arrival = await within(asking, left(), "late", timers);
+        if (!arrival) return { result: "none" };
+        if (arrival !== "late") {
+          if (arrival.state === "solo") return { result: "solo" };
+          if (arrival.state === "ended") return failed(arrival.code ?? "room_ended");
+          travelId = arrival.travelId;
+          if (arrival.state === "ready" && arrival.matchId) {
+            const code = await joinRoom(arrival);
+            if (code === null) {
+              await report(travelId, { ok: true });
+              return { result: "joined" };
+            }
+            if (code !== "match_ended" && code !== "match_not_found") {
+              await report(travelId, { ok: false, code });
+              return failed(code);
+            }
+          } else again = arrival.retryMs ?? ARRIVAL_RETRY_MS;
+        }
+      } catch (error) {
+        const { code, retryable: retryable2 } = error ?? {};
+        const passes = typeof code !== "string" || code === "room_failed" || code === "unsupported" || retryable2 === true;
+        if (SEATED.includes(code)) seated = true;
+        if ((!passes || timers.now() + again >= unlistedUntil) && await noTrip()) return { result: "none" };
+        if (!passes) return failed(codeOf(error));
+      }
+      if (left() > 0) await wait(Math.min(again, left()));
+      if (left() > 0) continue;
+      if (travelId) await report(travelId, { ok: false, code: "room_failed" });
+      return failed("room_failed");
+    }
+    async function joinRoom(arrival) {
+      const joiningAt = timers.now();
+      let busyAt = null;
+      for (; ; ) {
+        let code = "timeout";
+        let until = 0;
+        try {
+          const join = async () => {
+            await adapter.join(arrival);
+            return "joined";
+          };
+          if (await within(join(), JOIN_LIMIT_MS - (timers.now() - joiningAt), "late", timers) === "joined") return null;
+        } catch (error) {
+          code = codeOf(error);
+          if (code === "already_in_match") until = (busyAt ??= timers.now()) + LAST_MATCH_MS;
+          else if (JOIN_AGAIN.includes(error?.code)) until = joiningAt + JOIN_LIMIT_MS;
+        }
+        const next = timers.now() + JOIN_RETRY_MS;
+        if (next > until || next >= joiningAt + JOIN_LIMIT_MS) return code;
+        await wait(JOIN_RETRY_MS);
+      }
+    }
   }
 
   // packages/hub-sdk/src/realtime/protocol.ts
@@ -4827,6 +6340,7 @@ var HubSDK = (() => {
       else if (connecting) await connecting;
       if (state !== "open") throw new HubSdkError("rt_disconnected", "Realtime socket is not open");
     }
+    const friends = createFriends((id, body) => api.rpc(id, body));
     const api = {
       get state() {
         return state;
@@ -4860,8 +6374,6 @@ var HubSDK = (() => {
         });
         abortConnect = abort;
         const attemptPromise = Promise.race([
-          // Starts after 'connecting' is announced and `connecting` is set, so a state
-          // listener that calls connect() joins this attempt instead of replacing it.
           Promise.resolve().then(() => establish(false, gen)),
           aborted
         ]).catch((error) => {
@@ -5020,7 +6532,7 @@ var HubSDK = (() => {
       },
       onNotification: (cb) => notificationEvents.on(cb),
       onError: (cb) => errorEvents.on(cb),
-      friends: createFriendsStub()
+      friends: { ...friends, add: async (target) => void await friends.add(target) }
     };
     return api;
   }
@@ -5362,13 +6874,8 @@ var HubSDK = (() => {
         });
       }
     }
-    function channelIdFor(conn, target, type) {
-      if (type === 2) {
-        const [a, b] = [conn.presence.userId, target].sort();
-        return `4.${a}.${b}.`;
-      }
-      if (type === 3) return `3.${target}..`;
-      return `2...${target}`;
+    function channelIdFor(target, type) {
+      return type === 3 ? `3.${target}..` : `2...${target}`;
     }
     function joinChannel(conn, cid, body) {
       const target = String(body.target ?? "");
@@ -5377,7 +6884,11 @@ var HubSDK = (() => {
         errorReply(conn, cid, 0, "Error: room_not_allowed at mockChannelJoin (mock)");
         return;
       }
-      const id = channelIdFor(conn, target, type);
+      if (type === 2) {
+        errorReply(conn, cid, 0, "Error: not_allowed at mockChannelJoin (mock)");
+        return;
+      }
+      const id = channelIdFor(target, type);
       const channel = channels.get(id) ?? { id, members: /* @__PURE__ */ new Map(), history: [] };
       channels.set(id, channel);
       const others = [...channel.members.values()].filter((c) => c !== conn).map((c) => wire(c.presence));
@@ -5438,7 +6949,8 @@ var HubSDK = (() => {
     }
     function callRpc(conn, cid, body) {
       const id = String(body.id ?? "");
-      const fn = rpcs.get(id);
+      const fallback = options?.rpc;
+      const fn = rpcs.get(id) ?? (fallback && ((ctx, input2) => fallback(ctx, id, input2)));
       if (!fn) {
         errorReply(conn, cid, 6, `RPC function not found: ${id}`);
         return;
@@ -5454,6 +6966,10 @@ var HubSDK = (() => {
         const result = fn({ userId: conn.presence.userId }, input);
         push(conn, { cid, rpc: { id, payload: typeof result === "string" ? result : JSON.stringify(result ?? {}) } });
       } catch (error) {
+        if (error instanceof HubSdkError && error.status === 404) {
+          errorReply(conn, cid, 6, `RPC function not found: ${id}`);
+          return;
+        }
         const message = error instanceof HubSdkError ? error.code : error instanceof Error ? error.message : String(error);
         errorReply(conn, cid, 7, `Error: ${message} at mockRpc (mock)`);
       }
@@ -5625,6 +7141,11 @@ var HubSDK = (() => {
       registerRpc(id, fn) {
         rpcs.set(id, fn);
       },
+      notify(userId, { code, subject, content }) {
+        seq += 1;
+        const notification = { id: `note-${seq}`, code, subject, content: JSON.stringify(content ?? {}), create_time: new Date(now()).toISOString(), persistent: false };
+        for (const conn of conns) if (conn.presence.userId === userId) push(conn, { notifications: { notifications: [notification] } });
+      },
       allowRooms(pattern) {
         roomPatterns.push(pattern);
       },
@@ -5762,8 +7283,6 @@ var HubSDK = (() => {
         height,
         scale: Math.min(1, maxWidth / width),
         backgroundColor: null,
-        // The root's own background is behind the canvases on the page, not over them (see
-        // captureBackdrop for its picture).
         style: { background: "transparent", margin },
         timeout: Math.min(MEDIA_WAIT_MS, holdMs),
         onCloneEachNode: (cloned) => {
@@ -5795,7 +7314,6 @@ var HubSDK = (() => {
         height,
         scale: Math.min(1, maxWidth / width),
         backgroundColor: null,
-        // On the page the body's background fills the whole viewport, whatever its margin.
         style: { margin: "0" },
         timeout: Math.min(MEDIA_WAIT_MS, timeoutMs),
         filter: () => false
@@ -5942,23 +7460,18 @@ var HubSDK = (() => {
     let flushing = false;
     return {
       author,
-      /** False when the note could not be kept: no storage, or nobody to keep it for. */
       add(note, by) {
         if (!by) return false;
         return write([...read(), { id: `${Date.now()}-${Math.random()}`, author: by, note }]);
       },
-      /**
-       * Send the signed-in player's notes, oldest first; other players' notes stay. The player is
-       * asked for again before each note, unless `access` was answered just now.
-       */
       async flush(access) {
         if (flushing) return;
         flushing = true;
         try {
-          let known = access;
+          let known2 = access;
           while (read().length) {
-            const current = known ?? await transport.access().catch(() => null);
-            known = void 0;
+            const current = known2 ?? await transport.access().catch(() => null);
+            known2 = void 0;
             const me = current?.ok ? author(current) : null;
             const next = me ? read().find((item) => item.author === me) : void 0;
             if (!next) return;

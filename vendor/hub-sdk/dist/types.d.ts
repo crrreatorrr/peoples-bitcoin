@@ -1,6 +1,10 @@
+import type { HubFeature } from './features';
+import type { EquipInput, EquipResponse, Inventory, Look } from './inventory';
+import type { HubSessionState } from './sessionState';
+import type { SignInOptions } from './visit';
 import type { FeedbackAccess, FeedbackSubmission } from './feedback';
-/** Game ids stored on the server and used in `/hub#from=<game>` and `play/<game>`. */
-export declare const GAME_IDS: readonly ["hpos10i", "nobu", "peoples-bitcoin", "sproto", "sproto-fighter", "sproto-arcade", "sproto-coop-battle", "sproto-open-world", "sproto-racer"];
+import { GAME_IDS } from './registry.gen.js';
+export { GAME_IDS };
 export type GameId = (typeof GAME_IDS)[number];
 /** Earn-once relics. The primary key on the server is (user, relic). */
 export declare const RELIC_IDS: readonly ["hpos10i_core", "genesis_shard", "cones_tip", "tinubu_crown", "tidebreaker_belt", "breakwater_coin", "marina_anchor", "dragon_scale"];
@@ -66,10 +70,44 @@ export interface InitResult {
      */
     items?: string[];
     /**
+     * The items that a waiting reward has just brought (0.17.0): this `init` sent it.
+     * `announceEarned(sdk, init, show, init.newItems ?? [])` tells the player. Absent when there are none. They are in
+     * `items` too, unless `items` is missing or empty. A Relic is in `relics` only.
+     *
+     * After a lost answer it can name an item that the page before has shown already, when the game did not call
+     * `reportGoal` again there. An item whose reward was `too_soon`, and goes out later in the visit, is never in it.
+     */
+    newItems?: string[];
+    /**
      * Per-gate unlocked bools. Omitted when this response did not come from `profile.get`.
      * Never includes the server's missing-item list.
      */
     gates?: HubGateView[];
+    /** What this hub can do (0.17.0). Absent from an older server and standalone. Ask `supports()`. */
+    features?: string[];
+    /** Who is signed in (0.17.0). Absent from an older server and standalone. */
+    account?: HubAccountView;
+    /**
+     * Slot to item id: what this player wears here (0.17.0). Absent from an older server and standalone, and when
+     * `init` gets no answer after an `equipItem`.
+     */
+    worn?: Look;
+    /** Rewards from earlier play that still wait on this device for this player and game (0.17.0). Absent when there are none. */
+    waiting?: number;
+}
+export interface HubAccountView {
+    /** The account name, or null for a guest. */
+    name: string | null;
+    guest: boolean;
+    /** The player has said they are 18 or older. */
+    matureOk: boolean;
+}
+/** Stored once per game on the account. "Not mine" is never stored there, only on the device. */
+export type ImportDecision = 'imported';
+export interface ImportStatus {
+    decision: ImportDecision | null;
+    /** Shown in the question, so a player on a shared computer sees whose account it is. */
+    accountName: string;
 }
 export interface EarnResult {
     balance: number;
@@ -98,6 +136,7 @@ export interface ExchangeResult {
     ticketsLeft: number;
     /** Ticket wallet after the exchange. Same number as ticketsLeft. */
     balance: number;
+    /** `noop`: there is no hub session, and nothing was exchanged. */
     receiptId: string;
     /** Verse this game can still earn today. Omitted by older servers. */
     verseCapLeft?: number;
@@ -236,6 +275,29 @@ export interface HubSdk {
     submitFeedback?(input: FeedbackSubmission): Promise<{
         id: string;
     }>;
+    /** Does this hub have `feature`? False before `init`, standalone and on an older server. Never throws. */
+    supports?(feature: HubFeature): boolean;
+    /**
+     * One RPC on this session, with the SDK's own token refresh. Rejects with `no_session` standalone.
+     * It is never queued: rewards go through `reportEvent` and `earnTickets`, which survive a lost answer.
+     */
+    rpc?<T = unknown>(id: string, body?: object): Promise<T>;
+    /** Goes to the hub to sign in and comes back to this page. Works standalone, as a guest and after an ending. */
+    signIn?(gameId: GameId, opts?: SignInOptions): void;
+    sessionState?(): HubSessionState;
+    /** Fires on every change. Returns an unsubscribe function. */
+    onSessionState?(listener: (state: HubSessionState) => void): () => void;
+    /** Stores the 18+ answer on the account. Rejects with `no_session` standalone. */
+    setMatureOk?(ok: boolean): Promise<{
+        matureOk: boolean;
+    }>;
+    /** For the progress store. Null when it cannot tell (older server, offline, guest, unverified visit): do not ask. */
+    importStatus?(): Promise<ImportStatus | null>;
+    recordImport?(decision: ImportDecision): Promise<void>;
+    /** The item catalog and what this account owns and wears. Standalone resolves an empty inventory. */
+    getInventory?(): Promise<Inventory>;
+    /** Puts an item in a slot, or empties it. `ok: false` carries the reason and the stored row. */
+    equipItem?(input: EquipInput): Promise<EquipResponse>;
 }
 /**
  * One cloud save per player per game (`save.get` / `save.put`). The server stores the
@@ -270,7 +332,8 @@ export interface ScoreResult {
     posted?: boolean;
     value?: number;
     order?: 'asc' | 'desc';
-    reason?: 'god_mode' | 'server_board' | 'unranked';
+    /** `guest`: HPOS10I's open board needs an account. */
+    reason?: 'god_mode' | 'server_board' | 'unranked' | 'guest';
 }
 export interface LeaderboardRow {
     userId: string;
@@ -286,6 +349,13 @@ export interface LeaderboardTop {
     rows: LeaderboardRow[];
     me: LeaderboardRow | null;
 }
+/** The one act HPOS10I's board takes, in seconds. The same numbers as `server/modules/src/leaderboard.ts`. */
+export declare const HPOS_ACT_TIME: {
+    readonly zone: "z1_retro_rush_hills";
+    readonly act: 1;
+    readonly least: 23;
+    readonly most: 1800;
+};
 /** NOBU time-trial floors per Classic level, versioned layout or Chapter 2 level, integer ms (Contract C13). */
 export declare const NOBU_TRIAL_FLOOR_MS: Readonly<Record<'1' | '2' | '3' | '1v2' | '2v2' | '3v2' | '4' | '6' | '5', number>>;
 /** NOBU time-trial ceiling, integer ms. */

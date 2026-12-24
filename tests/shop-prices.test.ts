@@ -144,7 +144,7 @@ describe('Gameplay v3 shop prices', () => {
     expect(loaded!.player.ledger.purchase).toMatchObject({ itemId: COFFEE, packs: 1 });
   });
 
-  it('returns unknown_item when spending an item with no price row', async () => {
+  it('leaves earning and buying to the world server: the hub refuses both from the page', async () => {
     const missing = 'item_not_on_the_price_table';
     expect(content().ticketPrices.some((row) => row.itemId === missing)).toBe(false);
     expect(gameplayRows().some((row) => row.item_id === missing)).toBe(false);
@@ -166,19 +166,18 @@ describe('Gameplay v3 shop prices', () => {
       writeHash: () => {},
     });
     await sdk.init('peoples-bitcoin');
-    const earned = await sdk.earnTickets(20, 'pb_quest', '018f3b2e-7c4a-7b11-8d2e-6a5b4c3d2e10');
-    expect(earned.balance).toBe(20);
-
-    let caught: unknown;
-    try {
-      await sdk.spendTickets('shop_terminal', missing, 1, '018f3b2e-7c4a-7b11-8d2e-6a5b4c3d2e11');
-      caught = null;
-    } catch (err) {
-      caught = err;
+    const key = (n: number) => `018f3b2e-7c4a-7b11-8d2e-6a5b4c3d2e1${n}`;
+    const refusal = (call: Promise<unknown>) => call.then(() => null).catch((err: unknown) => err);
+    const earned = await refusal(sdk.earnTickets(20, 'pb_quest', key(0)));
+    expect(earned).toBeInstanceOf(HubSdkError);
+    expect(earned).toMatchObject({ code: 'server_reason' });
+    // With a price or without one.
+    for (const [n, item] of [missing, 'item_hopium_soda'].entries()) {
+      const bought = await refusal(sdk.spendTickets('shop_terminal', item, 1, key(n + 1)));
+      expect(bought).toBeInstanceOf(HubSdkError);
+      expect(bought, item).toMatchObject({ code: 'server_only' });
     }
-    expect(caught).toBeInstanceOf(HubSdkError);
-    expect(caught).toMatchObject({ code: 'unknown_item' });
-    expect((await sdk.getTicketBalance()).balance).toBe(20);
+    expect((await sdk.getTicketBalance()).balance).toBe(0);
   });
 
   it('matches client shop stock to the hub shop_price seed both ways', () => {

@@ -4,8 +4,13 @@
  * never banks, spends or reports through the hub (src/game/offlineShop.ts); online worlds do
  * that on the server (src/server/host.ts).
  */
-import { createHubSdk, HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
-import type { HubSdkNext, InitResultNext, SessionState } from './sdkNext';
+import {
+  createHubSdk,
+  HubSdkError,
+  type HubSdk,
+  type HubSessionState,
+  type InitResult,
+} from '@metaverse/hub-sdk';
 import { pageServerKey } from './serverKey';
 
 /** Public game id. Exit fragment, init, and logs all use this. */
@@ -70,7 +75,7 @@ export function createGameHub(): HubSdk {
 }
 
 export class HubBridge {
-  readonly sdk: HubSdkNext;
+  readonly sdk: HubSdk;
   mode: 'standalone' | 'hub' = 'standalone';
   reachable = false;
   effects: Record<string, number | boolean | string> = {};
@@ -80,7 +85,7 @@ export class HubBridge {
    */
   relics: string[] = [];
   /** What `init` answered, or null before it did and after it failed. */
-  profile: InitResultNext | null = null;
+  profile: InitResult | null = null;
 
   constructor(sdk: HubSdk = createGameHub()) {
     this.sdk = sdk;
@@ -102,10 +107,10 @@ export class HubBridge {
 
   /**
    * How the hub session stands. An ended one can still answer `getSession()`, so whether the
-   * player can earn is this, never that. Before hub-sdk 0.17.0 an ending shows only in a refusal.
+   * player can earn is this, never that.
    */
-  sessionState(): SessionState {
-    return this.sdk.sessionState?.() ?? { status: this.sdk.getSession?.() ? 'live' : 'none' };
+  sessionState(): HubSessionState {
+    return this.sdk.sessionState?.() ?? { status: 'none' };
   }
 
   init(): Promise<void> {

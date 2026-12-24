@@ -3,9 +3,9 @@
  * or when a player signs in for the first time. No save moves here: the world server keeps the
  * online character, and the offline game stays in this browser (./saveOwner.ts).
  */
+import { SESSION_ENDED_TEXT, type HubSessionState, type HubVisitStart } from '@metaverse/hub-sdk';
 import { errorCode, HUB_GAME_ID, type HubBridge } from './bridge';
 import { ownedKey } from './saveOwner';
-import { canSignIn, sessionEndedWords, type SessionState, type VisitKind } from './sdkNext';
 
 /** The device's own offline save (src/persist.ts). */
 const DEVICE_SAVE_KEY = 'peoples-bitcoin.save';
@@ -20,9 +20,6 @@ export const OFFLINE_STAYS =
   'Your offline game stays on this device. Your online character has its own progress.';
 
 const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
-
-/** Before hub-sdk 0.17.0 the only way back in is the hub itself. */
-const ENDED_WITHOUT_SIGN_IN = 'Your hub session has ended. Return to the hub and enter again.';
 
 /** The SDK's words all say where the progress is kept, which would be untrue here. */
 const ENDED_UNSAVED =
@@ -50,14 +47,12 @@ export function sessionIsOver(err: unknown): boolean {
  */
 export function sessionEndedText(
   playing: 'world' | 'practice' | 'unsaved',
-  state?: SessionState,
+  state?: HubSessionState,
 ): string {
-  const words = sessionEndedWords();
-  if (!words) return ENDED_WITHOUT_SIGN_IN;
   if (playing === 'unsaved') return ENDED_UNSAVED;
-  if (state?.status !== 'ended' || state.savesContinue) return words.saved;
-  if (state.atLoad && words.loaded) return words.loaded;
-  return playing === 'world' ? words.saved : words.device;
+  if (state?.status !== 'ended' || state.savesContinue) return SESSION_ENDED_TEXT.saved;
+  if (state.atLoad) return SESSION_ENDED_TEXT.loaded;
+  return playing === 'world' ? SESSION_ENDED_TEXT.saved : SESSION_ENDED_TEXT.device;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -82,12 +77,13 @@ export class HubAccount {
   /** This page has left for the sign-in. */
   private left = false;
   private readonly listeners = new Set<() => void>();
+  /** What `onEnded` was given; each passes on one ending once. */
+  private readonly tellers = new Set<(state: HubSessionState) => void>();
 
   constructor(private readonly bridge: HubBridge) {}
 
-  /** The button's words, or null when there is nothing to offer (signed in, or an older SDK). */
+  /** The button's words, or null for a player who is signed in. */
   label(): 'Sign in' | 'Create account' | null {
-    if (!canSignIn(this.bridge.sdk)) return null;
     if (this.over || this.bridge.mode !== 'hub' || this.bridge.sessionState().status !== 'live')
       return 'Sign in';
     return this.bridge.profile?.account?.guest ? 'Create account' : null;
@@ -101,6 +97,16 @@ export class HubAccount {
     if (this.over || !sessionIsOver(err)) return;
     this.over = true;
     for (const listener of this.listeners) listener();
+  }
+
+  /**
+   * As `refused`, for what the player does in a world: the end is told to `onEnded` now. The SDK asks
+   * the hub first and says it a moment later, and then nobody is told again.
+   */
+  refusedInWorld(err: unknown): void {
+    this.refused(err);
+    if (!sessionIsOver(err)) return;
+    for (const tell of this.tellers) tell(this.bridge.sessionState());
   }
 
   /** Runs whenever `label` may have changed: a session began or ended, or a slow `init` answered. */
@@ -142,11 +148,16 @@ export class HubAccount {
   }
 
   /** Calls back once when the session ends while this page is open. */
-  onEnded(listener: (state: SessionState) => void): void {
+  onEnded(listener: (state: HubSessionState) => void): void {
     let told = this.bridge.sessionState().status === 'ended';
+    const tell = (state: HubSessionState) => {
+      if (!told) listener(state);
+      told = true;
+    };
+    this.tellers.add(tell);
     this.bridge.sdk.onSessionState?.((state) => {
-      if (state.status === 'ended' && !told) listener(state);
-      told = state.status === 'ended';
+      if (state.status === 'ended') tell(state);
+      else told = false;
     });
   }
 
@@ -154,7 +165,7 @@ export class HubAccount {
    * What the main menu says first, once `init` has answered: that the session had already ended,
    * or, once per account, that the offline game found in this browser does not come along.
    */
-  greeting(visit: VisitKind, store: Store | null): string | undefined {
+  greeting(visit: HubVisitStart['kind'], store: Store | null): string | undefined {
     const state = this.bridge.sessionState();
     if (state.status === 'ended') return sessionEndedText('world', state);
     const playerId = this.bridge.accountId();

@@ -1362,6 +1362,10 @@ body {
   font-size: 16px;
   color: #d9ccb0;
 }
+/* A long status takes the row, and the hint goes below it instead of into a sliver beside it. */
+.exchange-window .terminal-footer {
+  flex-wrap: wrap;
+}
 
 .terminal-wallet,
 .terminal-rate,

@@ -1777,8 +1777,7 @@ part of this.
 
 ## One hub account: signing in from the game (2026-12-23)
 
-Needs hub-sdk 0.17.0, which is not vendored yet. `src/hub/sdkNext.ts` checks for every new member, so
-with 0.16.1 no button and no item message shows, and the words are the ones of before.
+Needs hub-sdk 0.17.0. The code uses the SDK's own types and words, with nothing for an older one.
 
 - **No import (owner decided).** Online characters live on the world server, and an offline save can be
   edited, so signing in moves nothing. The first time an account signs in from the game on a device with
@@ -1799,7 +1798,7 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
 - **A refusal of the world counts as the end of the session** (a join, the list of worlds, the
   disconnect screen), also before the SDK knows: the text tells the player to sign in, so the button
   must be there.
-- **`beginVisit` is the first line of `boot()`** (a test checks it). After a sign-in it puts back the
+- **`beginHubVisit` is the first line of `boot()`** (a test checks it). After a sign-in it puts back the
   query and fragment the player left; anything that reads the address before it gets the hub's.
 - **A session that ends never stops play.** One line in the chat, and Sign in appears. The words are the
   SDK's, chosen in `sessionEndedText` alone: an online character is always "saved", because the world
@@ -1808,13 +1807,18 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
   that this browser cannot save has the game's own words, because all of the SDK's say it is kept.
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
+- **An exchange that finds the session over says so once,** and its own news comes last, because a
+  phone's closed chat shows only the last two rows. So "Your exchange of N Tickets is not confirmed." is
+  a line of its own, after the one that says what may still happen to it. The SDK reports some endings
+  before the refusal and others after it, so `OnlineExchange` calls `HubAccount.refusedInWorld()` first:
+  that tells the listeners of `onEnded` at once, and the SDK's own report of the same ending is then no
+  news.
 - **An exchange keeps its key for as long as the SDK holds it.** The SDK sends some refused exchanges
-  again by itself at the next visit: with 0.16.1 every one that failed for a session that is over, too
-  many calls, maintenance, an HTTP error or no answer. Until then the game starts no second one under a
-  new key and does not say "No Tickets were exchanged." but that it is not confirmed. `exchangeWaits`
-  (`src/hub/sdkNext.ts`) asks 0.17.0 (`rewardWaits`, `details.queued`) and knows 0.16.1's rule.
-  `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches the next one. With no
-  session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
+  again by itself at the next visit. Until then the game starts no second one under a new key and does
+  not say "No Tickets were exchanged." but that it is not confirmed. The SDK's `rewardWaits` decides
+  which ones those are. `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches
+  the next one. With no session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not
+  as an exchange.
 - **The key outlives the page** (`src/hub/openExchange.ts`). `peoples-bitcoin.openExchange@<playerId>`
   holds the key and the amount from before an exchange is sent until it is decided. On the next visit the
   SDK makes a waiting exchange while the page loads and tells nobody, so the game asks about it under the
@@ -1827,7 +1831,8 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
 - **The exchange window after the end of a session** says so and offers no amount, as the hub takes no new
   exchange. An exchange that is not confirmed keeps its button, because asking about it can still settle
   it. That button also stays, with or without a session, when the wallet is below its amount: the exchange
-  may be what emptied it, so the wallet does not decide whether it may be asked about.
+  may be what emptied it, so the wallet does not decide whether it may be asked about. The window names
+  that exchange and the amount that asks about it: "Tickets: 0" beside a single button explained nothing.
 - **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
   before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.
   `peoples-bitcoin.gavelNews@<playerId>` holds `waiting` until then and `said` after, so a late grant or a

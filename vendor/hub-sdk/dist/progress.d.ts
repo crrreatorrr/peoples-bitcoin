@@ -1,4 +1,5 @@
 import { type KeyValue } from './storage';
+import type { ImportOffer, ProgressImport } from './progressImport';
 import type { GameId, HubSdk } from './types';
 /**
  * A game's progress, described once so the store can keep, merge and sync it.
@@ -38,7 +39,8 @@ export type ProgressOwner = {
 };
 /** Cloud state for an account: `local` (device or pending), `syncing`, `synced`, `offline` (will retry), `error` (will not). */
 export type ProgressSync = 'local' | 'syncing' | 'synced' | 'offline' | 'error';
-export type ProgressCloud = Pick<HubSdk, 'loadSave' | 'writeSave' | 'onBeforeExit'>;
+/** `getSession` tells the store when another player has signed in on the page (0.17.0): pass the SDK itself. */
+export type ProgressCloud = Pick<HubSdk, 'loadSave' | 'writeSave' | 'onBeforeExit' | 'importStatus' | 'recordImport' | 'getSession'>;
 export interface ProgressStoreOptions<T> {
     /** Storage key of the device copy. An account's copy is `${key}@${playerId}`. */
     key: string;
@@ -60,6 +62,8 @@ export interface ProgressStoreOptions<T> {
      * be based on stale state.
      */
     onRemote?(value: T): void;
+    /** How progress made before sign-in is added to an account (0.17.0). Without it, this game never offers to. */
+    import?: ProgressImport<T>;
 }
 export interface ProgressStore<T> {
     /** The current progress. Treat it as read-only. */
@@ -99,6 +103,11 @@ export interface ProgressStore<T> {
      * and a page that lives on (back/forward cache) records the new version, or merges after a refusal.
      */
     flushKeepalive(): boolean;
+    /**
+     * Is there progress on this device to add to the signed-in account (0.17.0)? Ask it once `attach`
+     * has resolved. The game shows the question. Null when there is nothing to ask. Never rejects.
+     */
+    importOffer?(): Promise<ImportOffer | null>;
 }
 /**
  * One game's progress, owned by the device or by a hub account.
@@ -116,5 +125,8 @@ export declare function createProgressStore<T>(options: ProgressStoreOptions<T>)
  * in the URL fragment, or a live session from earlier in this tab. Games call
  * `store.hold()` when it is true, before `init` resolves, so a moment of play before the
  * account is known never lands in the device copy.
+ *
+ * Call `beginHubVisit` first, always (0.17.0). This function says yes to any ticket in the address, also to one that
+ * `beginHubVisit` refuses and removes: the store would then hold for a visit that never starts.
  */
 export declare function hubVisitStarting(game: GameId, hash?: string, session?: KeyValue): boolean;

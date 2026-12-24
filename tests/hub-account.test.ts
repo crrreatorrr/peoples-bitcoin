@@ -1,11 +1,10 @@
 /**
- * Signing in from the game and the end of a hub session (src/hub/account.ts), on doubles of what
- * hub SDK 0.17.0 adds, so it runs whichever SDK is vendored. The same on the real SDK and its mock
- * hub is in hub-account-sdk.test.ts, which waits for 0.17.0.
+ * Signing in from the game and the end of a hub session (src/hub/account.ts), on doubles of the hub
+ * SDK. The same on the real SDK and its mock hub is in hub-account-sdk.test.ts.
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
+import { HubSdkError, type HubSdk, type HubSessionState } from '@metaverse/hub-sdk';
 import { accountFor, chooseOnline, type MainMenuOptions } from '../src/game/online';
 import {
   HubAccount,
@@ -15,7 +14,6 @@ import {
   type Playing,
 } from '../src/hub/account';
 import { absoluteHubUrl, createGameHub, HubBridge } from '../src/hub/bridge';
-import type { SessionState } from '../src/hub/sdkNext';
 import { ExchangeDesk } from '../src/ui/exchangeDesk';
 import { hubItemsOpener } from '../src/ui/hubItems';
 import { OverlayStack } from '../src/ui/overlay';
@@ -30,7 +28,7 @@ const doubles = vi.hoisted(() => ({
   words: {
     saved: 'ENDED, SAVED',
     device: 'ENDED, ON THIS DEVICE',
-    loaded: 'SIGNED OUT BEFORE' as string | undefined,
+    loaded: 'SIGNED OUT BEFORE',
   },
   worlds: async (): Promise<unknown[]> => [],
   join: async (): Promise<void> => undefined,
@@ -63,14 +61,14 @@ vi.mock('../src/net/hubTransport', () => ({
   },
 }));
 
-const LIVE: SessionState = { status: 'live' };
-const ended = (reason: 'expired' | 'superseded' | 'closed' | 'signed_out'): SessionState => ({
+const LIVE: HubSessionState = { status: 'live' };
+const ended = (reason: 'expired' | 'superseded' | 'closed' | 'signed_out'): HubSessionState => ({
   status: 'ended',
   reason,
   savesContinue: reason !== 'signed_out',
 });
 /** The player signed out on the hub before this page was loaded. */
-const signedOutBefore: SessionState = {
+const signedOutBefore: HubSessionState = {
   status: 'ended',
   reason: 'signed_out',
   savesContinue: false,
@@ -78,11 +76,11 @@ const signedOutBefore: SessionState = {
 };
 
 /** A hub session of `alice`, or none, on an SDK that can sign in. */
-function fakeHub(opts: { state?: SessionState; guest?: boolean; hold?: boolean } = {}) {
+function fakeHub(opts: { state?: HubSessionState; guest?: boolean; hold?: boolean } = {}) {
   let state = opts.state ?? LIVE;
   let answer = () => {};
   const gate = opts.hold ? new Promise<void>((resolve) => (answer = resolve)) : Promise.resolve();
-  const listeners = new Set<(state: SessionState) => void>();
+  const listeners = new Set<(state: HubSessionState) => void>();
   const signIns: string[] = [];
   const sdk = {
     init: async () => {
@@ -96,7 +94,7 @@ function fakeHub(opts: { state?: SessionState; guest?: boolean; hold?: boolean }
         ? null
         : { token: 't', playerId: 'alice' },
     sessionState: () => state,
-    onSessionState: (listener: (state: SessionState) => void) => {
+    onSessionState: (listener: (state: HubSessionState) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
@@ -108,7 +106,7 @@ function fakeHub(opts: { state?: SessionState; guest?: boolean; hold?: boolean }
     account: new HubAccount(bridge),
     signIns,
     answer: () => answer(),
-    become(next: SessionState) {
+    become(next: HubSessionState) {
       state = next;
       for (const listener of listeners) listener(next);
     },
@@ -190,15 +188,6 @@ describe('the account button', () => {
     // A join refused for that reason, or the reason the world gave when it dropped the player.
     hub.account.refused(new Error('session_expired'));
     expect([hub.account.label(), changes]).toEqual(['Sign in', 1]);
-  });
-
-  it('is not there with an SDK that cannot sign in', async () => {
-    const hub = fakeHub({ state: { status: 'none' } });
-    delete hub.bridge.sdk.signIn;
-    await hub.bridge.init();
-    expect(hub.account.label()).toBeNull();
-    hub.account.refused(new Error('session_expired'));
-    expect(hub.account.label()).toBeNull();
   });
 
   it('hears of a slow answer and of an ending', async () => {
@@ -346,14 +335,14 @@ describe('the words when a session ends', () => {
     expect(sessionEndedText('world', signedOutBefore)).toBe(doubles.words.loaded);
     expect(sessionEndedText('practice', signedOutBefore)).toBe(doubles.words.loaded);
     // Any other ending before the load still saves to the account.
-    const expired = { ...ended('expired'), atLoad: true } as SessionState;
+    const expired = { ...ended('expired'), atLoad: true } as HubSessionState;
     expect(sessionEndedText('practice', expired)).toBe(doubles.words.saved);
   });
 
   it('tells the game once per ending, and not of one it started with', async () => {
     const hub = fakeHub();
     await hub.bridge.init();
-    const told: SessionState[] = [];
+    const told: HubSessionState[] = [];
     hub.account.onEnded((state) => told.push(state));
     hub.become(ended('expired'));
     hub.become(ended('superseded'));
@@ -361,6 +350,25 @@ describe('the words when a session ends', () => {
     const late = fakeHub({ state: ended('expired') });
     late.account.onEnded((state) => told.push(state));
     late.become(ended('superseded'));
+    expect(told).toHaveLength(1);
+  });
+
+  it('tells it at once when a refusal in the world shows it, and not again when the SDK says so', async () => {
+    const hub = fakeHub();
+    await hub.bridge.init();
+    const told: string[] = [];
+    hub.account.onEnded((state) => told.push(sessionEndedText('world', state)));
+    hub.account.refusedInWorld(new HubSdkError('timeout', 'no answer'));
+    expect([told, hub.account.label()]).toEqual([[], null]);
+    hub.account.refusedInWorld(new HubSdkError('session_closed', 'over'));
+    expect([told, hub.account.label()]).toEqual([[doubles.words.saved], 'Sign in']);
+    hub.become(ended('expired'));
+    hub.account.refusedInWorld(new HubSdkError('session_closed', 'over'));
+    expect(told).toHaveLength(1);
+    // The main menu and the kick have a text of their own for it.
+    const menu = fakeHub();
+    menu.account.onEnded(() => told.push('twice'));
+    menu.account.refused(new HubSdkError('session_closed', 'over'));
     expect(told).toHaveLength(1);
   });
 
@@ -626,7 +634,7 @@ describe('Sign in on the Hub items window', () => {
       overlays: new OverlayStack(),
       content: content(),
       signIn: () => hub.account.signIn(),
-    })!();
+    })();
     await settle();
     const buttons = fake(document.body)
       .all()
@@ -657,7 +665,7 @@ describe('the wiring in main.ts', () => {
   const boot = main.slice(main.indexOf('async function boot()'));
 
   it('looks at how the visit began before anything reads the address', () => {
-    const begin = boot.indexOf('beginVisit(');
+    const begin = boot.indexOf('beginHubVisit(');
     expect(begin).toBeGreaterThan(0);
     expect(begin).toBeLessThan(boot.indexOf('location.'));
     expect(begin).toBeLessThan(boot.indexOf('hubVisitStarting('));
@@ -686,14 +694,14 @@ describe('the wiring in main.ts', () => {
     expect(opener).toBeGreaterThan(boot.indexOf('const accountButton'));
   });
 
-  it('tells the exchange window when the session is over', () => {
-    expect(main).toMatch(/onlineExchange\?\.ended\(\),\s+\);/);
+  it('tells the exchange window when the session is over, and which exchange is not confirmed', () => {
+    expect(main).toMatch(/onlineExchange\?\.ended\(\),\s+onlineExchange\?\.undecided\(\),\s+\);/);
   });
 
   it('keeps an undecided exchange in this browser, and asks about it before the window is drawn', () => {
     const made = main.indexOf('new OnlineExchange(');
     expect(main.slice(made, main.indexOf(': null;', made))).toMatch(
-      /new OpenExchangeStore\(bridge, browserStorage\(\)\),\s+\)/,
+      /new OpenExchangeStore\(bridge, browserStorage\(\)\),\s+\(err\) => account\?\.refusedInWorld\(err\),\s+\)/,
     );
     expect(main).toMatch(/ {4}void onlineExchange\?\.resume\(\);\s+exchange\.update\(/);
   });

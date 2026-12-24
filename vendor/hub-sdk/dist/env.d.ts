@@ -1,5 +1,6 @@
 import type { NakamaClient } from './nakama';
 import { type KeyValue } from './storage';
+import type { HubVisitEnv } from './visit';
 export interface HubSdkEnv {
     /** Page the game returns to. `exit` appends `#from=<game>`. */
     hubUrl?: string;
@@ -29,6 +30,12 @@ export interface HubSdkEnv {
     assign?: (url: string) => void;
     releasePointer?: () => void;
     clearBeforeUnload?: () => void;
+    /**
+     * How this page was opened (0.17.0), the same object as for `beginHubVisit`. Leave it out in most games: the SDK
+     * reads the browser's address and referrer. Pass it when the page takes the ticket out of its address before the
+     * SDK has loaded: `location` as it was then, and `replaceUrl`. The ticket itself still comes through `readHash`.
+     */
+    visit?: HubVisitEnv;
 }
 export interface ResolvedEnv {
     hubUrl: string;

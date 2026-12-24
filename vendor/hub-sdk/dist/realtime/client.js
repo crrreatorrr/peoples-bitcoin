@@ -1,5 +1,5 @@
 import { HubSdkError, bodyStatus, errorDetails, timeoutError } from '../errors';
-import { createFriendsStub } from './friends';
+import { createFriends } from './friends';
 import { bytesToBase64, base64ToBytes, channelJoinBody, chatMessageFromWire, encodePayload, errorFromEnvelope, labelFromWire, matchmakerUserFromWire, opCodeFromWire, presenceFromWire, presenceToWire, timeFromWire, utf8Decode, } from './protocol';
 class Emitter {
     list = new Set();
@@ -772,6 +772,8 @@ export function createRealtime(options) {
         if (state !== 'open')
             throw new HubSdkError('rt_disconnected', 'Realtime socket is not open');
     }
+    // `api.friends.add` says no more than in 0.16.1. `social.friends.add` has the state.
+    const friends = createFriends((id, body) => api.rpc(id, body));
     const api = {
         get state() { return state; },
         get self() { return self; },
@@ -803,9 +805,9 @@ export function createRealtime(options) {
                 abort = () => reject(superseded());
             });
             abortConnect = abort;
+            // Starts after 'connecting' is announced and `connecting` is set, so a state
+            // listener that calls connect() joins this attempt instead of replacing it.
             const attemptPromise = Promise.race([
-                // Starts after 'connecting' is announced and `connecting` is set, so a state
-                // listener that calls connect() joins this attempt instead of replacing it.
                 Promise.resolve().then(() => establish(false, gen)),
                 aborted,
             ])
@@ -986,7 +988,7 @@ export function createRealtime(options) {
         },
         onNotification: (cb) => notificationEvents.on(cb),
         onError: (cb) => errorEvents.on(cb),
-        friends: createFriendsStub(),
+        friends: { ...friends, add: async (target) => void (await friends.add(target)) },
     };
     return api;
 }

@@ -185,7 +185,7 @@ export interface SettingsMenu {
   mainMenu(): void;
   controls(): void;
   account?: AccountButton;
-  /** The Hub items window, where the SDK has shared items. */
+  /** Opens the Hub items window. */
   hubItems?(): void;
   /** The graphics setting, shared with the exchange settings desk. */
   graphics?: Graphics;
