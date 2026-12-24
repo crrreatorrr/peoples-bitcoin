@@ -23,6 +23,7 @@ import {
   FAILED,
   hubItemsOpener,
   LOADING,
+  MATURE_LEFT_OUT,
   OLD_LIST,
   READY,
   SIGN_IN,
@@ -38,6 +39,13 @@ import { content } from './helpers';
 const HERE = 'peoples-bitcoin';
 const SUMMON = 'pb_summon_champion_sproto';
 const summons = new Set([SUMMON]);
+
+/** The SDK's words for an ended session, which every game shows (0.17.0). */
+const ENDED = vi.hoisted(() => ({ saved: 'ENDED, SAVED', device: 'ENDED, ON THIS DEVICE' }));
+vi.mock('@metaverse/hub-sdk', async (original) => ({
+  ...(await original<typeof import('@metaverse/hub-sdk')>()),
+  SESSION_ENDED_TEXT: ENDED,
+}));
 
 const def = (row: Partial<ItemDef> & Pick<ItemDef, 'id' | 'name' | 'sort'>): ItemDef => ({
   type: 'wearable',
@@ -116,13 +124,14 @@ class FakeHub {
   /** One answer per call; the last one stays. */
   answers: (HubInventory | { code: string } | Promise<HubInventory>)[] = [];
   asked = 0;
+  /** Calls of the SDK's own sign-in, which leaves the page at once. */
   signedIn: string[] = [];
 
   constructor(...answers: FakeHub['answers']) {
     this.answers = answers;
   }
 
-  sdk(signIn = true): HubSdk {
+  sdk(): HubSdk {
     return {
       getSession: () => (this.playerId ? { playerId: this.playerId } : null),
       getInventory: async () => {
@@ -131,7 +140,7 @@ class FakeHub {
         if ('code' in answer) throw Object.assign(new Error(answer.code), answer);
         return answer;
       },
-      ...(signIn ? { signIn: (game: string) => this.signedIn.push(game) } : {}),
+      signIn: (game: string) => this.signedIn.push(game),
     } as unknown as HubSdk;
   }
 }
@@ -284,15 +293,9 @@ describe('the window', () => {
     vi.unstubAllGlobals();
   });
 
-  const setup = (hub: FakeHub, more: Partial<HubItemsDeps> & { canSignIn?: boolean } = {}) => {
+  const setup = (hub: FakeHub, more: Partial<HubItemsDeps> = {}) => {
     const overlays = new OverlayStack();
-    const { canSignIn = true, ...deps } = more;
-    const open = hubItemsOpener({
-      sdk: hub.sdk(canSignIn),
-      overlays,
-      content: content(),
-      ...deps,
-    })!;
+    const open = hubItemsOpener({ sdk: hub.sdk(), overlays, content: content(), ...more })!;
     const root = () => fake(document.body).querySelector('.hub-items')!;
     const all = (tag: string) =>
       root()
@@ -399,23 +402,25 @@ describe('the window', () => {
     expect(w.row('Scrapjaw')['aria-expanded']).toBe('true');
   });
 
-  it('without a session it offers Sign in, and no list', async () => {
+  it('without a session it offers the way to sign in that the page gave it, and no list', async () => {
     const hub = new FakeHub(NOTHING);
     hub.playerId = null;
-    const w = setup(hub);
+    const signIn = vi.fn();
+    const w = setup(hub, { signIn });
     w.open();
     await settle();
     expect(w.status()).toBe(SIGN_IN);
     expect(w.names()).toEqual([]);
     expect(w.button('Try again')).toBeUndefined();
     w.button('Sign in')!.fire('click');
-    expect(hub.signedIn).toEqual([HERE]);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(hub.signedIn).toEqual([]);
   });
 
-  it('offers no Sign in that would lead nowhere', async () => {
+  it('never signs in by itself: the SDK would leave at once, with a game that is not saved', async () => {
     const hub = new FakeHub(NOTHING);
     hub.playerId = null;
-    const w = setup(hub, { canSignIn: false });
+    const w = setup(hub);
     w.open();
     await settle();
     expect(w.button('Sign in')).toBeUndefined();
@@ -423,15 +428,35 @@ describe('the window', () => {
   });
 
   it('a session that is over keeps the list and offers Sign in', async () => {
-    const w = setup(new FakeHub(inventory(['pet_scrapjaw']), { code: 'session_closed' }));
+    const hub = new FakeHub(inventory(['pet_scrapjaw']), { code: 'session_closed' });
+    const w = setup(hub, { signIn() {} });
     w.open();
     await settle();
     w.button('Back')!.fire('click');
     w.open();
     await settle();
     expect(w.names()).toContain('Scrapjaw');
-    expect(w.status()).toContain('session has ended');
+    expect(w.status()).toBe(`${ENDED.saved} ${OLD_LIST}`);
     expect(w.button('Sign in')).toBeDefined();
+  });
+
+  it('says so when 18+ items are left out, and how to see them', async () => {
+    const said = async (inv: HubInventory) => {
+      const w = setup(new FakeHub(inv));
+      w.open();
+      await settle();
+      const text = w.root().querySelector('.menu-scroll')!.textContent;
+      w.button('Back')!.fire('click');
+      return text;
+    };
+    const owner = await said(inventory(EVERYTHING, { matureOk: false }));
+    expect(owner).toContain(MATURE_LEFT_OUT);
+    expect(owner).not.toContain('Gavel');
+    expect(await said(inventory(EVERYTHING))).not.toContain(MATURE_LEFT_OUT);
+    // Nothing is missing when the hub has no 18+ item to list.
+    const none = CATALOG.filter((d) => !d.mature).map((d) => [d.id, d] as const);
+    const plain = inventory(['pet_scrapjaw'], { defs: new Map(none), matureOk: false });
+    expect(await said(plain)).not.toContain(MATURE_LEFT_OUT);
   });
 
   it('holds the offline game while it is up, once', () => {

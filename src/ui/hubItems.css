@@ -24,6 +24,10 @@ html.phone .hub-items .panel {
   flex: none; /* two lines on a narrow phone, never squeezed under the list */
   margin: 6px 0;
 }
+.items-mature {
+  margin: 0 0 6px;
+  color: #e6d9bf;
+}
 .world-select .item-row {
   display: flex;
   flex-wrap: wrap;

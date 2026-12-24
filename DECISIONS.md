@@ -1791,8 +1791,13 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
   game.
 - **Relic looks from before shared items** have no use in the catalog, as each game keeps that choice
   itself. The window names the game by the start of the id (`duel_`, `hpos_`, `nobu_`).
-- **18+ items are left out** unless the same answer says the account has agreed. The hub does not filter
-  them in a session of this game.
+- **18+ items are left out** unless the same answer says the account has agreed, as the hub's contracts
+  want of every items window (items-rewards §2.5, sign-in-import §6). The hub does not filter them in a
+  session of this game. The Gavel is one, so the window says that 18+ items are not listed, and that the
+  plaza asks: an item must not look lost.
+- **The window never signs in by itself.** The SDK's `signIn` leaves the page at once, and an offline game
+  that is not saved would be gone. It offers Sign in only when `main.ts` gives it the page's own way,
+  which saves or asks first and does not exist in the test world.
 - **A read that failed is never an empty list.** That includes an empty catalog, and an account that owns
   nothing, since everyone has the hub's starters. The last list stays, in memory and for that account only.
 - **Each row is a button** that opens its details, so a controller and the arrow keys can scroll the list.

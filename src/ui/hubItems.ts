@@ -7,9 +7,16 @@
  * list and scroll it. While the hub is asked, the last list stays up; when it does not answer, the
  * window says so and offers Try again. It never shows a list that did not load as an empty one.
  */
+import * as hubSdk from '@metaverse/hub-sdk';
 import type { HubSdk } from '@metaverse/hub-sdk';
-import { HUB_GAME_ID } from '../hub/bridge';
-import { HubItems, itemRows, type ItemGroup, type ItemRow, type ReadProblem } from '../hub/items';
+import {
+  HubItems,
+  itemRows,
+  leavesOutMature,
+  type ItemGroup,
+  type ItemRow,
+  type ReadProblem,
+} from '../hub/items';
 import type { Content } from '../sim/content';
 import { brassButton } from './exchangeDesk';
 import { HUB_ITEMS_LABEL } from './menuOptions';
@@ -28,11 +35,23 @@ export const OLD_LIST = 'This is your list from before.';
 const PROBLEM_TEXT: Readonly<Record<Exclude<ReadProblem, 'signed_out'>, string>> = {
   failed: 'The hub did not answer.',
   busy: 'The hub was asked too often. Wait a moment.',
-  ended: 'Your hub session has ended.',
+  ended: endedText(),
   unsupported: 'This hub does not share items with games yet.',
 };
 export const SIGN_IN = 'Sign in to see your items from the other games.';
 export const ENTER_FROM_HUB = 'Enter from the hub to see your items from the other games.';
+export const MATURE_LEFT_OUT =
+  '18+ items are not listed until you say in the plaza that you are 18 or older.';
+
+/**
+ * The words every game shows when a session ends (0.17.0, read by name to keep the bundle small).
+ * `saved` is the right one: only a session that still saves gets this far, one that was signed out
+ * reads as no session at all.
+ */
+function endedText(): string {
+  const words = (hubSdk as { SESSION_ENDED_TEXT?: { saved: string } }).SESSION_ENDED_TEXT;
+  return words?.saved ?? 'Your hub session has ended.';
+}
 
 /** Opens the window. `pause` holds the offline game while it is up, as for Exchange settings. */
 export type OpenHubItems = (pause?: () => () => void) => void;
@@ -41,7 +60,11 @@ export interface HubItemsDeps {
   sdk: HubSdk;
   overlays: OverlayStack;
   content: Pick<Content, 'sprotos'>;
-  /** How this page signs in. Default: the SDK's own way, where it has one. */
+  /**
+   * How this page signs in now: it saves the game or leaves the world first, and asks when a game
+   * would be lost. Without it the window offers no Sign in. It must never be the SDK's `signIn`
+   * itself, which leaves at once, nor be given in the test world, which has no account.
+   */
   signIn?(): void;
 }
 
@@ -52,8 +75,6 @@ export function hubItemsOpener(deps: HubItemsDeps): OpenHubItems | undefined {
   let screen: HubItemsWindow | null = null;
   return (pause) => (screen ??= new HubItemsWindow(items, deps)).open(pause);
 }
-
-type SignInSdk = HubSdk & { signIn?(gameId: string): void };
 
 export class HubItemsWindow implements Overlay {
   readonly root = document.createElement('div');
@@ -78,9 +99,7 @@ export class HubItemsWindow implements Overlay {
     this.summons = new Set(
       [...deps.content.sprotos.values()].flatMap((s) => (s.relic ? [s.relic.hubItem] : [])),
     );
-    const sdk = deps.sdk as SignInSdk;
-    const signIn = deps.signIn ?? (sdk.signIn && (() => sdk.signIn?.(HUB_GAME_ID)));
-    this.signIn = signIn ? brassButton('Sign in', signIn) : null;
+    this.signIn = deps.signIn ? brassButton('Sign in', () => deps.signIn?.()) : null;
 
     this.root.className = 'world-select menu-screen hub-items';
     this.root.role = 'dialog';
@@ -169,12 +188,14 @@ export class HubItemsWindow implements Overlay {
   private paintList(): void {
     const inventory = this.items.last;
     const rows = inventory ? itemRows(inventory, this.summons) : [];
-    const next = JSON.stringify(rows);
+    const mature = inventory !== null && leavesOutMature(inventory, this.summons);
+    const next = JSON.stringify([mature, rows]);
     if (next === this.painted) return;
     this.painted = next;
     this.buttons.clear();
     const at = this.list.scrollTop;
     this.list.replaceChildren(
+      ...(mature ? [line('p', 'items-mature', MATURE_LEFT_OUT)] : []),
       ...HEADINGS.flatMap(([group, text]) => {
         const own = rows.filter((row) => row.group === group);
         if (!own.length) return [];

@@ -131,8 +131,9 @@ const SUMMON_PREFIX = 'pb_summon_';
  * the player has it, then everything else the player owns. `summons` is this game's own list of hub
  * items that unlock a Sproto; the catalog does not have that use.
  *
- * Left out: 18+ items unless the account said yes, items that are not out yet or no longer given,
- * and ids the catalog does not have (an id is never shown as a name).
+ * Left out: 18+ items unless the account said yes (the window then says so: `leavesOutMature`),
+ * items that are not out yet or no longer given, and ids the catalog does not have (an id is never
+ * shown as a name).
  */
 export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>): ItemRow[] {
   const owned = new Set(inventory.items.map((item) => item.id));
@@ -155,6 +156,12 @@ export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>):
     });
   }
   return rows;
+}
+
+/** Whether the window would have more rows for an account that said yes to 18+. */
+export function leavesOutMature(inventory: HubInventory, summons: ReadonlySet<string>): boolean {
+  const all = itemRows({ ...inventory, matureOk: true }, summons);
+  return all.length > itemRows(inventory, summons).length;
 }
 
 function groupOf(def: ItemDef, summons: ReadonlySet<string>): ItemGroup {
