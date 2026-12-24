@@ -18,6 +18,8 @@ Comes with hub-sdk 0.17.0. No sim change.
 - When an exchange is what finds the session over, the chat says so once and ends with what became of
   the exchange, so a phone's closed chat shows that line.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
+- On a phone, a tap on the world that closes the chat no longer opens it again when the closed strip comes
+  to lie under the finger.
 - In a world, the chat on a computer stays at its newest line from the start. It could stop a little
   above it, and then showed no new line until you scrolled down.
 - On a phone, the amounts in the exchange window scroll inside it and are wide enough for a finger. With

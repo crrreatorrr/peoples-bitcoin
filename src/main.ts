@@ -33,7 +33,7 @@ import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
 import { attachMouse, type MouseHandlers } from './input/mouse';
 import { PanelTouch } from './input/panelTouch';
-import { attachTouch, releaseTouches } from './input/touch';
+import { attachTouch, releaseTouches, swallowNextClick } from './input/touch';
 import { isTouch, onTouchMode, watchTouchMode } from './input/touchMode';
 import {
   backupWorthRestoring,
@@ -977,6 +977,9 @@ async function boot(): Promise<void> {
     onClick: (x, y) => {
       clickAt = { x, y };
       const [first] = menuOptions(view.picker.pick(x, y));
+      // The closed strip can come to lie under the finger: the click that follows the tap must not
+      // open it again.
+      if (chat.isOpen && isTouch()) swallowNextClick();
       chat.close(); // the world gets the screen back
       first?.run?.();
     },
