@@ -7,6 +7,7 @@
  * list and scroll it. While the hub is asked, the last list stays up; when it does not answer, the
  * window says so and offers Try again. It never shows a list that did not load as an empty one.
  */
+import { ITEM_TEXT, type HubSdk } from '@metaverse/hub-sdk';
 import { sessionEndedText } from '../hub/account';
 import {
   HubItems,
@@ -16,7 +17,6 @@ import {
   type ItemRow,
   type ReadProblem,
 } from '../hub/items';
-import type { HubSdkNext } from '../hub/sdkNext';
 import type { Content } from '../sim/content';
 import { brassButton } from './exchangeDesk';
 import { HUB_ITEMS_LABEL } from './menuOptions';
@@ -28,9 +28,7 @@ const HEADINGS: readonly [group: ItemGroup, text: string][] = [
   ['other', 'Your other items'],
 ];
 
-export const LOADING = 'Asking the hub for your items…';
 export const READY = 'Choose an item to see what it does.';
-export const FAILED = 'Your items did not load. Nothing is lost.';
 export const OLD_LIST = 'This is your list from before.';
 /** Only a session that still saves gets as far as `ended`: a signed-out one is no session here. */
 const ENDED = sessionEndedText('world');
@@ -53,7 +51,7 @@ const SIGNS_IN: ReadonlySet<ReadProblem | null> = new Set(['signed_out', 'ended'
 export type OpenHubItems = (pause?: () => () => void) => void;
 
 export interface HubItemsDeps {
-  sdk: HubSdkNext;
+  sdk: HubSdk;
   overlays: OverlayStack;
   content: Pick<Content, 'sprotos'>;
   /**
@@ -64,12 +62,10 @@ export interface HubItemsDeps {
   signIn?(): void;
 }
 
-/** What opens the window, or undefined when this SDK has no shared items: no menu offers it then. */
-export function hubItemsOpener(deps: HubItemsDeps): OpenHubItems | undefined {
-  const items = HubItems.from(deps.sdk);
-  if (!items) return undefined;
+/** What opens the window. It is built at the first use. */
+export function hubItemsOpener(deps: HubItemsDeps): OpenHubItems {
   let screen: HubItemsWindow | null = null;
-  return (pause) => (screen ??= new HubItemsWindow(items, deps)).open(pause);
+  return (pause) => (screen ??= new HubItemsWindow(new HubItems(deps.sdk), deps)).open(pause);
 }
 
 export class HubItemsWindow implements Overlay {
@@ -147,7 +143,7 @@ export class HubItemsWindow implements Overlay {
   }
 
   private async load(): Promise<void> {
-    this.status.textContent = LOADING;
+    this.status.textContent = ITEM_TEXT.loading;
     if (this.reading) return; // asked already; that answer is on its way
     this.reading = true;
     const problem = await this.items.read();
@@ -181,7 +177,7 @@ export class HubItemsWindow implements Overlay {
     if (!problem) return READY;
     if (problem === 'signed_out') return this.signIn ? SIGN_IN : ENTER_FROM_HUB;
     if (problem === 'unsupported' || problem === 'over') return PROBLEM_TEXT[problem];
-    const rest = this.items.last ? OLD_LIST : FAILED;
+    const rest = this.items.last ? OLD_LIST : ITEM_TEXT.failed;
     return `${PROBLEM_TEXT[problem]} ${rest}`;
   }
 
@@ -233,7 +229,8 @@ export class HubItemsWindow implements Overlay {
     show(this.opened.has(row.id));
     button.className = row.owned ? 'item-row' : 'item-row locked';
     const name = line('strong', 'item-name', row.name);
-    const note = !row.owned ? 'Not yours yet' : row.worn ? 'Worn' : row.retired ? 'Retired' : '';
+    const got = row.worn ? ITEM_TEXT.worn : row.retired ? 'Retired' : '';
+    const note = row.owned ? got : ITEM_TEXT.locked;
     button.append(
       ...(note ? [name, line('span', 'item-note', note)] : [name]),
       line('span', 'item-where', row.where),

@@ -1,6 +1,7 @@
 /**
  * Ticket → Verse window. Amounts are steps of 10 up to 500, limited by the
- * server balance when we know it. An unacked exchange blocks new amounts.
+ * server balance when we know it. An unacked exchange blocks new amounts, and one that is not
+ * confirmed is named, with the amount that asks about it: it may be what emptied the wallet.
  * Open and close sounds come from the state diff (src/audio/uiTriggers.ts); the result's sound
  * from the exchange itself (src/game/onlineExchange.ts).
  */
@@ -61,11 +62,13 @@ export class ExchangeWindow {
     hub: boolean,
     /** The hub session is over: said in place of what to choose. */
     ended?: string,
+    /** The Tickets of an exchange that is not confirmed; `amounts` has it. */
+    undecided?: number,
   ): void {
     if (!open) this.closing = false;
     this.el.hidden = !open || this.closing;
     if (!open || this.el.hidden) return;
-    const key = `${wallet}|${amounts.join(',')}|${pending}|${verseLeft}|${hub}|${ended}`;
+    const key = `${wallet}|${amounts.join(',')}|${pending}|${verseLeft}|${hub}|${ended}|${undecided}`;
     if (key === this.key) return;
     this.key = key;
     this.wallet.textContent = `Tickets: ${wallet.toLocaleString('en-US')}`;
@@ -78,7 +81,9 @@ export class ExchangeWindow {
       this.status.textContent = 'Exchange pending';
       return;
     }
-    const parts = [ended ?? 'Choose an amount.'];
+    const parts = ended ? [ended] : [];
+    if (undecided !== undefined) parts.push(undecidedText(undecided));
+    else if (!ended) parts.push('Choose an amount.');
     if (verseLeft != null && !ended) parts.push(`Verse left today: ${verseLeft}`);
     this.status.textContent = parts.join(' ');
     for (const amount of amounts) {
@@ -93,4 +98,9 @@ export class ExchangeWindow {
     }
     if (amounts.length === 0 && !ended) this.status.textContent = 'Not enough Tickets.';
   }
+}
+
+function undecidedText(tickets: number): string {
+  const amount = tickets.toLocaleString('en-US');
+  return `Your exchange of ${amount} Tickets is not confirmed. Choose ${amount} to ask about it.`;
 }

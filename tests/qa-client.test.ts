@@ -95,6 +95,7 @@ describe('a lost exchange answer, then another amount (NET-14)', () => {
       exchange: async (tickets: number, key: string) => {
         calls.push({ tickets, key });
         const a = answers.shift();
+        if (a === 'offline') throw new TypeError('Failed to fetch'); // as the SDK passes it on
         if (typeof a === 'string') throw new HubSdkError(a as 'timeout', a);
         return a;
       },
@@ -112,6 +113,7 @@ describe('a lost exchange answer, then another amount (NET-14)', () => {
       (t) => said.push(t),
       () => undefined,
       new OpenExchangeStore(bridge, null),
+      () => undefined,
       () => `key-${++n}`,
     );
     return { ex, calls, said };

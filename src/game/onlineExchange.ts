@@ -8,12 +8,12 @@
  * Sounds: `shop.exchange_complete` on success, `shop.denied` when Tickets or today's limit run
  * short, `ui.error_soft` for "pending" or a lost answer, `ui.error` for any other failure.
  */
+import { rewardWaits } from '@metaverse/hub-sdk';
 import { uiSound } from '../audio/uiSound';
 import { TICKETS } from '../config/balance';
 import { sessionEndedText, sessionIsOver } from '../hub/account';
 import { errorCode, NO_SESSION, type HubBridge } from '../hub/bridge';
 import type { OpenExchange, OpenExchangeStore } from '../hub/openExchange';
-import { exchangeWaits } from '../hub/sdkNext';
 import type { GameState, MessageKind } from '../sim/state';
 
 interface Pending extends OpenExchange {
@@ -44,6 +44,11 @@ export class OnlineExchange {
     private readonly say: (text: string, kind?: MessageKind) => void,
     private readonly refreshWallet: () => void,
     private readonly store: OpenExchangeStore,
+    /**
+     * Hears of a refusal that means the session is over, and tells the player so at once: what became
+     * of the exchange is said after it, as the last line, which is what a closed chat on a phone shows.
+     */
+    private readonly sessionOver: (err: unknown) => void,
     private readonly newKey: () => string = () => crypto.randomUUID(),
   ) {}
 
@@ -63,6 +68,11 @@ export class OnlineExchange {
   ended(): string | undefined {
     const state = this.bridge.sessionState();
     return state.status === 'ended' ? sessionEndedText('world', state) : undefined;
+  }
+
+  /** The Tickets of the exchange that is not confirmed. Its button asks about it (`amounts`). */
+  undecided(): number | undefined {
+    return this.available() && !this.isPending() ? this.pending?.tickets : undefined;
   }
 
   amounts(): number[] {
@@ -154,19 +164,18 @@ export class OnlineExchange {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
       // Without a session this try was not sent, but an earlier one still waits in the SDK.
-      const waits = code === NO_SESSION ? sentBefore : exchangeWaits(err);
+      const waits = code === NO_SESSION ? sentBefore : rewardWaits(err);
       if (waits) pending.inflight = false;
       else this.decided(key);
       const over = sessionIsOver(err);
       if (asking !== 'same' && !waits && !over) return true;
       uiSound(waits ? 'ui.error_soft' : exchangeFailSound(code));
       const open = waits ? pending : null;
-      this.say(
-        over
-          ? `${endedMessage(tickets, open, sentBefore)} ${sessionEndedText('world')}`
-          : exchangeMessage(code, tickets, open, asking),
-        'warning',
-      );
+      if (over) this.sessionOver(err);
+      const lines = over
+        ? endedMessages(tickets, open, sentBefore)
+        : [exchangeMessage(code, tickets, open, asking)];
+      for (const line of lines) this.say(line, 'warning');
       return false;
     } finally {
       this.refreshWallet();
@@ -193,16 +202,24 @@ const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
 // `open` below: the exchange, if it is not decided. Only one that this browser has kept is asked about
 // before another starts on the next visit, so only then may the player read "never twice".
 
-/** What became of the exchange when the session was found to be over. */
-function endedMessage(amount: number, open: Pending | null, sentBefore: boolean): string {
+/**
+ * What became of the exchange when the session was found to be over, in chat lines. That it is not
+ * confirmed is the last one and stands alone: a phone's closed chat has room for no more than that.
+ */
+function endedMessages(amount: number, open: Pending | null, sentBefore: boolean): string[] {
   if (open) {
-    const still = `Your exchange of ${ticketsText(amount)} is not confirmed. It may still go through on your next visit`;
-    return open.kept ? `${still} in this browser, but never twice.` : `${still}.`;
+    const later = 'An unconfirmed exchange may still go through on your next visit';
+    return [
+      open.kept ? `${later} in this browser, but never twice.` : `${later}.`,
+      `Your exchange of ${ticketsText(amount)} is not confirmed.`,
+    ];
   }
   // The SDK gave up a key it had sent before: that first try may have been taken after all.
   if (sentBefore)
-    return `Your exchange of ${ticketsText(amount)} was not confirmed. Your Tickets show whether it went through.`;
-  return 'No Tickets were exchanged.';
+    return [
+      `Your exchange of ${ticketsText(amount)} was not confirmed. Your Tickets show whether it went through.`,
+    ];
+  return ['No Tickets were exchanged.'];
 }
 
 /** The sound for a failed exchange: short of Tickets or the cap, no answer, or anything else. */

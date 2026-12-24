@@ -3,9 +3,16 @@
  * go wrong: a list that did not load looking empty, 18+ items without the account's yes, an id
  * shown as a name, and anything of it in the save.
  */
-import type { HubSdk } from '@metaverse/hub-sdk';
-import * as sdkModule from '@metaverse/hub-sdk';
-import * as mockModule from '@metaverse/hub-sdk/mock';
+import {
+  createHubSdk,
+  ITEM_TEXT,
+  type HubSdk,
+  type HubSessionState,
+  type Inventory,
+  type ItemDef,
+  type ItemUse,
+} from '@metaverse/hub-sdk';
+import { createMockHub } from '@metaverse/hub-sdk/mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HubItems,
@@ -15,14 +22,10 @@ import {
   SUMMON_HERE,
   SUMMON_LATER,
   TITLE_WHERE,
-  type HubInventory,
-  type ItemDef,
 } from '../src/hub/items';
 import {
   ENTER_FROM_HUB,
-  FAILED,
   hubItemsOpener,
-  LOADING,
   MATURE_LEFT_OUT,
   OLD_LIST,
   READY,
@@ -35,14 +38,13 @@ import { buildSettingsPanel } from '../src/ui/settings';
 import { WorldSelect } from '../src/ui/worldselect';
 import { fake, fakeDom, FakeEl } from './domFakes';
 import { sessionEndedText } from '../src/hub/account';
-import type { SessionState } from '../src/hub/sdkNext';
 import { content } from './helpers';
 
 const HERE = 'peoples-bitcoin';
 const SUMMON = 'pb_summon_champion_sproto';
 const summons = new Set([SUMMON]);
 
-/** The SDK's words for an ended session, which every game shows (0.17.0). */
+/** The SDK's words for an ended session, which every game shows. */
 const ENDED = vi.hoisted(() => ({ saved: 'ENDED, SAVED', device: 'ENDED, ON THIS DEVICE' }));
 vi.mock('@metaverse/hub-sdk', async (original) => ({
   ...(await original<typeof import('@metaverse/hub-sdk')>()),
@@ -53,12 +55,17 @@ const def = (row: Partial<ItemDef> & Pick<ItemDef, 'id' | 'name' | 'sort'>): Ite
   type: 'wearable',
   sourceGame: 'nobu',
   howTo: '',
+  art: {},
   uses: {},
+  maxQty: 1,
+  accountBound: true,
   mature: false,
+  signedInOnly: false,
   status: 'live',
   ...row,
 });
-const follows = { text: 'Follows you.' };
+const look = (text: string): ItemUse => ({ slot: 'pet', kind: 'look', text });
+const follows = look('Follows you.');
 
 /** Rows as the hub has them, and made-up ones for the cases it has none of today. */
 const CATALOG = [
@@ -77,7 +84,7 @@ const CATALOG = [
     sourceGame: HERE,
     mature: true,
     howTo: "Finish the quest The Way Out in The People's Bitcoin.",
-    uses: { sproto: { text: 'Your staff looks like the Gavel.' } },
+    uses: { sproto: look('Your staff looks like the Gavel.') },
   }),
   // Comes with something else and has no use to name: no goal of its own.
   def({ id: 'hpos_skin_golden_sproto', name: 'Golden Sproto', sort: 680, sourceGame: HERE }),
@@ -87,15 +94,21 @@ const CATALOG = [
     type: 'pet',
     sort: 240,
     howTo: 'Beat Scrapjaw in Sproto Open World.',
-    uses: { hub: follows, hpos10i: follows, 'sproto-racer': { text: 'Rides in your kart.' } },
+    uses: { hub: follows, hpos10i: follows, 'sproto-racer': look('Rides in your kart.') },
   }),
-  def({ id: 'test_far', name: 'Far Thing', sort: 250, uses: { 'no-such-game': follows } }),
+  def({
+    id: 'test_far',
+    name: 'Far Thing',
+    sort: 250,
+    // A game the hub may have before this SDK knows it.
+    uses: { 'no-such-game': follows } as ItemDef['uses'],
+  }),
   def({
     id: 'fighter_duelist_title',
     name: 'Duelist',
     type: 'title',
     sort: 260,
-    uses: { hub: { text: 'Shown with your name.' } },
+    uses: { hub: look('Shown with your name.') },
   }),
   def({ id: 'tinubu_crown', name: "Archmage's Crown", type: 'relic', sort: 130 }),
   def({ id: 'duel_staff_nobu', name: 'Nobu Staff', sort: 630 }),
@@ -117,11 +130,13 @@ const PLACES = {
 };
 const EVERYTHING = CATALOG.map((d) => d.id);
 
-const inventory = (owned: string[], more: Partial<HubInventory> = {}): HubInventory => ({
+const inventory = (owned: string[], more: Partial<Inventory> = {}): Inventory => ({
+  catalogVersion: 'test',
   defs: new Map(CATALOG.map((d) => [d.id, d])),
   targetNames: PLACES,
   matureOk: true,
-  items: owned.map((id) => ({ id })),
+  items: owned.map((id) => ({ id, qty: 1, acquiredAt: null, from: 'event' })),
+  worn: { hub: { target: 'hub', slots: {}, seq: 0, updatedAt: 0 }, game: null },
   shown: {},
   ...more,
 });
@@ -131,15 +146,15 @@ const NOTHING = inventory([], { defs: new Map(), targetNames: {}, matureOk: fals
 class FakeHub {
   playerId: string | null = 'player';
   /** One answer per call; the last one stays. */
-  answers: (HubInventory | { code: string } | Promise<HubInventory>)[] = [];
+  answers: (Inventory | { code: string } | Promise<Inventory>)[] = [];
   asked = 0;
   /** Calls of the SDK's own sign-in, which leaves the page at once. */
   signedIn: string[] = [];
-  state: SessionState = { status: 'live' };
-  private readonly listeners: ((state: SessionState) => void)[] = [];
+  state: HubSessionState = { status: 'live' };
+  private readonly listeners: ((state: HubSessionState) => void)[] = [];
 
   /** How the session stands now, told to whoever listens. */
-  become(state: SessionState): void {
+  become(state: HubSessionState): void {
     this.state = state;
     if (state.status === 'ended' && !state.savesContinue) this.playerId = null;
     for (const listener of this.listeners) listener(state);
@@ -160,27 +175,20 @@ class FakeHub {
       },
       signIn: (game: string) => this.signedIn.push(game),
       sessionState: () => this.state,
-      onSessionState: (listener: (state: SessionState) => void) => this.listeners.push(listener),
+      onSessionState: (listener: (state: HubSessionState) => void) => this.listeners.push(listener),
     } as unknown as HubSdk;
   }
 }
-const ENDED_STATE: SessionState = { status: 'ended', reason: 'expired', savesContinue: true };
-/** The vendored 0.16.1: a session, and no shared items. */
-const oldSdk = { getSession: () => ({ playerId: 'player' }) } as unknown as HubSdk;
+const ENDED_STATE: HubSessionState = { status: 'ended', reason: 'expired', savesContinue: true };
 
 const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
-const ids = (inv: HubInventory) => itemRows(inv, summons).map((r) => r.id);
+const ids = (inv: Inventory) => itemRows(inv, summons).map((r) => r.id);
 const where = (id: string) =>
   itemRows(inventory(EVERYTHING), summons).find((r) => r.id === id)!.where;
 
 describe('reading the list', () => {
-  it('is not there with an SDK that has no shared items', () => {
-    expect(HubItems.from(oldSdk)).toBeNull();
-    expect(HubItems.from(new FakeHub(NOTHING).sdk())).not.toBeNull();
-  });
-
   it.each([
     ['no answer', { code: 'timeout' }, 'failed'],
     ['the hub could not read it', { code: 'inventory_unavailable' }, 'failed'],
@@ -191,7 +199,7 @@ describe('reading the list', () => {
     ['an older hub', { code: 'unsupported' }, 'unsupported'],
   ] as const)('%s: says so and keeps the last good list', async (_, answer, problem) => {
     const good = inventory(['pet_scrapjaw']);
-    const items = HubItems.from(new FakeHub(good, answer).sdk())!;
+    const items = new HubItems(new FakeHub(good, answer).sdk());
     expect(await items.read()).toBeNull();
     expect(items.last).toBe(good);
     expect(await items.read()).toBe(problem);
@@ -200,7 +208,7 @@ describe('reading the list', () => {
 
   it("never shows another player's list", async () => {
     const hub = new FakeHub(inventory(['pet_scrapjaw']), { code: 'timeout' });
-    const items = HubItems.from(hub.sdk())!;
+    const items = new HubItems(hub.sdk());
     await items.read();
     hub.playerId = 'someone-else';
     expect(items.last).toBeNull();
@@ -212,9 +220,9 @@ describe('reading the list', () => {
   });
 
   it('drops an answer that comes for a player who has left', async () => {
-    let answer!: (inv: HubInventory) => void;
-    const hub = new FakeHub(new Promise<HubInventory>((resolve) => (answer = resolve)));
-    const items = HubItems.from(hub.sdk())!;
+    let answer!: (inv: Inventory) => void;
+    const hub = new FakeHub(new Promise<Inventory>((resolve) => (answer = resolve)));
+    const items = new HubItems(hub.sdk());
     const read = items.read();
     hub.playerId = 'someone-else';
     answer(inventory(['pet_scrapjaw']));
@@ -322,7 +330,7 @@ describe('the window', () => {
 
   const setup = (hub: FakeHub, more: Partial<HubItemsDeps> = {}) => {
     const overlays = new OverlayStack();
-    const open = hubItemsOpener({ sdk: hub.sdk(), overlays, content: content(), ...more })!;
+    const open = hubItemsOpener({ sdk: hub.sdk(), overlays, content: content(), ...more });
     const root = () => fake(document.body).querySelector('.hub-items')!;
     const all = (tag: string) =>
       root()
@@ -349,21 +357,16 @@ describe('the window', () => {
     };
   };
 
-  it('is not offered with an SDK that has no shared items', () => {
-    const overlays = new OverlayStack();
-    expect(hubItemsOpener({ sdk: oldSdk, overlays, content: content() })).toBeUndefined();
-  });
-
   it('shows the list in three groups, and what an item does when it is chosen', async () => {
     const w = setup(new FakeHub(inventory(['pet_scrapjaw'])));
     w.open();
-    expect(w.status()).toBe(LOADING);
+    expect(w.status()).toBe(ITEM_TEXT.loading);
     await settle();
     expect(w.status()).toBe(READY);
     expect(w.headings()).toEqual(['Works in this game', 'Earned in this game', 'Your other items']);
     expect(w.names()).toEqual(['Champion Sproto Summon', 'The Gavel', 'Scrapjaw']);
-    expect(w.row('The Gavel').textContent).toContain('Not yours yet');
-    expect(w.row('Scrapjaw').textContent).not.toContain('Not yours yet');
+    expect(w.row('The Gavel').textContent).toContain(ITEM_TEXT.locked);
+    expect(w.row('Scrapjaw').textContent).not.toContain(ITEM_TEXT.locked);
 
     const more = () => w.row('Scrapjaw').parent!.querySelector('.item-more')!;
     expect(more().hidden).toBe(true);
@@ -382,10 +385,10 @@ describe('the window', () => {
     await settle();
     for (let i = 0; i < 2; i++) {
       expect(w.names()).toEqual([]);
-      expect(w.status()).toContain(FAILED);
+      expect(w.status()).toContain(ITEM_TEXT.failed);
       expect(w.focused().textContent).toBe('Try again');
       w.button('Try again')!.fire('click');
-      expect(w.status()).toBe(LOADING);
+      expect(w.status()).toBe(ITEM_TEXT.loading);
       await settle();
     }
     expect(w.names()).toContain('Scrapjaw');
@@ -424,7 +427,7 @@ describe('the window', () => {
     w.row('Scrapjaw').fire('click');
     w.row('Scrapjaw').focus();
     await settle();
-    expect(w.row('Duelist').textContent).toContain('Worn');
+    expect(w.row('Duelist').textContent).toContain(ITEM_TEXT.worn);
     expect(w.focused()).toBe(w.row('Scrapjaw'));
     expect(w.row('Scrapjaw')['aria-expanded']).toBe('true');
   });
@@ -523,7 +526,7 @@ describe('the window', () => {
   });
 
   it('says so when 18+ items are left out, and how to see them', async () => {
-    const said = async (inv: HubInventory) => {
+    const said = async (inv: Inventory) => {
       const w = setup(new FakeHub(inv));
       w.open();
       await settle();
@@ -623,18 +626,7 @@ describe('the window', () => {
   });
 });
 
-// ── With the hub's own mock ────────────────────────────────────────────────
-// Hub SDK 0.17.0 brings it. Until that is vendored these skip themselves.
-interface MockHub {
-  player(): { give(id: string): void; matureOk: boolean };
-  enter(game: string): Promise<string>;
-  page(game: string, at: { hash: string }): { env: Parameters<typeof sdkModule.createHubSdk>[0] };
-  fail(rpc: string, how: string): void;
-  advance(ms: number): void;
-}
-const createMockHub = (mockModule as { createMockHub?: () => MockHub }).createMockHub;
-
-describe.skipIf(!createMockHub)('against the mock hub (needs hub SDK 0.17.0)', () => {
+describe('against the mock hub', () => {
   const RELICS = [
     'hpos10i_core',
     'genesis_shard',
@@ -645,13 +637,13 @@ describe.skipIf(!createMockHub)('against the mock hub (needs hub SDK 0.17.0)', (
     'marina_anchor',
   ];
   const visit = async (matureOk: boolean) => {
-    const hub = createMockHub!();
+    const hub = createMockHub();
     hub.player().matureOk = matureOk;
     for (const id of [...RELICS, 'pb_gavel', 'fighter_duelist_title']) hub.player().give(id);
     const page = hub.page(HERE, { hash: await hub.enter(HERE) });
-    const sdk = sdkModule.createHubSdk(page.env);
+    const sdk = createHubSdk(page.env);
     await sdk.init(HERE);
-    return { hub, sdk, items: HubItems.from(sdk)! };
+    return { hub, sdk, items: new HubItems(sdk) };
   };
 
   it('names every item and place, and never an id', async () => {

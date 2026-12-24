@@ -1,6 +1,5 @@
 /**
- * Exchanges the hub refused or never answered, on the vendored hub SDK itself (whichever version)
- * with a small stand-in for the hub. The SDK keeps such an exchange for some refusals and sends it
+ * Exchanges the hub refused or never answered, on the vendored hub SDK itself with a small stand-in for the hub. The SDK keeps such an exchange for some refusals and sends it
  * again by itself at the next visit. So the game may neither start a second one, now or on that visit,
  * nor say that nothing was taken.
  */
@@ -113,7 +112,8 @@ function play(bridge: HubBridge, hub: FakeHub, storage: typeof hub.storage | nul
   const said: string[] = [];
   const say = (text: string) => void said.push(text);
   const open = new OpenExchangeStore(bridge, storage);
-  return { exchange: new OnlineExchange(state, bridge, say, refresh, open), said, state };
+  const over = () => {}; // hub-account-sdk.test.ts has what the player hears of the end
+  return { exchange: new OnlineExchange(state, bridge, say, refresh, open, over), said, state };
 }
 
 describe('an exchange the SDK may send again by itself', () => {
@@ -133,7 +133,7 @@ describe('an exchange the SDK may send again by itself', () => {
     await exchange.request(50);
     expect(hub.tickets).toBe(100);
     expect(said).toHaveLength(2);
-    // SDK 0.16.1 sends it at the next visit, 0.17.0 drops it. Either way both lines were true.
+    // Whether the SDK sends it at the next visit or drops it, both lines were true.
     await hub.visit();
     const untaken = said.filter((line) => line.startsWith('No Tickets were exchanged.'));
     expect(untaken).toHaveLength(hub.tickets === 100 ? 2 : 0);
@@ -318,7 +318,10 @@ describe('an exchange that is not decided when the page loads again', () => {
       'Your exchange of 50 Tickets is not confirmed yet. Try again before you leave this page.',
     ]);
     await exchange.request(50);
-    expect(said[1]).toMatch(/^Your exchange of 50 Tickets is not confirmed\. It may still go/);
+    expect(said.slice(1)).toEqual([
+      'An unconfirmed exchange may still go through on your next visit.',
+      'Your exchange of 50 Tickets is not confirmed.',
+    ]);
     expect(said.join()).not.toMatch(/never|twice/);
   });
 

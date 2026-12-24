@@ -1,6 +1,6 @@
 /**
- * "You earned The Gavel" (src/hub/gavel.ts), on doubles of what hub SDK 0.17.0 adds, so it runs
- * whichever SDK is vendored. On the real SDK and its mock hub: hub-account-sdk.test.ts.
+ * "You earned The Gavel" (src/hub/gavel.ts), on doubles of the hub SDK. On the real SDK and its mock
+ * hub: hub-account-sdk.test.ts.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -165,19 +165,10 @@ describe('The Gavel', () => {
     expect(said).toEqual([TEXT]);
   });
 
-  it('is left alone without a hub session, and with an SDK that cannot tell', async () => {
+  it('is left alone without a hub session', async () => {
     const standalone = await visit(['starter'], { session: false });
     standalone.tick(OPEN);
     standalone.tick(DONE);
-    const sdk = {
-      init: async () => ({ playerId: 'alice', relics: [], effects: {}, items: ['starter'] }),
-      getSession: () => ({ token: 't' }),
-    } as unknown as HubSdk;
-    const bridge = new HubBridge(sdk);
-    await bridge.init();
-    const old = new GavelNews(bridge, null, (text) => said.push(text));
-    old.tick(OPEN);
-    old.tick(DONE);
     later();
     expect(asked.calls).toEqual([]);
     expect(device.size).toBe(0);
