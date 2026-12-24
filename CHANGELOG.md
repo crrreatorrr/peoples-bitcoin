@@ -14,6 +14,17 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
   says that it is not confirmed, and pressing again asks about the same exchange. Also with 0.16.1.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
 
+## Unreleased — Hub items window (2026-12-23)
+
+- **Hub items**, on the main menu and in the Settings tab, lists what you own from the other games and
+  where each item works, what this game gives, and which one works here (the Champion Sproto summon).
+  It is to look at only: nothing is worn in this game. If the hub does not answer, your last list
+  stays. 18+ items such as The Gavel are listed once you have said in the plaza that you are 18 or
+  older; until then the window says that they are left out. It appears once hub-sdk 0.17.0 is in; with
+  0.16.1 no menu shows it. No sim or save change.
+- With a controller or the arrow keys, Down now goes through all rows of a scrolling list (also in
+  Controller settings) before it leaves the list.
+
 ## Unreleased — The load test counts the bots that got in (2026-12-23)
 
 - `scripts/pb-bots.mjs` no longer counts a bot the world refused as "still connected". Its last line

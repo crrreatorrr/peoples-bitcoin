@@ -141,6 +141,8 @@ export interface MainMenuOptions extends StandardActions {
   onEnded?(say: (text: string) => void): void;
   /** Hears why a join or the list of worlds failed. */
   refused?(err: unknown): void;
+  /** The Hub items window, where the SDK has shared items. */
+  hubItems?(): void;
 }
 
 /** World select until the player joins a world (or picks offline: null). */

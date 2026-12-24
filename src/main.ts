@@ -118,6 +118,7 @@ import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
+import { hubItemsOpener } from './ui/hubItems';
 import { buildSettingsPanel, scheduleSoundHint } from './ui/settings';
 import { CoverWatch } from './ui/cover';
 import { PhoneScreen, worldCentre, type PhoneLayout } from './ui/phoneLayout';
@@ -146,6 +147,7 @@ import { words } from './ui/touchWords';
 import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
+import './ui/hubItems.css';
 import './ui/phone.css';
 
 interface EntityInfo {
@@ -234,6 +236,8 @@ async function boot(): Promise<void> {
     sound,
     bindings: openControls,
   });
+  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
+  const openHubItems = hubItemsOpener({ sdk: bridge.sdk, overlays, content });
 
   // The test world runs in this page and has no account, so it offers no sign-in.
   const account = accountFor(bridge, location.href);
@@ -259,6 +263,7 @@ async function boot(): Promise<void> {
     greeting: () => account?.greeting(visit, browserStorage()),
     onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
     refused: (err) => account?.refused(err),
+    hubItems: openHubItems && (() => openHubItems()),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -843,6 +848,8 @@ async function boot(): Promise<void> {
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
               account: accountButton,
+              hubItems:
+                openHubItems && (() => openHubItems(online ? undefined : () => pauseClock.hold())),
               graphics,
               restoreSave: oldSave
                 ? () => {

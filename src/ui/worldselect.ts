@@ -5,7 +5,7 @@ import { sessionEndedText, sessionIsOver } from '../hub/account';
 import type { WorldInfo } from '../net/transport';
 import { containTab } from './overlay';
 import { brassButton } from './exchangeDesk';
-import { standardButtons, type StandardActions } from './menuOptions';
+import { HUB_ITEMS_LABEL, standardButtons, type StandardActions } from './menuOptions';
 
 const LAST_WORLD_KEY = 'peoples-bitcoin.lastWorld';
 
@@ -34,7 +34,11 @@ export function leastFull(worlds: WorldInfo[], sim: string): WorldInfo | null {
 }
 
 const PITS = 3;
-type FloorActions = StandardActions & { settings(): void; refused?(err: unknown): void };
+type FloorActions = StandardActions & {
+  settings(): void;
+  hubItems?(): void;
+  refused?(err: unknown): void;
+};
 
 /** Each group of three directory entries occupies the three pits painted on the exchange floor. */
 export class WorldSelect {
@@ -121,6 +125,7 @@ export class WorldSelect {
     if (list) rail.append(this.previous, this.page, this.next, this.quick, this.refreshButton);
     if (menu) {
       const standard = standardButtons('main', menu);
+      if (menu.hubItems) standard.unshift(brassButton(HUB_ITEMS_LABEL, menu.hubItems, 'hubItems'));
       this.utilities.push(...standard);
       rail.append(...standard);
     }

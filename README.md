@@ -75,6 +75,8 @@ has **Full screen** (the browser's full screen; Esc or F11 leaves it as usual).
   Right-click a Treasury terminal and choose Exchange to turn Tickets into Verse (hub session).
 - **Settings → Exit to Hub** leaves for the hub (`VITE_HUB_URL`, default `/hub/`); the Settings
   tab also has Main menu, Controller settings and Full screen
+- **Hub items** (Settings tab, world select): your items from the other games, where each one works, and
+  what this game gives. To look at only. It appears once hub-sdk 0.17.0 is vendored.
 - **Settings → Graphics:** Auto, Low, Medium or High, remembered in this browser. Lower is faster.
   With a mouse Auto is High; on a phone it suits itself to the device and steps down if it is slow.
   Opened from the hub's plaza in Low, it starts in Low until you choose.

@@ -312,6 +312,28 @@ export function nextFocus(boxes: readonly Box[], from: number, dir: Dir): number
   return best;
 }
 
+/**
+ * `nextFocus` from a row of a scrolling list: the list's own rows come first (`inList`). A row that
+ * is scrolled out of sight lies behind the buttons around the list, which would otherwise be nearer.
+ */
+export function nextInList(
+  boxes: readonly Box[],
+  inList: readonly boolean[],
+  from: number,
+  dir: Dir,
+): number {
+  if (inList[from]) {
+    const rows = boxes.flatMap((_, i) => (inList[i] ? [i] : []));
+    const to = nextFocus(
+      rows.map((i) => boxes[i]),
+      rows.indexOf(from),
+      dir,
+    );
+    if (to >= 0) return rows[to];
+  }
+  return nextFocus(boxes, from, dir);
+}
+
 /** The box whose centre is nearest to `point`, or -1 for none. */
 export function nearestBox(boxes: readonly Box[], point: { x: number; y: number }): number {
   let best = -1;
