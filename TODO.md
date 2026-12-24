@@ -23,6 +23,9 @@
       (hpos10i_core, `summon_run_regen`), `pb_summon_nobu` (cones_tip, `summon_fetch`) and
       `pb_summon_duelist_sproto` (tinubu_crown, `summon_stun`). Add each as a `relic` Sproto in
       `sprotos.json` like `sp_champion`
+- [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
+- [ ] Look at the Hub items window on the live hub once hub-sdk 0.17.0 is vendored; until then no menu
+      shows it, and its tests against the mock hub skip themselves
 - [ ] More quests (DESIGN.md §12), and more to do in The World Out There beyond the ferry to Moonward
 - [ ] Moonward Academy: library and potions content (spellbooks, brewing) beyond decoration
 - [ ] Balance pass: XP rates, drop values, Terminal prices, enemy stats (all in data/balance.ts).

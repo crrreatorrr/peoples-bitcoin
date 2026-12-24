@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Hub items window (2026-12-23)
+
+- **Hub items**, on the main menu and in the Settings tab, lists what you own from the other games and
+  where each item works, what this game gives, and which one works here (the Champion Sproto summon).
+  It is to look at only: nothing is worn in this game. If the hub does not answer, your last list
+  stays. It appears once hub-sdk 0.17.0 is in; with 0.16.1 no menu shows it. No sim or save change.
+
 ## Unreleased — Release builds no longer hold the practice server key (2026-12-23)
 
 - A build given `VITE_NAKAMA_SERVER_KEY` no longer contains Nakama's stock `defaultkey`, which the
