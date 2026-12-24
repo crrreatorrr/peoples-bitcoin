@@ -124,6 +124,15 @@ describe('The Gavel', () => {
     expect(device.size).toBe(0);
   });
 
+  it('is no news either when an owner finishes the quest again', async () => {
+    const news = await visit(['starter', 'pb_gavel']);
+    news.tick(OPEN);
+    news.tick(DONE);
+    later();
+    expect(asked.calls).toEqual([]);
+    expect(device.size).toBe(0);
+  });
+
   it('claims nothing on an unread list: an old item would look new', async () => {
     for (const items of [undefined, []]) {
       const news = await visit(items);

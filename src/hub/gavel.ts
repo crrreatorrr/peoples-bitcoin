@@ -49,13 +49,15 @@ export class GavelNews {
     const before = this.complete;
     this.complete = complete;
     if (!this.init || !complete || before === complete) return;
-    if (before === null && this.news === 'none') {
-      // Finished on an earlier visit. The hub grants the item now if it had not yet. One it lists
-      // already is no news, and with an empty list (never a real one) there is no telling.
+    if (this.news === 'none') {
       const owned = this.init.items;
-      if (!owned?.length || owned.includes(ITEM_ID)) return;
+      // Owned before this page loaded, and never waited for: no news.
+      if (owned?.includes(ITEM_ID)) return;
+      // Finished on an earlier visit. The hub grants the item now if it had not yet, but with an
+      // empty list (never a real one) there is no telling whether it had.
+      if (before === null && !owned?.length) return;
+      this.note('waiting');
     }
-    if (this.news === 'none') this.note('waiting');
     this.look();
   }
 
