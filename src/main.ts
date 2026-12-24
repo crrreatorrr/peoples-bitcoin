@@ -114,6 +114,7 @@ import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
+import { hubItemsOpener } from './ui/hubItems';
 import { buildSettingsPanel, scheduleSoundHint } from './ui/settings';
 import { CoverWatch } from './ui/cover';
 import { PhoneScreen, worldCentre, type PhoneLayout } from './ui/phoneLayout';
@@ -140,6 +141,7 @@ import { words } from './ui/touchWords';
 import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
+import './ui/hubItems.css';
 import './ui/phone.css';
 
 interface EntityInfo {
@@ -226,6 +228,8 @@ async function boot(): Promise<void> {
     sound,
     bindings: openControls,
   });
+  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
+  const openHubItems = hubItemsOpener({ sdk: bridge.sdk, overlays, content });
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -235,6 +239,7 @@ async function boot(): Promise<void> {
     settings: () => exchangeSettings.open('Exchange floor'),
     hub: () => bridge.exit('exit_to_hub'),
     controls: openControls,
+    hubItems: openHubItems && (() => openHubItems()),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -806,6 +811,8 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
+              hubItems:
+                openHubItems && (() => openHubItems(online ? undefined : () => pauseClock.hold())),
               graphics,
               restoreSave: oldSave
                 ? () => {

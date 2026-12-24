@@ -1,0 +1,46 @@
+/* The Hub items window (hubItems.ts): one button per item, its details under it. */
+.world-select.hub-items .panel {
+  width: min(620px, 96vw);
+  height: min(100%, 640px);
+}
+html.phone .hub-items .panel {
+  width: 100%;
+}
+.world-select .item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  text-align: left;
+}
+.item-box {
+  margin-bottom: 4px;
+}
+.item-name {
+  flex: 1;
+  font-weight: normal;
+  font-size: 20px;
+  color: #ffd27a;
+}
+.item-note {
+  color: #fff;
+}
+.item-where {
+  flex: 1 0 100%;
+  color: #e6d9bf;
+}
+.item-row.locked .item-name {
+  color: #c8b89a;
+}
+.item-more {
+  padding: 4px 10px 6px;
+  font-size: 18px;
+  color: #fff;
+  background: #1f1a12;
+}
+.item-more p {
+  margin: 2px 0;
+}

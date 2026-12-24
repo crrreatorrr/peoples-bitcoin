@@ -128,6 +128,8 @@ export interface MainMenuOptions extends StandardActions {
   /** The player chose "Main menu": show it even offline or in the test world. */
   show: boolean;
   settings(): void;
+  /** The Hub items window, where the SDK has shared items. */
+  hubItems?(): void;
 }
 
 /** World select until the player joins a world (or picks offline: null). */

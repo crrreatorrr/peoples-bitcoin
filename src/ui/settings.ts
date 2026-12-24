@@ -3,7 +3,7 @@ import { uiSound } from '../audio/uiSound';
 import { PARODY_NOTICE } from '../config/branding';
 import type { Graphics } from '../render/quality';
 import { graphicsButton } from './graphics';
-import { standardButtons } from './menuOptions';
+import { HUB_ITEMS_LABEL, standardButtons } from './menuOptions';
 import { buildTestWorldPanel } from './testworld';
 /** What the Settings tab needs to show and change the sound. */
 export interface SoundControls {
@@ -184,6 +184,8 @@ export interface SettingsMenu {
   openDesk(): void;
   mainMenu(): void;
   controls(): void;
+  /** The Hub items window, where the SDK has shared items. */
+  hubItems?(): void;
   /** The graphics setting, shared with the exchange settings desk. */
   graphics?: Graphics;
   /** Brings back an older save that got further; undefined when there is none. */
@@ -251,7 +253,15 @@ export function buildSettingsPanel(
     desk.addEventListener('click', menu.openDesk);
     el.append(desk);
   }
-  el.append(save, ...standard, ...(onFeedback ? [feedback] : []));
+  el.append(save, ...standard);
+  if (menu?.hubItems) {
+    const items = document.createElement('button');
+    items.className = 'stone-btn';
+    items.textContent = HUB_ITEMS_LABEL;
+    items.addEventListener('click', menu.hubItems);
+    el.append(items);
+  }
+  if (onFeedback) el.append(feedback);
   if (menu?.graphics) el.append(graphicsButton(menu.graphics, 'stone-btn'));
   if (sound) el.append(buildSoundRow(sound));
   const restoreSave = menu?.restoreSave;

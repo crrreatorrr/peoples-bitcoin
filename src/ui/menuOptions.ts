@@ -23,6 +23,9 @@ export function standardOptions(kind: MenuKind): StandardOption[] {
   return kind === 'main' ? all.filter((o) => o !== 'mainMenu') : all;
 }
 
+/** Opens src/ui/hubItems.ts, from the main menu and the Settings tab. */
+export const HUB_ITEMS_LABEL = 'Hub items';
+
 export interface StandardActions {
   mainMenu?(): void;
   hub(): void;
