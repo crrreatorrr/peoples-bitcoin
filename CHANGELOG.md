@@ -6,6 +6,8 @@
   where each item works, what this game gives, and which one works here (the Champion Sproto summon).
   It is to look at only: nothing is worn in this game. If the hub does not answer, your last list
   stays. It appears once hub-sdk 0.17.0 is in; with 0.16.1 no menu shows it. No sim or save change.
+- With a controller or the arrow keys, Down now goes through all rows of a scrolling list (also in
+  Controller settings) before it leaves the list.
 
 ## Unreleased — Load bots stay off the live server (2026-12-23)
 

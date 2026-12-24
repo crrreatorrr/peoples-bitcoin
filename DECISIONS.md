@@ -1783,3 +1783,5 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
 - **A read that failed is never an empty list.** That includes an empty catalog, and an account that owns
   nothing, since everyone has the hub's starters. The last list stays, in memory and for that account only.
 - **Each row is a button** that opens its details, so a controller and the arrow keys can scroll the list.
+  In a `.menu-scroll` list the list's own rows come first (`nextInList`): a row scrolled out of sight
+  lies behind the controls below the list, and the nearest one used to win.
