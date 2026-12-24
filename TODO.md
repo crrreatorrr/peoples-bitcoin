@@ -225,7 +225,8 @@ bring, and the death message says the pile is lost on reload.
 
 - [ ] Vendor hub-sdk 0.17.0 once it is released (`VENDOR.md`, `tests/sdk-hash.test.ts`). Sign in, the
       session messages and The Gavel message then show by themselves, and `tests/hub-account-sdk.test.ts`
-      starts to run. Replace the types in `src/hub/sdkNext.ts` with the SDK's
+      starts to run. Replace the types in `src/hub/sdkNext.ts` with the SDK's, and adapt one test in
+      `tests/shop-prices.test.ts`: the SDK's mock no longer lets this game's page earn Tickets
 - [ ] Then try it by hand against a real hub: sign in from each menu, cancel, a guest who creates an
       account, a session that ends in a world, and The Gavel on a real account; also on real phones
 - [ ] The hub must grant `pb_gavel` to players who finished The Way Out before it could: its catch-up is
