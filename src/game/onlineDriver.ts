@@ -40,6 +40,8 @@ export class OnlineDriver implements GameDriver {
   readonly chat = new Listeners<[ChatOut]>();
   readonly trade = new Listeners<[TradeOut]>();
   readonly social = new Listeners<[SocialOut]>();
+  /** The last of them: the first can come while the page still loads and nobody listens. */
+  lists: SocialOut | null = null;
   readonly kicked = new Listeners<[string]>();
   /** Fires when WELCOME arrives (join waits on this instead of polling). */
   readonly welcomed = new Listeners<[]>();
@@ -170,7 +172,8 @@ export class OnlineDriver implements GameDriver {
         this.trade.emit(body as TradeOut);
         return;
       case OP.SOCIAL_OUT:
-        this.social.emit(body as SocialOut);
+        this.lists = body as SocialOut;
+        this.social.emit(this.lists);
         return;
       case OP.KICK:
         this.kicked.emit((body as Kick).reason);

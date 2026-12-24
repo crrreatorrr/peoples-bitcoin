@@ -25,6 +25,15 @@
       `sprotos.json` like `sp_champion`
 - [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
 - [ ] Look at the Hub items window on the live hub
+- [x] Block and Report on players and their chat lines, and the player's friends in the plaza see them here
+      (2026-12-24; shows once the hub has friends switched on)
+- [ ] **Before players see the Report button, a person has to** (it comes with Block, by the same switch):
+  - [ ] name who reads the reports, how often, and what they may do about one. Somebody has to read them:
+        the hub stores a report and tells nobody that it is there
+  - [ ] decide whether a report may keep one private message. This game stores no private message anywhere
+        else; the player picks the line and reads that it is sent along
+  - [ ] put the hub's part (blocks in the worlds) live before the friends switch is on for this game
+  - [ ] try both windows on a real phone and with a real controller against the live hub
 - [ ] More quests (DESIGN.md §12), and more to do in The World Out There beyond the ferry to Moonward
 - [ ] Moonward Academy: library and potions content (spellbooks, brewing) beyond decoration
 - [ ] Balance pass: XP rates, drop values, Terminal prices, enemy stats (all in data/balance.ts).
@@ -120,7 +129,7 @@ bring, and the death message says the pile is lost on reload.
 - [ ] S4 Raids and group bosses with multi-way areas (DESIGN §11 late bosses, The Old Coin)
 - [ ] S5 PvP in The Trenches (skull/risk, single-way PvP)
 - [ ] S6 Binary delta encoding; spatial-hash AOI for zones over 100×100
-- [ ] S7 Report button, admin mute and kick, a trade audit table, bot heuristics
+- [ ] S7 Admin mute and kick (the Report button is done, see Next), a trade audit table, bot heuristics
 - [x] S9 Server-side `pb_total_xp` and the `pb.quest_complete` relic event for online characters
       (2026-11-19; live once the hub's `pb_world` shell passes `reportEvent` / `submitScore`)
 - [ ] S10 Follow a player, emotes, world hopping with a cooldown, friends' column in world select

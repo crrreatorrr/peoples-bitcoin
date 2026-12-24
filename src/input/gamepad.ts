@@ -50,6 +50,7 @@ const FOCUSABLE = [
   '.terminal-item',
   '.trade-window li',
   '.friends-list li',
+  '.chat-menu',
   '.world-row:not(.full)',
   '.dialogue:not(.choosing)',
   '.compass',
@@ -101,6 +102,17 @@ export interface InputCapture {
 export const PAD_BACK_EVENT = 'pad-back';
 
 const visible = (el: Element) => el.isConnected && el.getClientRects().length > 0;
+
+/** Lists that scroll: their own rows come first, and the ring takes them along. */
+const SCROLLS = '.menu-scroll, .chat-log';
+
+/** A chat line that the log has scrolled away. It lies where something else is on the screen. */
+function scrolledAway(el: Element): boolean {
+  const log = el.closest('.chat-log')?.getBoundingClientRect();
+  if (!log) return false;
+  const r = el.getBoundingClientRect();
+  return r.bottom <= log.top || r.top >= log.bottom;
+}
 
 function boxOf(el: Element): Box {
   const r = el.getBoundingClientRect();
@@ -456,7 +468,13 @@ export class GamepadInput {
       out.push(...root.querySelectorAll<HTMLElement>(FOCUSABLE));
     }
     const pad = this.device === 'pad';
-    return out.filter((el) => visible(el) && !(pad && el.matches('[data-pad-skip]')));
+    const inChat = this.focused?.closest('.chat-log') != null;
+    return out.filter(
+      (el) =>
+        visible(el) &&
+        !(pad && el.matches('[data-pad-skip]')) &&
+        (inChat || !el.matches('.chat-menu') || !scrolledAway(el)),
+    );
   }
 
   private enterScope(scope: Scope): void {
@@ -512,7 +530,7 @@ export class GamepadInput {
   private move(scope: Scope, dir: Dir): void {
     const list = this.candidates(scope);
     const from = this.focused ? list.indexOf(this.focused) : -1;
-    const rows = this.focused?.closest('.menu-scroll');
+    const rows = this.focused?.closest(SCROLLS);
     const inList = list.map((el) => rows?.contains(el) === true);
     const to = nextInList(list.map(boxOf), inList, from, dir);
     if (to >= 0) this.setFocus(list[to]);

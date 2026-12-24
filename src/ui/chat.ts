@@ -182,6 +182,11 @@ export class Chat {
     root.replaceChildren(this.dialogueHost, inputRow, tabs, this.toggle);
   }
 
+  /** Another player's words as this chat shows them. */
+  playerText(text: string): string {
+    return this.maskProfanity ? maskProfanity(text) : text;
+  }
+
   /** Sends the typed line, or shows why not and leaves it to be put right. */
   private submit(): void {
     const text = this.input.value.trim();
@@ -276,25 +281,39 @@ export class Chat {
     }
   }
 
-  /** `replyTo`: whom a tap on the line answers (private messages, phone layout). */
+  /**
+   * `replyTo`: whom a tap on the line answers (private messages, phone layout).
+   * `menu`: opens the line's own right-click menu at this point of the page.
+   */
   add(
     text: string,
     kind: ChatKind = 'game',
     speaker?: string,
     quick = false,
     replyTo?: string,
+    menu?: (x: number, y: number) => void,
   ): void {
     const line = document.createElement('div');
     line.className = `chat-line chat-${kind}`;
     if (replyTo) {
       line.classList.add('chat-answerable');
-      line.addEventListener('click', () => {
+      line.addEventListener('click', (e) => {
+        if (menu && !e.isTrusted) return; // see below
         if (!this.compact && !isTouch()) return; // a keyboard has Tab for it
         const typed = this.input.value;
         if (!typed.trim() || typed === this.prefill)
           this.input.value = this.prefill = pmCommandFor(replyTo);
         this.input.focus();
       });
+    }
+    if (menu) {
+      line.classList.add('chat-menu');
+      line.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        menu(e.clientX, e.clientY);
+      });
+      // The controller's Act and the menu keys (gamepad.ts): a click has nothing else to do there.
+      line.addEventListener('click', (e) => e.isTrusted || menu(e.clientX, e.clientY));
     }
     if (quick) {
       const icon = document.createElement('span');
@@ -309,8 +328,7 @@ export class Chat {
       name.textContent = `${speaker}: `;
       line.append(name);
     }
-    const playerText = kind === 'public' || kind === 'private';
-    line.append(playerText && this.maskProfanity ? maskProfanity(text) : text);
+    line.append(kind === 'public' || kind === 'private' ? this.playerText(text) : text);
 
     const log = this.log;
     const atBottom = this.showsNewest();
