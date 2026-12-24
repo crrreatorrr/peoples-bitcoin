@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — The load test counts the bots that got in (2026-12-23)
+
+- `scripts/pb-bots.mjs` no longer counts a bot the world refused as "still connected". Its last line
+  says how many bots got into the world, why the others were refused or kicked, and how many lost the
+  connection. The exit code is 1 when any bot did not get in or did not stay. No sim change.
+
+## Unreleased — No words over the heads of players you don't hear (2026-12-23)
+
+- Online, the words of a player you ignore no longer float over their head, and neither do words your
+  Public filter hides. Another player's words show there only when their chat line reached you too;
+  your own always show. No sim change.
+
 ## Unreleased — Load bots stay off the live server (2026-12-23)
 
 - `scripts/pb-bots.mjs` runs without a question only against this computer. Any other address stops it
