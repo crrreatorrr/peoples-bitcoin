@@ -1787,13 +1787,15 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
   who made an account: a guest keeps the player id, and with it the character. The hub's contract has
   "starts fresh" there, which is wrong for an account that played on another computer: this page cannot
   tell, and that player must not think the character is gone.
-- **Where Sign in is:** the main menu, the Settings tab and the disconnect screen. A guest sees Create
-  account. The game menu's plaques are unchanged, and the test world (`?net=loopback`) offers no sign-in.
+- **Where Sign in is:** the main menu, the Settings tab, the disconnect screen and, for a player who is
+  not signed in or whose session is over, the Hub items window. A guest sees Create account. The game
+  menu's plaques are unchanged, and the test world (`?net=loopback`) offers no sign-in.
 - **Leaving to sign in:** every button calls `HubAccount.signIn()`, which knows the game under way.
   Offline the game is saved first, and only one that cannot be saved asks. An online world keeps the
   character, so it is simply left. In the main menu there is nothing to save.
 - **Back from the sign-in page:** the browser can show the page again as it was left, without loading
-  it. It then loads again, because the SDK looks only at the start at how a visit began.
+  it. It then loads again, because the SDK looks only at the start at how a visit began. So does every
+  page of an account that comes back this way: somebody else may have played in the tab since.
 - **A refusal of the world counts as the end of the session** (a join, the list of worlds, the
   disconnect screen), also before the SDK knows: the text tells the player to sign in, so the button
   must be there.
@@ -1802,7 +1804,8 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
 - **A session that ends never stops play.** One line in the chat, and Sign in appears. The words are the
   SDK's, chosen in `sessionEndedText` alone: an online character is always "saved", because the world
   server keeps it even after a sign-out; practice after a sign-out is "on this device". A page loaded
-  after the sign-out (`atLoad`) has a third text, as what is played there belongs to no account.
+  after the sign-out (`atLoad`) has a third text, as what is played there belongs to no account. Practice
+  that this browser cannot save has the game's own words, because all of the SDK's say it is kept.
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
 - **An exchange keeps its key for as long as the SDK holds it.** The SDK sends some refused exchanges
@@ -1812,6 +1815,8 @@ with 0.16.1 no button and no item message shows, and the words are the ones of b
   (`src/hub/sdkNext.ts`) asks 0.17.0 (`rewardWaits`, `details.queued`) and knows 0.16.1's rule.
   `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches the next one. With no
   session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
+- **The exchange window after the end of a session** says so and offers no amount, as the hub takes no new
+  exchange. An exchange that is not confirmed keeps its button, because asking about it can still settle it.
 - **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
   before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.
   `peoples-bitcoin.gavelNews@<playerId>` holds `waiting` until then and `said` after, so a late grant or a
@@ -1840,6 +1845,11 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
   want of every items window (items-rewards §2.5, sign-in-import §6). The hub does not filter them in a
   session of this game. The Gavel is one, so the window says that 18+ items are not listed, and that the
   plaza asks: an item must not look lost.
+- **A retired item is shown to those who own it,** marked "Retired", and to nobody else. An item that is
+  not out yet is shown to nobody.
+- **The window asks again when a session begins or ends while it is open.** After an end by itself the
+  hub still gives the list: it stays, and the window tells the end in the words of `sessionEndedText`
+  and offers Sign in. After a sign-out the list goes, as it was that account's.
 - **The window never signs in by itself.** The SDK's `signIn` leaves the page at once, and an offline game
   that is not saved would be gone. It offers Sign in only when `main.ts` gives it the page's own way,
   which saves or asks first and does not exist in the test world.
