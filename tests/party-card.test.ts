@@ -5,6 +5,7 @@ import { mockArrival, type MockFailure, type MockHub } from '@metaverse/hub-sdk/
 import { fighting, FightWatch } from '../src/game/fight';
 import { HUB_GAME_ID, HubBridge } from '../src/hub/bridge';
 import { PartyTrips } from '../src/hub/party';
+import { HubSocial } from '../src/hub/social';
 import { PartyCard } from '../src/ui/partyCard';
 import { el, fake, fakeDom, FakeEl } from './domFakes';
 import { newGame, objectOf } from './helpers';
@@ -31,9 +32,11 @@ async function playing() {
   const [page] = others;
   const visit = beginHubVisit(HUB_GAME_ID, { hubUrl: 'https://hub.test/', ...page.visit }).kind;
   const bridge = new HubBridge(createHubSdk(page.env));
-  const party = new PartyTrips(bridge, visit, null);
+  const party = new PartyTrips(bridge, new HubSocial(bridge), visit, null);
   await bridge.init();
-  party.begin(hub.realtime.connect({ userId: 'player-2' }));
+  const socket = hub.realtime.connect({ userId: 'player-2' });
+  await socket.connect();
+  party.begin(socket);
   await pass();
   let busy = false;
   let menuKey: string | null = null;
@@ -60,7 +63,7 @@ async function playing() {
       root
         .all()
         .find((e) => e.tag === 'button' && e.textContent === label)!
-        .fire('click'),
+        .dispatchEvent({ type: 'click' }),
     async trip(game = 'sproto-coop-battle') {
       await hub.plaza('player-1').rpc('party.travel', { game });
       await pass(60_000);
@@ -105,6 +108,14 @@ describe('the party card', () => {
     // Nor does a click: the next key still belongs to the world.
     expect(game.root.dispatchEvent({ type: 'mousedown' })).toBe(false);
     focus.mockRestore();
+  });
+
+  it("is there at once, by the news on the world's socket", async () => {
+    const game = await playing();
+    await game.hub.plaza('player-1').rpc('party.travel', { game: 'sproto-coop-battle' });
+    await pass(2_000); // the next heartbeat is far off
+    game.update();
+    expect(game.on()).toBe(fake(document.body));
   });
 
   it('Go leaves by the way of the game, once', async () => {
@@ -178,6 +189,17 @@ describe('the party card', () => {
     expect(seat(game.hub)).toEqual([]);
   });
 
+  it('covers what it lay on for as long as a double tap takes', async () => {
+    const game = await playing();
+    await game.trip();
+    await pass(500);
+    game.press('Stay here');
+    const shield = () => fake(document.body).querySelector('.tap-shield');
+    expect(shield()).not.toBeNull();
+    await pass(400);
+    expect(shield()).toBeNull();
+  });
+
   it('waits while the player is busy, except in the game menu', async () => {
     const game = await playing();
     game.busy(true);
@@ -213,6 +235,19 @@ describe('the party card', () => {
     await pass(60_000);
     game.update();
     expect(game.on()).toBeNull();
+  });
+});
+
+describe('the main menu, which draws no frames', () => {
+  it('hears of a trip, and of the end of the session', async () => {
+    const game = await playing();
+    const seen: (string | undefined)[] = [];
+    game.party.onChange(() => seen.push(game.party.trip?.text));
+    await game.trip();
+    expect(seen.at(-1)).toBe(TEXT);
+    await game.hub.enter(HUB_GAME_ID, { player: 'player-2', confirm: true });
+    await pass(60_000);
+    expect(seen.at(-1)).toBeUndefined();
   });
 });
 

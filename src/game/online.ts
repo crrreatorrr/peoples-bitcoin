@@ -272,6 +272,7 @@ export async function chooseOnline(
       if (end && 'driver' in end) {
         const world = end.driver.welcome!.world;
         rememberWorld(world);
+        party!.arrived();
         uiSound('ui.confirm');
         return { driver: end.driver, world, withParty: true };
       }

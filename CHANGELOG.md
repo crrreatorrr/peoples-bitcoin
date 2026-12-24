@@ -4,7 +4,6 @@
 
 Works once the hub has switched friends and parties on. No sim change.
 
-- Friends in the plaza see that you are in The People's Bitcoin.
 - When you come from the plaza with your party, you all land in the same world, with no world to pick.
   While it is made ready there is a short wait with **Play alone**. If that world is full, or your last
   world still has you, the main menu says so. A reload leads back to the party's world until you choose
@@ -13,6 +12,24 @@ Works once the hub has switched friends and parties on. No sim change.
   while you fight, trade, talk or type, and never takes the keyboard. With keys or a controller you find
   it in the game menu.
 - After a lost connection there is a button back to your party's world.
+
+## Unreleased — Block and Report (2026-12-24)
+
+Shows once the hub has friends switched on; until then, and in the test world, players have Ignore as
+before. No sim change.
+
+- **Block** stands in place of Ignore on another player, and is also on their chat lines. The game asks
+  once: "Block X in every game? You can undo it in the plaza." The world does the rest, and the chat says
+  how it went. Guests can block too.
+- **Report** stands next to it: pick a reason, see the chat line that goes along, send. Then the game says
+  "Report sent." A private message is sent along only when you report that message, and the window says so
+  first.
+- To open the menu of a chat line, right-click it, hold it on a phone, or press X on it with a controller.
+- Friends in the plaza see that you are in this game for as long as your hub session lasts.
+- A press right after a window came up, changed or closed counts for nothing, so a double tap can neither
+  block nor send.
+- Online, the friends list and the chat filters are right from the start, also when the models of the first
+  zone take long to load. Before, they could stay empty for up to half a minute.
 
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 

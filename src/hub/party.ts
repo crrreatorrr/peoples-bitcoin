@@ -1,20 +1,14 @@
 /**
- * Friends and party trips on this page (hub-sdk 0.17.0): the heartbeat that shows friends in the
- * plaza where the player is, and the trip their party starts to another game (the card in
- * src/ui/partyCard.ts). How a player comes into the world of their own party is in
- * src/game/partyArrival.ts.
+ * Party trips on this page (hub-sdk 0.17.0): the trip a party starts to another game (the card in
+ * src/ui/partyCard.ts), and whether a trip still leads the player. How they come into the world of
+ * their own party is in src/game/partyArrival.ts. The client and its heartbeat are HubSocial's.
  *
- * None of it is there for a guest, for a page opened on its own, or on a hub without friends.
+ * None of it is there for a guest, for a page opened on its own, or on a hub without parties.
  */
-import {
-  socialFromSdk,
-  type GameId,
-  type HubRealtime,
-  type HubSocial,
-  type HubVisitStart,
-} from '@metaverse/hub-sdk';
+import type { GameId, HubRealtime, HubSocial as Client, HubVisitStart } from '@metaverse/hub-sdk';
 import { GAME_TITLE } from '../config/branding';
 import { errorCode, HUB_GAME_ID, type HubBridge } from './bridge';
+import type { HubSocial } from './social';
 
 /** The names on the plaza's doors. */
 const GAME_NAMES: Readonly<Record<GameId, string>> = {
@@ -46,15 +40,15 @@ export interface Trip {
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export class PartyTrips {
-  /** The page's one client for friends and parties, or null as long as there is nothing for it. */
-  social: HubSocial | null = null;
+  /** The page's client, or null for somebody who cannot be in a party. */
+  social: Client | null = null;
   private answered: string | null = null;
   private failed = { id: '', text: '' };
-  private beating = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly bridge: HubBridge,
+    private readonly hub: HubSocial,
     visit: HubVisitStart['kind'],
     private readonly store: Store | null,
   ) {
@@ -62,13 +56,18 @@ export class PartyTrips {
     if (visit === 'portal' || visit === 'signed_in') this.remember(false);
   }
 
-  /** Call it once `init` has answered. With the world's socket, news come at once. */
+  /** Call it once, when `init` has answered. With the world's socket, news come at once. */
   begin(realtime: HubRealtime | null): void {
-    if (this.social || !this.bridge.accountId() || this.bridge.profile?.account?.guest) return;
-    this.social = socialFromSdk(this.bridge.sdk, { realtime });
+    this.hub.follow(realtime);
+    if (!this.bridge.accountId() || this.bridge.profile?.account?.guest) return;
+    this.social = this.hub.client;
     this.social?.onParty(() => this.tell());
-    this.bridge.sdk.onSessionState?.(() => this.follow());
-    this.follow();
+    this.bridge.sdk.onSessionState?.(() => this.tell());
+  }
+
+  /** A trip has led the player into a world. */
+  arrived(): void {
+    this.hub.found();
   }
 
   /** Runs when `trip` or `problem` may have changed. */
@@ -79,7 +78,8 @@ export class PartyTrips {
   /** The trip that waits for an answer, or null. */
   get trip(): Trip | null {
     const travel = this.social?.party.current?.travel;
-    if (!travel || travel.travelId === this.answered || !this.beating) return null;
+    if (!travel || travel.travelId === this.answered) return null;
+    if (this.bridge.sessionState().status !== 'live') return null;
     const me = this.bridge.accountId();
     if (!travel.seats.some((seat) => seat.userId === me && seat.state === 'held')) return null;
     const name = Object.hasOwn(GAME_NAMES, travel.game) ? GAME_NAMES[travel.game] : 'another game';
@@ -138,16 +138,6 @@ export class PartyTrips {
 
   private answer(id: string | null): void {
     this.answered = id;
-    this.tell();
-  }
-
-  /** The heartbeat runs while the hub session does. */
-  private follow(): void {
-    const live = this.bridge.sessionState().status === 'live';
-    if (!this.social || live === this.beating) return;
-    this.beating = live;
-    if (live) this.social.start();
-    else this.social.stop();
     this.tell();
   }
 

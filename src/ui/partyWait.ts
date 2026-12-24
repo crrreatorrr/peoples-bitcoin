@@ -3,20 +3,20 @@
  * one line, and a way out of it. It is a menu screen, so a controller and the menu keys reach its
  * button as everywhere (src/input/gamepad.ts).
  */
+import { createFresh, guardPresses, shieldGame } from '../input/fresh';
 import { brassButton } from './exchangeDesk';
 import { containTab } from './overlay';
-import { PRESS_GUARD_MS } from './partyCard';
 
 const LINE = "Joining your party's world...";
 
 export class PartyWait {
   private readonly root = document.createElement('div');
   private readonly status = document.createElement('p');
-  private readonly alone = brassButton('Play alone', () => this.press(), 'alone', 'ui.back');
+  private readonly alone = brassButton('Play alone', () => this.leave?.(), 'alone', 'ui.back');
+  private readonly fresh = createFresh();
   private leave: (() => void) | null = null;
-  private openedAt = 0;
 
-  constructor(private readonly now: () => number = () => performance.now()) {
+  constructor() {
     this.root.className = 'world-select menu-screen party-wait';
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
@@ -34,17 +34,19 @@ export class PartyWait {
     panel.className = 'panel';
     panel.append(this.status, actions);
     this.root.append(panel);
+    guardPresses(this.root, this.fresh);
   }
 
   /** `alone` runs at the press. Resolves (with null) once the player has pressed it. */
   open(alone: () => void): Promise<null> {
-    this.openedAt = this.now();
+    this.fresh.start();
     document.body.append(this.root);
     this.say(LINE);
     this.root.focus({ preventScroll: true });
     return new Promise((resolve) => {
       this.leave = () => {
         this.leave = null;
+        shieldGame();
         alone();
         resolve(null);
       };
@@ -58,10 +60,5 @@ export class PartyWait {
   close(): void {
     this.leave = null;
     this.root.remove();
-  }
-
-  private press(): void {
-    // A press that was meant for the screen before this one.
-    if (this.now() - this.openedAt >= PRESS_GUARD_MS) this.leave?.();
   }
 }

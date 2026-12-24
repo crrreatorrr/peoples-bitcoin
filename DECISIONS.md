@@ -1881,9 +1881,11 @@ The page's half of the hub's party trips (metaverse-hub `docs/contracts/social-t
 §7.6). A world knows nothing of parties: the hub names it, and the page joins it like any other. The sim,
 the save and the protocol are not part of this.
 
-- **One client for the page** (`PartyTrips` in `src/hub/party.ts`), with the heartbeat. It uses the
-  world's socket for news and opens none of its own. Its heartbeat ends with the hub session. The only
-  timers are the SDK's; the card is drawn with the game's frames.
+- **One client for the page:** `HubSocial` (`src/hub/social.ts`) has it, with the heartbeat, for blocks and
+  reports and for `PartyTrips` (`src/hub/party.ts`). It starts once `init` has answered: then the world's
+  socket is there to bring news, and the page knows whether the player is a guest, who sends no heartbeat
+  because nobody can be their friend. The only timers are the SDK's; the card is drawn with the game's
+  frames.
 - **The arrival comes before world select, not over it.** Where the hub lists `party.v1`, world select
   waits for the hub's first word on a trip, for a second at most, and asks for the worlds meanwhile. On
   any other hub it comes at once and the question runs behind it.
@@ -1906,8 +1908,50 @@ the save and the protocol are not part of this.
   first button, and keys and a controller reach it as any other. It names the key that opens the menu.
 - **On a phone the card lies on the chat strip,** so the health orb, the map and the menu button stay free.
   While the chat is open it is at the top.
-- **Busy** is a fight (3 s after the last blow as well), an open window, a dialogue, a menu on an object,
-  the feedback window, or a text line with the focus.
-- **A press in the first 0.4 s counts for nothing:** it was meant for what was there before.
+- **Busy** is a fight (3 s after the last blow as well), an open window, a question or a report over the
+  world, a dialogue, a menu on an object, the feedback window, or a text line with the focus.
+- **Double taps** follow the rule of Block and Report (`src/input/fresh.ts`), on the card and on "Play
+  alone".
 - **Go uses the game's one way to the plaza** (`leaveFor('hub')`), so the offline game is saved first. The
   plaza finds the seat.
+
+## Block and Report (2026-12-24)
+
+Friends, blocks and reports belong to the hub and count in every game (hub-sdk 0.17.0,
+`supports('friends.v1')`). This is the page's part. The worlds' part is in the hub's repository, and the
+sim, the host, the protocol and the save are not touched.
+
+- **All or nothing by one question.** `src/hub/social.ts` asks the SDK once a session is live. Without the
+  feature (an older hub, the test world, the switch off) there is no new row, window, call or word, and
+  players have Ignore. Once it is on it stays on for the page: the world goes by the hub too, so what a
+  block does there does not change when this page's session ends.
+- **A block is the ignore message of before.** The world makes it a block in every game. It has no message
+  of its own for "done", only the longer list. When it sends words, the page leaves it to them. Blocks go one
+  at a time, or an answer could be taken for another player's.
+- **The hub is asked too, by account and never by name:** for people the world does not have (a private
+  message from another world, somebody who has just left), for those who were already ignored, maybe in this
+  game alone, and after the longer list. A world sends the same list when the friends switch went off for the
+  player and it only ignores. So "blocked in every game" is said only when the hub has confirmed it. When it
+  says that blocks are off, the player reads that this game alone ignores X. When it cannot say (no answer, a
+  limit, an ended session), the world's answer stands: "X is blocked."
+- **After a lost connection** the block that waits is sent again, once the world has sent its list as it is
+  now. After a block without an answer, a longer list does not count for the next one: it can be the late
+  answer. Then only the name itself on the list counts.
+- **Nothing is called done, or not done, unless it is known.** With no answer the game says that the player
+  may not be blocked, or that the report may not have arrived.
+- **A report holds one line at most:** the one it was opened from. The window shows it before anything is
+  sent. For a private message it says that this one is sent along and no other, because private messages
+  are stored nowhere else. Words that the chat hides are sent as they were written, and the window says
+  that too. A report of a player in the world sends no line.
+- **Afterwards only "Report sent."** What becomes of it is for the person who reads it, so the game promises
+  nothing.
+- **A line has the menu only where the world names the account behind it.** The player's own lines, the
+  game's lines and trade requests have none. A tap on a private message still answers it.
+- **0.4 s** (`ASK.freshMs`, `src/input/fresh.ts`), the plaza's rule for double taps: a press counts for
+  nothing that soon after a window came up or its text changed, and after it closed the game behind it is
+  covered for as long. It is a rule for clicks, so it is the same for fingers, a mouse, keys and a
+  controller. Cancel has the focus in the question.
+- **The controller reaches chat lines** (View, then to the log) only when they have a menu. Lines scrolled
+  out of the log are passed over until the ring is in it, as they lie behind what stands there.
+- **The heartbeat** that shows the player to friends runs from the start of the hub session to its end. A
+  guest has none.

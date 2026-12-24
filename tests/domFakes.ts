@@ -19,6 +19,8 @@ export class FakeEl {
   /** Removed elements (and their children) are not. */
   isConnected = true;
   private readonly on = new Map<string, Fn[]>();
+  /** Listeners of the capture phase. `fire` runs them like the others. */
+  private readonly capturing = new Set<Fn>();
   [key: string]: unknown;
 
   constructor(readonly tag: string) {}
@@ -65,8 +67,9 @@ export class FakeEl {
   setAttribute(name: string, value: string): void {
     this[name] = value;
   }
-  addEventListener(type: string, fn: Fn): void {
+  addEventListener(type: string, fn: Fn, opts?: boolean | { capture?: boolean }): void {
     this.on.set(type, [...(this.on.get(type) ?? []), fn]);
+    if (opts === true || (typeof opts === 'object' && opts.capture)) this.capturing.add(fn);
   }
   removeEventListener(type: string, fn: Fn): void {
     this.on.set(
@@ -78,15 +81,26 @@ export class FakeEl {
     const event = { type, target: this, preventDefault() {}, stopPropagation() {}, ...e };
     for (const fn of this.on.get(type) ?? []) fn(event);
   }
-  /** Bubbles through the parents; false when a listener prevented the default. */
+  /**
+   * Down through the parents' capture listeners and up again, until one calls
+   * `stopImmediatePropagation`; false when a listener prevented the default.
+   */
   dispatchEvent(e: { type: string; [key: string]: unknown }): boolean {
     let prevented = false;
-    const event = Object.assign(e, { target: this, preventDefault: () => (prevented = true) });
-    const bubble = (at: FakeEl): void => {
-      for (const fn of at.on.get(e.type) ?? []) fn(event);
-      if (at.parent) bubble(at.parent);
+    let stopped = false;
+    const event = Object.assign(e, {
+      target: this,
+      preventDefault: () => (prevented = true),
+      stopImmediatePropagation: () => (stopped = true),
+    });
+    const path: FakeEl[] = [this];
+    for (let at = this.parent; at; at = at.parent) path.push(at);
+    const visit = (at: FakeEl, capture: boolean): void => {
+      for (const fn of at.on.get(e.type) ?? [])
+        if (!stopped && at.capturing.has(fn) === capture) fn(event);
     };
-    bubble(this);
+    for (const at of [...path].reverse()) visit(at, true);
+    for (const at of path) visit(at, false);
     return !prevented;
   }
   focus(): void {

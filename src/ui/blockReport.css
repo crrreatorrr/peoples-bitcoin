@@ -1,0 +1,84 @@
+/* The question before a block, and the report window (blockReport.ts). The game stays in sight. */
+.world-select.ask-window {
+  background: rgba(18, 15, 10, 0.6);
+}
+.world-select.tap-shield {
+  background: none;
+}
+.world-select.ask-window .panel {
+  width: min(440px, 100%);
+}
+.ask-window h2 {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ask-window .ask-text {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: #fff;
+}
+.ask-window .ask-line {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  font-size: 18px;
+  color: #0a2a8a;
+  background: var(--parchment);
+  border: 1px solid var(--edge-dark);
+  overflow-wrap: anywhere;
+}
+.ask-window .ask-line.private {
+  color: #7a1f6b;
+}
+.ask-window .ask-reasons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ask-window .ask-reasons button {
+  min-height: 36px;
+}
+.world-select.ask-window .ask-reasons button[aria-pressed='true'] {
+  color: #120f0a;
+  background: #ffd27a;
+}
+.ask-window .status {
+  flex: none;
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+.ask-window .actions {
+  flex: none;
+}
+.ask-window .actions button {
+  flex: 1;
+  min-height: 36px;
+}
+/* On a phone every reason must be in sight next to the line, or nobody knows of the last ones. */
+html.phone .ask-window .ask-text,
+html.phone .ask-window .ask-line,
+html.phone .ask-window .ask-reasons button,
+html.phone .ask-window .status {
+  font-size: 16px;
+}
+/* On its side it is short but wide: the line on the left, the reasons on the right. */
+html.phone-side .world-select.ask-window .panel {
+  width: min(600px, 100%);
+}
+html.phone-side .ask-window .menu-scroll {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  align-items: start;
+  gap: 10px;
+}
+html.phone-side .ask-window .ask-reasons {
+  gap: 4px;
+}
+html.phone-side .ask-window .ask-reasons button {
+  padding: 0 2px;
+}
+html.phone-side .ask-window .status {
+  margin-top: 2px;
+}
+html.phone-side .ask-window .status:empty {
+  display: none;
+}

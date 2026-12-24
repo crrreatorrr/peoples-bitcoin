@@ -16,6 +16,7 @@ import { chooseOnline, type MainMenuOptions, type OnlineSession } from '../src/g
 import { joinRefusal } from '../src/game/partyArrival';
 import { HUB_GAME_ID, HubBridge } from '../src/hub/bridge';
 import { PartyTrips } from '../src/hub/party';
+import { HubSocial } from '../src/hub/social';
 import { OP } from '../src/net/protocol';
 import { SIM_VERSION } from '../src/net/simVersion';
 import type { WorldInfo } from '../src/net/transport';
@@ -70,21 +71,31 @@ interface Loaded {
   page: MockPage;
   visit: HubVisitStart['kind'];
   bridge: HubBridge;
+  social: HubSocial;
   party: PartyTrips;
   session: OnlineSession | null | undefined;
 }
 
 /** The game loads on `page`, in the order of boot() in src/main.ts. */
-async function load(hub: MockHub, page: MockPage, menu: Partial<MainMenuOptions> = {}, mute = '') {
+async function load(
+  hub: MockHub,
+  page: MockPage,
+  menu: Partial<MainMenuOptions> = {},
+  mute = '',
+  unread = false,
+) {
   const visit = beginHubVisit(HUB_GAME_ID, { hubUrl: 'https://hub.test/', ...page.visit }).kind;
   const bridge = new HubBridge(createHubSdk(page.env));
   const { rpc } = bridge.sdk;
   // A call to `mute` gets no answer for as long as the test runs.
   bridge.sdk.rpc = (id, body) => (id === mute ? new Promise(() => {}) : rpc!(id, body));
-  const party = new PartyTrips(bridge, visit, page.env.session as Storage);
+  // `init` could not read what the hub has.
+  if (unread) bridge.sdk.supports = () => false;
+  const social = new HubSocial(bridge);
+  const party = new PartyTrips(bridge, social, visit, page.env.session as Storage);
   socket.open = () =>
     bridge.accountId() ? hub.realtime.connect({ userId: bridge.accountId()! }) : null;
-  const loaded: Loaded = { hub, page, visit, bridge, party, session: undefined };
+  const loaded: Loaded = { hub, page, visit, bridge, social, party, session: undefined };
   const actions = { show: false, settings() {}, hub() {}, controls() {}, party, ...menu };
   void chooseOnline(content(), bridge, () => Date.now(), actions).then(
     (session) => (loaded.session = session),
@@ -104,7 +115,7 @@ const press = (text: string) => {
     .all()
     .find((el) => el.tag === 'button' && el.textContent === text && !el.hidden && !el.disabled);
   if (!button) throw new Error(`no button "${text}"`);
-  button.fire('click');
+  button.dispatchEvent({ type: 'click' });
 };
 
 /** An empty page: what a load starts with. */
@@ -263,6 +274,7 @@ describe('playing without the party', () => {
     await pass();
     expect(waiting()).toBeUndefined();
     expect(status()).toBe('');
+    expect(screen('tap-shield')).toBeDefined(); // the second half of a double tap lands there
     hub.advance(11_000);
     await pass(40_000);
     expect(worlds.inside.size).toBe(0);
@@ -304,14 +316,13 @@ describe('playing without the party', () => {
     const { hub, page } = await arrive();
     const { party } = await load(hub, page, { show: true });
     party.goOwnWay();
-    expect(
-      new PartyTrips(new HubBridge(createHubSdk(page.env)), 'resume', page.env.session as Storage)
-        .ownWay,
-    ).toBe(true);
-    expect(
-      new PartyTrips(new HubBridge(createHubSdk(page.env)), 'portal', page.env.session as Storage)
-        .ownWay,
-    ).toBe(false);
+    const next = (visit: HubVisitStart['kind']) => {
+      const bridge = new HubBridge(createHubSdk(page.env));
+      const store = page.env.session as Storage;
+      return new PartyTrips(bridge, new HubSocial(bridge), visit, store);
+    };
+    expect(next('resume').ownWay).toBe(true);
+    expect(next('portal').ownWay).toBe(false);
   });
 
   it('shows world select to a player who asked for the main menu, also after a reload', async () => {
@@ -418,13 +429,35 @@ describe('friends in the plaza', () => {
     const friends = await hub.plaza('friend').social.friends.list();
     expect(friends).toMatchObject([{ place: { where: 'game', game: HUB_GAME_ID } }]);
   });
+
+  it('one client serves friends, blocks and the party, so there is one heartbeat', async () => {
+    const { hub, page } = await arrive();
+    const { social, party } = await load(hub, page);
+    expect(party.social).not.toBeNull();
+    expect(party.social).toBe(social.client);
+    const beats = () => hub.calls('social.beat').length;
+    const before = beats();
+    await pass(90_000);
+    expect(beats()).toBe(before + 2);
+  });
+
+  it('see a player whom a trip led here, also when the page could not read what the hub has', async () => {
+    const { hub, page } = await arrive();
+    const { session, social } = await load(hub, page, {}, '', true);
+    expect(session?.world).toBe(7);
+    expect(social.on).toBe(true);
+    const before = hub.calls('social.beat').length;
+    await pass(90_000);
+    expect(hub.calls('social.beat').length).toBe(before + 2);
+  });
 });
 
 describe('the wiring in main.ts', () => {
   const main = new TextDecoder().decode(readFileSync('src/main.ts'));
 
   it('knows a party only where the page can have a hub session', () => {
-    expect(main).toMatch(/const party = account \? new PartyTrips\(/);
+    expect(main).toMatch(/const social = account \? new HubSocial\(bridge\) : null;/);
+    expect(main).toMatch(/const party = social \? new PartyTrips\(bridge, social, /);
     expect(main).toMatch(/^ {4}party,$/m);
   });
 
@@ -442,6 +475,11 @@ describe('the wiring in main.ts', () => {
     expect(kick).toMatch(
       /back:\s+session\?\.withParty && bridge\.sessionState\(\)\.status === 'live'\s+\? \(\) => location\.reload\(\)/,
     );
+  });
+
+  it('keeps the card away from a question or a report window over the world', () => {
+    const busy = main.slice(main.indexOf('const busyForParty = () =>'));
+    expect(busy.slice(0, busy.indexOf(';'))).toMatch(/^ {4}overlays\.isOpen \|\|$/m);
   });
 
   it('draws the card with every frame, also behind the game menu', () => {
