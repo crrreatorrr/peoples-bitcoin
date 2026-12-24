@@ -43,9 +43,9 @@ export class OnlineDriver implements GameDriver {
   readonly kicked = new Listeners<[string]>();
   /** Fires when WELCOME arrives (join waits on this instead of polling). */
   readonly welcomed = new Listeners<[]>();
+  /** A picture of the world came, with its tick. `replica.tick`, the one on screen, comes later. */
+  readonly pictured = new Listeners<[number]>();
   welcome: Welcome | null = null;
-  /** The newest world tick received. `replica.tick`, the one on screen, comes a little later. */
-  latestTick = 0;
   /** Round trip in ms, from PING/PONG. */
   rtt: number | null = null;
   private pending: Intent[] = [];
@@ -146,7 +146,6 @@ export class OnlineDriver implements GameDriver {
     switch (op) {
       case OP.WELCOME:
         this.welcome = body as Welcome;
-        this.latestTick = this.welcome.tick;
         this.replica.setSelf(this.welcome.you);
         if (this.welcome.hub) this.applyHub(this.welcome.hub);
         this.welcomed.emit();
@@ -154,13 +153,13 @@ export class OnlineDriver implements GameDriver {
         return;
       case OP.SNAPSHOT: {
         const snap = body as Snapshot & { ev?: SimEvent[] };
-        this.latestTick = snap.tick;
+        this.pictured.emit(snap.tick);
         this.playout.push(snap.tick, { kind: 'snapshot', body: snap }, this.clock());
         return;
       }
       case OP.DELTA: {
         const delta = body as Delta;
-        this.latestTick = delta.tick;
+        this.pictured.emit(delta.tick);
         this.playout.push(delta.tick, { kind: 'delta', body: delta }, this.clock());
         return;
       }

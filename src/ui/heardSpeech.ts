@@ -10,11 +10,11 @@
 import { CHAT, NET } from '../config/balance';
 import type { ChatOut } from '../net/protocol';
 
-/** `tick`: the newest picture that had arrived when the line came. */
+/** `tick`: the one before the first picture that came after the line; null until that one comes. */
 interface Heard {
   id: string;
   text: string;
-  tick: number;
+  tick: number | null;
 }
 
 /** The picture on screen may be this many ticks behind the newest one (net/playout.ts). */
@@ -23,12 +23,15 @@ const KEEP_TICKS = CHAT.overheadTicks + NET.snapAfterTicks;
 export class HeardSpeech {
   private lines: Heard[] = [];
 
-  /** A chat line came, after the picture of `tick` and before the next one. */
-  hear(line: ChatOut, tick: number): void {
-    if (line.ch !== 'public') return;
-    // Forgetting here and not when drawing: a hidden tab draws nothing and still gets chat.
-    this.lines = this.lines.filter((l) => tick - l.tick < KEEP_TICKS);
-    this.lines.push({ id: line.id, text: line.text, tick });
+  /** A chat line came. */
+  hear(line: ChatOut): void {
+    if (line.ch === 'public') this.lines.push({ id: line.id, text: line.text, tick: null });
+  }
+
+  /** The picture of `tick` came. It is drawn later, or never in a hidden tab. */
+  picture(tick: number): void {
+    for (const l of this.lines) l.tick ??= tick - 1;
+    this.lines = this.lines.filter((l) => tick - l.tick! < KEEP_TICKS);
   }
 
   /** What to show over player `id`, whose words in the picture of `tick` are `words`. */
@@ -37,6 +40,7 @@ export class HeardSpeech {
       (l) =>
         l.id === id &&
         l.text === words &&
+        l.tick !== null &&
         // From the next picture until the server takes the words down (untilTick in server/chat.ts).
         tick > l.tick &&
         tick < l.tick + CHAT.overheadTicks,

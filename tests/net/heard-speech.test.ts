@@ -19,11 +19,13 @@ function world(join = true) {
   w.join('bob', 'Bob');
   const messages = new Listeners<[number, string]>();
   const rejoins = new Listeners<[]>();
+  /** What my slow connection has not brought to the world yet; null: it brings all at once. */
+  let late: [number, unknown][] | null = null;
   const transport: Transport = {
     kind: 'loopback',
     listWorlds: () => Promise.resolve([]),
     join: () => Promise.resolve(),
-    send: (op, body) => w.send('me', op, body),
+    send: (op, body) => void (late ? late.push([op, body]) : w.send('me', op, body)),
     onMessage: (cb) => messages.add(cb),
     onClose: () => () => undefined,
     onRejoin: (cb) => rejoins.add(cb),
@@ -32,7 +34,8 @@ function world(join = true) {
   let now = 0;
   const driver = new OnlineDriver(content(), START_ZONE_ID, transport, () => now);
   const heard = new HeardSpeech();
-  driver.chat.add((c) => heard.hear(c, driver.latestTick));
+  driver.chat.add((c) => heard.hear(c));
+  driver.pictured.add((tick) => heard.picture(tick));
 
   /** One entry per picture drawn: what the world put over a head, and what the page shows. */
   const run = (ticks: number, draw = true) => {
@@ -83,6 +86,17 @@ function world(join = true) {
       w.join('me', 'Mia', false);
       rejoins.emit();
     },
+    /** My HELLO takes this many ticks to arrive, and `meanwhile` happens one tick before it does. */
+    slowly: (ticks: number, connect: () => void, meanwhile: () => void) => {
+      late = [];
+      connect();
+      run(ticks - 1);
+      meanwhile();
+      run(1);
+      const sent = late;
+      late = null;
+      for (const [op, body] of sent) w.send('me', op, body);
+    },
   };
   if (join) api.enter();
   return api;
@@ -96,7 +110,7 @@ describe("words over other players' heads", () => {
     expect(p.count(shown.ann)).toEqual([['hello there', AIR]]);
     expect(shown).toEqual(seen);
     // Right after a full snapshot too.
-    p.run(NET.keyframeEveryTicks - p.driver.latestTick);
+    p.run(NET.keyframeEveryTicks - p.driver.replica.tick);
     p.say('ann', 'still here');
     expect(p.count(p.run(AIR + 3).shown.ann)).toEqual([['still here', AIR]]);
   });
@@ -266,6 +280,22 @@ describe('words already in the air', () => {
     expect(p.count(p.run(AIR + 3).shown.ann)).toEqual([['wb', AIR]]);
   });
 
+  it('show to the end when the line came long after WELCOME, before the first picture', () => {
+    const p = world(false);
+    const hi = () => p.say('ann', 'hi, new one');
+    p.slowly(3, () => p.w.join('me', 'Mia', false), hi);
+    const joined = p.run(AIR + 3);
+    expect(p.count(joined.seen.ann)).toEqual([['hi, new one', AIR - 1]]);
+    expect(joined.shown.ann).toEqual(joined.seen.ann);
+    // And after a lost connection.
+    p.w.leave('me');
+    p.w.ticks(2);
+    p.slowly(3, p.comeBack, () => p.say('bob', 'there you are'));
+    const back = p.run(AIR + 3);
+    expect(p.count(back.seen.bob)).toEqual([['there you are', AIR - 1]]);
+    expect(back.shown.bob).toEqual(back.seen.bob);
+  });
+
   it('show when I look at a hidden tab again, and nothing piles up meanwhile', () => {
     const p = world();
     for (let i = 0; i < 40; i++) {
@@ -283,9 +313,11 @@ describe('words already in the air', () => {
 
   it('stay while the picture on screen is behind the newest one', () => {
     const heard = new HeardSpeech();
-    heard.hear({ ch: 'public', from: 'Ann', id: 'p:ann', text: 'gm' }, 100);
+    heard.hear({ ch: 'public', from: 'Ann', id: 'p:ann', text: 'gm' });
     const newest = 100 + AIR + NET.snapAfterTicks;
-    heard.hear({ ch: 'public', from: 'Bob', id: 'p:bob', text: 'gm' }, newest);
+    for (let tick = 101; tick <= newest; tick++) heard.picture(tick);
+    // The same words in the picture before the line are not the ones it was about.
+    expect(heard.above('p:ann', 'gm', 100)).toBeNull();
     expect(heard.above('p:ann', 'gm', newest - NET.snapAfterTicks)).toBe('gm');
   });
 });
@@ -293,8 +325,9 @@ describe('words already in the air', () => {
 describe('wiring in main.ts', () => {
   const main = new TextDecoder().decode(readFileSync('src/main.ts'));
 
-  it('every line is noted and every nameplate asks', () => {
-    expect(main).toMatch(/online\.chat\.add\(.*heard\.hear\(c, online\.latestTick\)\)/);
+  it('every line and every picture is noted, and every nameplate asks', () => {
+    expect(main).toMatch(/online\.chat\.add\(.*heard\.hear\(c\)\)/);
+    expect(main).toMatch(/online\.pictured\.add\(.*heard\.picture\(tick\)\)/);
     expect(main).toMatch(/say: heard\.above\(o\.id, o\.overhead, online\.replica\.tick\)/);
   });
 });

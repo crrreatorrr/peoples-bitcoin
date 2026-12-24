@@ -682,7 +682,8 @@ async function boot(): Promise<void> {
       myName,
     );
     online.chat.add((c: ChatOut) => showChat(chat, c, myName));
-    online.chat.add((c: ChatOut) => heard.hear(c, online.latestTick));
+    online.chat.add((c: ChatOut) => heard.hear(c));
+    online.pictured.add((tick) => heard.picture(tick));
     online.chat.add((c: ChatOut) => audio.chat(c, online.replica.selfId));
     online.social.add((s) => {
       friendNames = s.friends.map((f) => f.name);
