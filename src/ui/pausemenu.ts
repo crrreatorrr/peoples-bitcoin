@@ -18,6 +18,7 @@ export class PauseMenu implements Overlay {
   private page: 'menu' | 'destinations' | 'confirm' = 'menu';
   private release: (() => void) | null = null;
   private leave: (() => void) | null = null;
+  private warning = '';
 
   constructor(private readonly deps: PauseMenuDeps) {
     this.root.classList.add('pause-menu');
@@ -43,10 +44,12 @@ export class PauseMenu implements Overlay {
     this.deps.closed?.();
   }
 
-  leaveVia(run: () => void): void {
-    if (!this.deps.leaveWarning) return run();
+  /** Runs `run` at once, or after the player agrees when leaving would lose something. */
+  leaveVia(run: () => void, warning = this.deps.leaveWarning): void {
+    if (!warning) return run();
     this.open();
     this.leave = run;
+    this.warning = warning;
     uiSound('ui.warning');
     this.show('confirm');
   }
@@ -102,7 +105,7 @@ export class PauseMenu implements Overlay {
           brassButton('Leave', () => this.leave?.(), 'leave', 'ui.confirm'),
         ],
         [],
-        this.deps.leaveWarning ?? '',
+        this.warning,
       );
     }
     if (this.isOpen) this.desk.strips.querySelector('button')?.focus({ preventScroll: true });

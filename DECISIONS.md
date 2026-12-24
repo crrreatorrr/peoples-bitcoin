@@ -1256,8 +1256,8 @@ Controller settings and Full screen next to what the menu already had.
   type) into `relics`, de-duplicated. This game's content decides what an id unlocks, so an id
   with no relic Sproto unlocks nothing, and a Relic from a newer hub works without waiting for
   the next re-vendor.
-- **`granted_items` is not shown.** The client reports no events, and the game has no cosmetics
-  (owner revision 2026-10-28), so nothing reads the pets an event grants. The server's
+- **`granted_items` is not shown.** The client reports no events, so it never gets that answer; it
+  tells of The Gavel by reading what the account owns ("One hub account" below). The server's
   `reportEvent` goes through the hub shell's `HostIO`, not the SDK; it already adds any string
   `granted` id, so it needed no change.
 - **Root entry only.** The new sub-path entries (`/core`, `/feedback`, ...) are vendored but
@@ -1774,3 +1774,98 @@ part of this.
   the page can't tell why.
 - **The server still sends the words** to everyone in view. Leaving them out there would change the sim
   version.
+
+## One hub account: signing in from the game (2026-12-23)
+
+Needs hub-sdk 0.17.0, which is not vendored yet. `src/hub/sdkNext.ts` checks for every new member, so
+with 0.16.1 no button and no item message shows, and the words are the ones of before.
+
+- **No import (owner decided).** Online characters live on the world server, and an offline save can be
+  edited, so signing in moves nothing. The first time an account signs in from the game on a device with
+  an offline save, the main menu says once: "Your offline game stays on this device. Your online
+  character has its own progress." It is not said to a player who came from the plaza, nor to a guest
+  who made an account: a guest keeps the player id, and with it the character. The hub's contract has
+  "starts fresh" there, which is wrong for an account that played on another computer: this page cannot
+  tell, and that player must not think the character is gone.
+- **Where Sign in is:** the main menu, the Settings tab, the disconnect screen and, for a player who is
+  not signed in or whose session is over, the Hub items window. A guest sees Create account. The game
+  menu's plaques are unchanged, and the test world (`?net=loopback`) offers no sign-in.
+- **Leaving to sign in:** every button calls `HubAccount.signIn()`, which knows the game under way.
+  Offline the game is saved first, and only one that cannot be saved asks. An online world keeps the
+  character, so it is simply left. In the main menu there is nothing to save.
+- **Back from the sign-in page:** the browser can show the page again as it was left, without loading
+  it. It then loads again, because the SDK looks only at the start at how a visit began. So does every
+  page of an account that comes back this way: somebody else may have played in the tab since.
+- **A refusal of the world counts as the end of the session** (a join, the list of worlds, the
+  disconnect screen), also before the SDK knows: the text tells the player to sign in, so the button
+  must be there.
+- **`beginVisit` is the first line of `boot()`** (a test checks it). After a sign-in it puts back the
+  query and fragment the player left; anything that reads the address before it gets the hub's.
+- **A session that ends never stops play.** One line in the chat, and Sign in appears. The words are the
+  SDK's, chosen in `sessionEndedText` alone: an online character is always "saved", because the world
+  server keeps it even after a sign-out; practice after a sign-out is "on this device". A page loaded
+  after the sign-out (`atLoad`) has a third text, as what is played there belongs to no account. Practice
+  that this browser cannot save has the game's own words, because all of the SDK's say it is kept.
+- **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
+  ended sessions.
+- **An exchange keeps its key for as long as the SDK holds it.** The SDK sends some refused exchanges
+  again by itself at the next visit: with 0.16.1 every one that failed for a session that is over, too
+  many calls, maintenance, an HTTP error or no answer. Until then the game starts no second one under a
+  new key and does not say "No Tickets were exchanged." but that it is not confirmed. `exchangeWaits`
+  (`src/hub/sdkNext.ts`) asks 0.17.0 (`rewardWaits`, `details.queued`) and knows 0.16.1's rule.
+  `tests/online-exchange-sdk.test.ts` runs the vendored SDK, so it also watches the next one. With no
+  session at all the SDK answers `receiptId: 'noop'`; that counts as refused, not as an exchange.
+- **The key outlives the page** (`src/hub/openExchange.ts`). `peoples-bitcoin.openExchange@<playerId>`
+  holds the key and the amount from before an exchange is sent until it is decided. On the next visit the
+  SDK makes a waiting exchange while the page loads and tells nobody, so the game asks about it under the
+  old key as soon as the world knows the account, says in the chat how it ended, and starts nothing else
+  before that. A press in that visit asks about the old one first, also with the same amount. The hub
+  keeps the answer of every exchange it made, so asking takes nothing twice.
+- **"Never taken twice" is said only where the key was kept,** and only for "this browser": another one
+  does not know the key. Where the browser cannot keep it, the player reads to try again before leaving
+  the page.
+- **The exchange window after the end of a session** says so and offers no amount, as the hub takes no new
+  exchange. An exchange that is not confirmed keeps its button, because asking about it can still settle
+  it. That button also stays, with or without a session, when the wallet is below its amount: the exchange
+  may be what emptied it, so the wallet does not decide whether it may be asked about.
+- **The Gavel** (`src/hub/gavel.ts`): the world server reports The Way Out and the hub grants the item, as
+  before. The page looks at the inventory 2 s and 6 s after the quest and says it once the item is there.
+  `peoples-bitcoin.gavelNews@<playerId>` holds `waiting` until then and `said` after, so a late grant or a
+  closed page is made up for on the next visit. An account that already owns it when first seen reads
+  nothing. When the hub cannot list the items, only a quest finished right then counts as news.
+- **The page never earns.** `earnTickets`, `reportEvent` and `reportGoal` are called nowhere outside the
+  world server's code; a test scans for them.
+
+## Hub items window (2026-12-23)
+
+The hub's items are shared by all games (hub-sdk 0.17.0). This game shows them and wears none, so the
+no-cosmetics rule stands. The sim, the save and the protocol are not part of this.
+
+- **Named "Hub items",** because the game has items of its own. It opens from the main menu's rail and
+  from the Settings tab, and holds the offline game like Exchange settings does.
+- **Three groups:** what works in this game, what is earned in this game (both also when the player does
+  not have it yet, with how to get it), and everything else the player owns.
+- **The summons come from this game's own list** (`relic.hubItem` in `sprotos.json`): the hub's catalog
+  has no use for them. A summon that is owned but not built says "Does nothing in this game yet."
+- **Names and texts are the hub's.** An item, or a place, without a name there is left out: an id is
+  never shown. Only this game's own name comes from here, because the hub leaves out the name of an 18+
+  game.
+- **Relic looks from before shared items** have no use in the catalog, as each game keeps that choice
+  itself. The window names the game by the start of the id (`duel_`, `hpos_`, `nobu_`).
+- **18+ items are left out** unless the same answer says the account has agreed, as the hub's contracts
+  want of every items window (items-rewards §2.5, sign-in-import §6). The hub does not filter them in a
+  session of this game. The Gavel is one, so the window says that 18+ items are not listed, and that the
+  plaza asks: an item must not look lost.
+- **A retired item is shown to those who own it,** marked "Retired", and to nobody else. An item that is
+  not out yet is shown to nobody.
+- **The window asks again when a session begins or ends while it is open.** After an end by itself the
+  hub still gives the list: it stays, and the window tells the end in the words of `sessionEndedText`
+  and offers Sign in. After a sign-out the list goes, as it was that account's.
+- **The window never signs in by itself.** The SDK's `signIn` leaves the page at once, and an offline game
+  that is not saved would be gone. It offers Sign in only when `main.ts` gives it the page's own way,
+  which saves or asks first and does not exist in the test world.
+- **A read that failed is never an empty list.** That includes an empty catalog, and an account that owns
+  nothing, since everyone has the hub's starters. The last list stays, in memory and for that account only.
+- **Each row is a button** that opens its details, so a controller and the arrow keys can scroll the list.
+  In a `.menu-scroll` list the list's own rows come first (`nextInList`): a row scrolled out of sight
+  lies behind the controls below the list, and the nearest one used to win.

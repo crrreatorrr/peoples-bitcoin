@@ -7,12 +7,14 @@
 import { realtimeFromSdk } from '@metaverse/hub-sdk';
 import { uiSound } from '../audio/uiSound';
 import { AWAKENING, NET, START_ZONE_ID, TICK_MS } from '../config/balance';
+import { HubAccount, sessionEndedText, sessionIsOver } from '../hub/account';
 import type { HubBridge } from '../hub/bridge';
 import { HubTransport } from '../net/hubTransport';
 import { SIM_VERSION } from '../net/simVersion';
 import type { Transport } from '../net/transport';
 import type { Content } from '../sim/content';
 import type { StandardActions } from '../ui/menuOptions';
+import { choiceFromUrl } from '../ui/testworld';
 import { WorldSelect } from '../ui/worldselect';
 import { OnlineDriver } from './onlineDriver';
 
@@ -31,6 +33,11 @@ export interface OnlineSession {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The hub account of the page at `href`, or null in the test world: that has no account. */
+export function accountFor(bridge: HubBridge, href: string): HubAccount | null {
+  return choiceFromUrl(href) === null ? new HubAccount(bridge) : null;
+}
 
 /** The transport for this page, or null when there is no way online. */
 async function transportFor(content: Content, bridge: HubBridge): Promise<Transport | null> {
@@ -62,12 +69,12 @@ async function transportFor(content: Content, bridge: HubBridge): Promise<Transp
   return rt ? new HubTransport(rt) : null;
 }
 
-function joinMessage(code: string): string {
+function joinMessage(err: unknown): string {
+  const code = err instanceof Error ? err.message : String(err);
   if (code.includes('world_full')) return 'That world is full. Pick another.';
   if (code.includes('already_online'))
     return 'You are still logged in on another world. Try again in a moment.';
-  if (code.includes('not_game_session') || code.includes('no_session'))
-    return 'Your hub session has ended. Return to the hub and enter again.';
+  if (sessionIsOver(err)) return sessionEndedText('world');
   return `Could not join (${code}).`;
 }
 
@@ -128,6 +135,14 @@ export interface MainMenuOptions extends StandardActions {
   /** The player chose "Main menu": show it even offline or in the test world. */
   show: boolean;
   settings(): void;
+  /** What to say first, asked once the hub has answered (src/hub/account.ts). */
+  greeting?(): string | undefined;
+  /** Tells the main menu when the hub session ends while it is open. */
+  onEnded?(say: (text: string) => void): void;
+  /** Hears why a join or the list of worlds failed. */
+  refused?(err: unknown): void;
+  /** The Hub items window, where the SDK has shared items. */
+  hubItems?(): void;
 }
 
 /** World select until the player joins a world (or picks offline: null). */
@@ -142,7 +157,8 @@ export async function chooseOnline(
     // Standalone visitors enter the floor through the offline practice office.
     if (menu) {
       const select = new WorldSelect(null, SIM_VERSION, menu);
-      await select.choose();
+      menu.onEnded?.((text) => select.setStatus(text));
+      await select.choose(menu.greeting?.());
       select.close();
     }
     return null;
@@ -160,7 +176,8 @@ export async function chooseOnline(
     }
   }
   const select = new WorldSelect(() => transport.listWorlds(), SIM_VERSION, menu);
-  let message: string | undefined;
+  menu?.onEnded?.((text) => select.setStatus(text));
+  let message = menu?.greeting?.();
   for (;;) {
     const choice = await select.choose(message);
     if (choice.kind === 'offline') {
@@ -178,7 +195,8 @@ export async function chooseOnline(
       return { driver, world: choice.world.world };
     } catch (err) {
       uiSound('ui.error');
-      message = joinMessage(err instanceof Error ? err.message : String(err));
+      message = joinMessage(err);
+      menu?.refused?.(err);
     }
   }
 }

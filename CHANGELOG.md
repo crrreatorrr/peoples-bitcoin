@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased — One hub account: sign in from the game (2026-12-23)
+
+Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No sim change.
+
+- **Sign in** in the main menu, in Settings and on the disconnect screen goes to the hub and comes back
+  to the same page. Guests see **Create account**. Your offline game stays on this device, and the main
+  menu says so once. A game that cannot be saved asks before it is left.
+- When a hub session ends, the game says so in one line, says that your progress is saved, and lets you
+  play on. An open exchange window says it too and offers no new exchange.
+- An exchange the hub refused for now (session over, too many calls, maintenance) could be taken at the
+  next visit after the game had called it untaken, or be taken twice if you pressed again. The game now
+  says that it is not confirmed, and pressing again asks about the same exchange, also after the page was
+  loaded again. On your next visit the chat says how it ended. Also with 0.16.1.
+- An exchange that went through while its answer was lost can be asked about even when it took more
+  Tickets than you have left. Also with 0.16.1.
+- Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
+- In a world, the chat on a computer stays at its newest line from the start. It could stop a little
+  above it, and then showed no new line until you scrolled down. Also with 0.16.1.
+- On a phone, the amounts in the exchange window scroll inside it and are wide enough for a finger. With
+  many Tickets they used to run over the chat. Also with 0.16.1.
+
+## Unreleased — Hub items window (2026-12-23)
+
+- **Hub items**, on the main menu and in the Settings tab, lists what you own from the other games and
+  where each item works, what this game gives, and which one works here (the Champion Sproto summon).
+  It is to look at only: nothing is worn in this game. If the hub does not answer, your last list
+  stays. 18+ items such as The Gavel are listed once you have said in the plaza that you are 18 or
+  older; until then the window says that they are left out. Items that are no longer given stay in the
+  list of those who own them. When you are not signed in, or your session has ended, the window offers
+  Sign in. It appears once hub-sdk 0.17.0 is in; with
+  0.16.1 no menu shows it. No sim or save change.
+- With a controller or the arrow keys, Down now goes through all rows of a scrolling list (also in
+  Controller settings) before it leaves the list.
+
 ## Unreleased — The load test counts the bots that got in (2026-12-23)
 
 - `scripts/pb-bots.mjs` no longer counts a bot the world refused as "still connected". Its last line

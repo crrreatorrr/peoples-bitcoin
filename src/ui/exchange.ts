@@ -59,11 +59,13 @@ export class ExchangeWindow {
     pending: boolean,
     verseLeft: number | null,
     hub: boolean,
+    /** The hub session is over: said in place of what to choose. */
+    ended?: string,
   ): void {
     if (!open) this.closing = false;
     this.el.hidden = !open || this.closing;
     if (!open || this.el.hidden) return;
-    const key = `${wallet}|${amounts.join(',')}|${pending}|${verseLeft}|${hub}`;
+    const key = `${wallet}|${amounts.join(',')}|${pending}|${verseLeft}|${hub}|${ended}`;
     if (key === this.key) return;
     this.key = key;
     this.wallet.textContent = `Tickets: ${wallet.toLocaleString('en-US')}`;
@@ -76,8 +78,8 @@ export class ExchangeWindow {
       this.status.textContent = 'Exchange pending';
       return;
     }
-    const parts = ['Choose an amount.'];
-    if (verseLeft != null) parts.push(`Verse left today: ${verseLeft}`);
+    const parts = [ended ?? 'Choose an amount.'];
+    if (verseLeft != null && !ended) parts.push(`Verse left today: ${verseLeft}`);
     this.status.textContent = parts.join(' ');
     for (const amount of amounts) {
       const button = document.createElement('button');
@@ -89,6 +91,6 @@ export class ExchangeWindow {
       });
       this.amounts.append(button);
     }
-    if (amounts.length === 0) this.status.textContent = 'Not enough Tickets.';
+    if (amounts.length === 0 && !ended) this.status.textContent = 'Not enough Tickets.';
   }
 }

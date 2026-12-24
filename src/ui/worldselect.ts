@@ -1,10 +1,11 @@
 import { PRACTICE_NOTICE } from '../game/offlineShop';
 import { NET } from '../config/balance';
 import { GAME_TITLE, PARODY_NOTICE } from '../config/branding';
+import { sessionEndedText, sessionIsOver } from '../hub/account';
 import type { WorldInfo } from '../net/transport';
 import { containTab } from './overlay';
 import { brassButton } from './exchangeDesk';
-import { standardButtons, type StandardActions } from './menuOptions';
+import { HUB_ITEMS_LABEL, standardButtons, type StandardActions } from './menuOptions';
 
 const LAST_WORLD_KEY = 'peoples-bitcoin.lastWorld';
 
@@ -33,7 +34,11 @@ export function leastFull(worlds: WorldInfo[], sim: string): WorldInfo | null {
 }
 
 const PITS = 3;
-type FloorActions = StandardActions & { settings(): void };
+type FloorActions = StandardActions & {
+  settings(): void;
+  hubItems?(): void;
+  refused?(err: unknown): void;
+};
 
 /** Each group of three directory entries occupies the three pits painted on the exchange floor. */
 export class WorldSelect {
@@ -59,7 +64,7 @@ export class WorldSelect {
   constructor(
     private readonly list: (() => Promise<WorldInfo[]>) | null,
     private readonly sim: string,
-    menu?: FloorActions,
+    private readonly menu?: FloorActions,
   ) {
     this.root.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') containTab(this.root, e);
@@ -120,6 +125,7 @@ export class WorldSelect {
     if (list) rail.append(this.previous, this.page, this.next, this.quick, this.refreshButton);
     if (menu) {
       const standard = standardButtons('main', menu);
+      if (menu.hubItems) standard.unshift(brassButton(HUB_ITEMS_LABEL, menu.hubItems, 'hubItems'));
       this.utilities.push(...standard);
       rail.append(...standard);
     }
@@ -136,7 +142,7 @@ export class WorldSelect {
     const choice = new Promise<WorldChoice>((resolve) => (this.resolve = resolve));
     if (this.list) void this.refresh(message);
     else {
-      this.setStatus('Standalone play · Offline practice');
+      this.setStatus(message ?? 'Standalone play · Offline practice');
       this.paint();
     }
     this.root.focus({ preventScroll: true });
@@ -205,9 +211,11 @@ export class WorldSelect {
       this.worlds = [];
       this.selected = null;
       this.group = 0;
-      this.setStatus(
-        'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').',
-      );
+      const problem = sessionIsOver(err)
+        ? sessionEndedText('world')
+        : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').';
+      this.setStatus(message && message !== problem ? `${message} ${problem}` : problem);
+      this.menu?.refused?.(err);
     }
     this.loading = false;
     this.paint();

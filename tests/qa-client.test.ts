@@ -7,6 +7,7 @@ import { LocalDriver } from '../src/game/driver';
 import { OfflineShop } from '../src/game/offlineShop';
 import { OnlineExchange } from '../src/game/onlineExchange';
 import { HubBridge } from '../src/hub/bridge';
+import { OpenExchangeStore } from '../src/hub/openExchange';
 import { memoryIO } from '../src/net/loopbackTransport';
 import { watchContextLoss } from '../src/render/contextLoss';
 import { loadZoneModels } from '../src/render/zoneAssets';
@@ -110,6 +111,7 @@ describe('a lost exchange answer, then another amount (NET-14)', () => {
       bridge,
       (t) => said.push(t),
       () => undefined,
+      new OpenExchangeStore(bridge, null),
       () => `key-${++n}`,
     );
     return { ex, calls, said };

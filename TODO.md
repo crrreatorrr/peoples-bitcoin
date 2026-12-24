@@ -23,6 +23,9 @@
       (hpos10i_core, `summon_run_regen`), `pb_summon_nobu` (cones_tip, `summon_fetch`) and
       `pb_summon_duelist_sproto` (tinubu_crown, `summon_stun`). Add each as a `relic` Sproto in
       `sprotos.json` like `sp_champion`
+- [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
+- [ ] Look at the Hub items window on the live hub once hub-sdk 0.17.0 is vendored; until then no menu
+      shows it, and its tests against the mock hub skip themselves
 - [ ] More quests (DESIGN.md §12), and more to do in The World Out There beyond the ferry to Moonward
 - [ ] Moonward Academy: library and potions content (spellbooks, brewing) beyond decoration
 - [ ] Balance pass: XP rates, drop values, Terminal prices, enemy stats (all in data/balance.ts).
@@ -220,6 +223,18 @@ bring, and the death message says the pile is lost on reload.
       about 21,300 before, 11,900 now)
 - [ ] Attacking an enemy another player left 9 to 16 ticks ago may answer "Someone else is fighting
       that." (seen in the code only: `tickPlayerAttack` could call `provoke`)
+
+## One hub account (2026-12-23)
+
+- [ ] Vendor hub-sdk 0.17.0 once it is released (`VENDOR.md`, `tests/sdk-hash.test.ts`). Sign in, the
+      session messages and The Gavel message then show by themselves, and `tests/hub-account-sdk.test.ts`
+      starts to run, as do the mock hub's tests in `tests/hub-items.test.ts`. Replace the types in
+      `src/hub/sdkNext.ts` with the SDK's, use its `ITEM_TEXT` in the Hub items window, and adapt one test in
+      `tests/shop-prices.test.ts`: the SDK's mock no longer lets this game's page earn Tickets
+- [ ] Then try it by hand against a real hub: sign in from each menu, cancel, a guest who creates an
+      account, a session that ends in a world, and The Gavel on a real account; also on real phones
+- [ ] The hub must grant `pb_gavel` to players who finished The Way Out before it could: its catch-up is
+      on a hub branch. Without it they read nothing until they own the item
 
 ## With the next sim change (2026-12-23)
 

@@ -14,8 +14,12 @@ import {
   UI,
 } from './config/balance';
 import { hubVisitStarting } from '@metaverse/hub-sdk';
-import { HUB_GAME_ID, HubBridge } from './hub/bridge';
+import { sessionEndedText } from './hub/account';
+import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
+import { GavelNews } from './hub/gavel';
+import { OpenExchangeStore } from './hub/openExchange';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
+import { beginVisit } from './hub/sdkNext';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
@@ -90,7 +94,7 @@ import { LocalDriver, type GameDriver } from './game/driver';
 import { LowHpWatch } from './game/hudFeedback';
 import { PauseClock } from './game/pause';
 import { applyGodmode, browserStorage, godmodeEnabled } from './game/godmode';
-import { chooseOnline, type OnlineSession } from './game/online';
+import { accountFor, chooseOnline, type OnlineSession } from './game/online';
 import type { ChatOut } from './net/protocol';
 import type { RemoteActor } from './net/replica';
 import { FriendsPanel } from './ui/friends';
@@ -115,14 +119,17 @@ import { Minimap } from './ui/minimap';
 import { OverheadPool, OverheadText } from './ui/overhead';
 import { showCrashPanel } from './ui/crashpanel';
 import { ExchangeSettings } from './ui/exchangeDesk';
+import { hubItemsOpener } from './ui/hubItems';
 import { buildSettingsPanel, scheduleSoundHint } from './ui/settings';
 import { CoverWatch } from './ui/cover';
 import { PhoneScreen, worldCentre, type PhoneLayout } from './ui/phoneLayout';
 import { ControlsScreen } from './ui/controlsScreen';
 import { escapeLeavesFullscreen } from './ui/fullscreen';
 import {
+  type AccountButton,
   requestMainMenu,
   sessionStore,
+  type StandardActions,
   standardButtons,
   takeMainMenuRequest,
 } from './ui/menuOptions';
@@ -141,6 +148,7 @@ import { words } from './ui/touchWords';
 import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
+import './ui/hubItems.css';
 import './ui/phone.css';
 
 interface EntityInfo {
@@ -160,6 +168,8 @@ function $(selector: string): HTMLElement {
 }
 
 async function boot(): Promise<void> {
+  // First of all: after a sign-in this puts the query and fragment back that the player left.
+  const visit = beginVisit(HUB_GAME_ID, hubUrl());
   document.title = GAME_TITLE;
   const content = loadContent();
   const ctx: SimContext = { content, grids: buildGrids(content) };
@@ -227,6 +237,24 @@ async function boot(): Promise<void> {
     sound,
     bindings: openControls,
   });
+  // The test world runs in this page and has no account, so it offers no sign-in.
+  const account = accountFor(bridge, location.href);
+  account?.reloadOnReturn(window);
+  /** Sign in or Create account, the same in every menu. */
+  const accountButton: AccountButton | undefined = account
+    ? {
+        label: () => account.label(),
+        onChange: (listener) => account.onChange(listener),
+        run: () => account.signIn(),
+      }
+    : undefined;
+  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
+  const openHubItems = hubItemsOpener({
+    sdk: bridge.sdk,
+    overlays,
+    content,
+    signIn: accountButton?.run,
+  });
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -236,6 +264,11 @@ async function boot(): Promise<void> {
     settings: () => exchangeSettings.open('Exchange floor'),
     hub: () => bridge.exit('exit_to_hub'),
     controls: openControls,
+    account: accountButton,
+    greeting: () => account?.greeting(visit, browserStorage()),
+    onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
+    refused: (err) => account?.refused(err),
+    hubItems: openHubItems && (() => openHubItems()),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -301,6 +334,12 @@ async function boot(): Promise<void> {
     bridge,
   );
   if (!online && bridge.mode === 'hub') chat.add(PRACTICE_NOTICE, 'warning');
+  // Play goes on when the hub session ends: a line in the chat, never a question.
+  account?.onEnded((ended) => {
+    // Another tab that took this game over saves it.
+    const playing = online ? 'world' : frozen || persist() ? 'practice' : 'unsaved';
+    chat.add(sessionEndedText(playing, ended), 'warning');
+  });
   const openShopId = () =>
     state.player.interface?.kind === 'terminal' ? state.player.interface.shopId : TERMINAL_SHOP_ID;
 
@@ -567,6 +606,7 @@ async function boot(): Promise<void> {
         bridge,
         (text, kind) => chat.add(text, kind),
         () => online.refreshWallet(),
+        new OpenExchangeStore(bridge, browserStorage()),
       )
     : null;
   const exchange = new ExchangeWindow(
@@ -699,7 +739,12 @@ async function boot(): Promise<void> {
     });
     online.kicked.add((reason) => {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
-      showKick(reason, { hub: () => bridge.exit('exit_to_hub'), controls: openControls });
+      account?.refused(new Error(reason));
+      showKick(reason, {
+        hub: () => bridge.exit('exit_to_hub'),
+        controls: openControls,
+        account: accountButton,
+      });
     });
   }
   /** Right-click actions on another player. */
@@ -810,6 +855,9 @@ async function boot(): Promise<void> {
                 ),
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
+              account: accountButton,
+              hubItems:
+                openHubItems && (() => openHubItems(online ? undefined : () => pauseClock.hold())),
               graphics,
               restoreSave: oldSave
                 ? () => {
@@ -890,6 +938,13 @@ async function boot(): Promise<void> {
     hub: () => leaveFor('hub'),
     controls: openControls,
   });
+  if (account)
+    account.playing = {
+      leaveWorld: online && (() => online.dispose()),
+      takenOver: () => frozen,
+      save: persist,
+      ask: (run, question) => pauseMenu.leaveVia(run, question),
+    };
   const menuOrb = document.createElement('button');
   menuOrb.className = 'orb orb-menu';
   menuOrb.title = 'Menu (Esc)';
@@ -1203,6 +1258,12 @@ async function boot(): Promise<void> {
   // Breadcrumbs for feedback notes: the last few things that happened, kept by the SDK.
   const questSeen = new Map<string, number>();
   newQuestSteps(questSeen, state.player.quests, true);
+  // The Gavel, which the hub grants for The Way Out in an online world (hub/gavel.ts).
+  const gavel =
+    online && account
+      ? new GavelNews(bridge, browserStorage(), (text) => chat.add(text, 'game'))
+      : null;
+  online?.welcomed.add(() => gavel?.reconnected());
   let crumbInterface: string | null = state.player.interface?.kind ?? null;
   const crumbTick = () => {
     for (const step of newQuestSteps(questSeen, state.player.quests)) crumb('quest_step', step);
@@ -1361,6 +1422,7 @@ async function boot(): Promise<void> {
     if (!online && events.some((e) => e.type === 'autosave' || e.type === 'zoneChanged'))
       hub.checkpoint();
     crumbTick();
+    gavel?.tick(state.player.quests);
     if (xpThisTick.size > 0) {
       hud.xpDrop([...xpThisTick].map(([id, amount]) => ({ icon: glyph(`skill_${id}`), amount })));
     }
@@ -1530,6 +1592,7 @@ async function boot(): Promise<void> {
       p.currencies.tickets,
       hub.shopStatus(),
     );
+    void onlineExchange?.resume();
     exchange.update(
       p.interface?.kind === 'exchange',
       p.currencies.tickets,
@@ -1537,6 +1600,7 @@ async function boot(): Promise<void> {
       onlineExchange ? onlineExchange.isPending() : p.ledger.exchange !== null,
       state.hubSession.verseCapLeft,
       onlineExchange ? onlineExchange.available() : false,
+      onlineExchange?.ended(),
     );
     const build = buildState(content, ctx, state);
     buildWindow.update(build.name, build.choices);
@@ -1728,16 +1792,15 @@ const KICK_TEXT: Record<string, string> = {
   already_online: 'You logged in on another world.',
   world_full: 'That world is full.',
   shutdown: 'The world is restarting.',
-  session_expired: 'Your hub session has ended. Return to the hub and enter again.',
   connection_lost: 'The connection to the world was lost.',
   load_failed: 'Your character could not be loaded, so it was left as it is. Try again later.',
 };
 
 /**
- * The world is gone: say why, and offer the main menu (world select), the hub, Controller
- * settings and Full screen.
+ * The world is gone: say why, and offer signing in (when that helps), the main menu (world
+ * select), the hub, Controller settings and Full screen.
  */
-function showKick(reason: string, menu: { hub(): void; controls(): void }): void {
+function showKick(reason: string, menu: StandardActions): void {
   const box = document.createElement('div');
   box.className = 'world-select menu-screen kicked';
   const panel = document.createElement('div');
@@ -1745,7 +1808,11 @@ function showKick(reason: string, menu: { hub(): void; controls(): void }): void
   box.role = 'alertdialog';
   box.ariaModal = 'true';
   const text = document.createElement('p');
-  text.textContent = KICK_TEXT[reason] ?? `Disconnected (${reason}).`;
+  // The world can notice the end of the session before the SDK does.
+  const ended = reason === 'session_expired';
+  text.textContent = ended
+    ? sessionEndedText('world')
+    : (KICK_TEXT[reason] ?? `Disconnected (${reason}).`);
   const options = document.createElement('div');
   options.className = 'menu-options';
   // Reloading returns to world select, the main menu.

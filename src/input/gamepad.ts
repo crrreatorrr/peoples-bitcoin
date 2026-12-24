@@ -25,7 +25,7 @@ import {
   keyNav,
   menuDirection,
   nearestBox,
-  nextFocus,
+  nextInList,
   PadTracker,
   RepeatTimer,
   type Box,
@@ -512,7 +512,9 @@ export class GamepadInput {
   private move(scope: Scope, dir: Dir): void {
     const list = this.candidates(scope);
     const from = this.focused ? list.indexOf(this.focused) : -1;
-    const to = nextFocus(list.map(boxOf), from, dir);
+    const rows = this.focused?.closest('.menu-scroll');
+    const inList = list.map((el) => rows?.contains(el) === true);
+    const to = nextInList(list.map(boxOf), inList, from, dir);
     if (to >= 0) this.setFocus(list[to]);
   }
 
