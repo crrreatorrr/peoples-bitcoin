@@ -48,7 +48,14 @@ describe('on the real SDK and its mock hub', () => {
       await vi.advanceTimersByTimeAsync(0);
       block.stop();
     };
-    return { bridge, social, said, report, blockBob };
+    /** The world puts Bob on its list, and says nothing about a block. */
+    const listBob = async () => {
+      block.listed([]);
+      block.block(BOB);
+      block.listed(['Bob']);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { bridge, social, said, report, blockBob, listBob };
   }
 
   const seenBy = async (friend: string) =>
@@ -107,6 +114,21 @@ describe('on the real SDK and its mock hub', () => {
     ]);
     expect(await hub.plaza('visitor').social.friends.list()).toMatchObject([
       { userId: 'bob', state: 3 },
+    ]);
+  });
+
+  it('says "in every game" after the answer of the world only when the hub has the block', async () => {
+    const { said, listBob } = await load();
+    hub.fail('friends.block', { error: 'unsupported' }); // switched off while the page is open
+    await listBob();
+    const blocks = async () =>
+      (await hub.plaza().social.friends.list()).filter((f) => f.state === 3);
+    expect(await blocks()).toEqual([]);
+    await listBob();
+    expect(await blocks()).toMatchObject([{ userId: 'bob' }]);
+    expect(said).toEqual([
+      'You ignore Bob in this game. Bob may not be blocked in the others. This is switched off right now.',
+      'Bob is blocked in every game.',
     ]);
   });
 
