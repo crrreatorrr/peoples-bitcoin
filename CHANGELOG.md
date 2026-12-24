@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Load bots stay off the live server (2026-12-23)
+
+- `scripts/pb-bots.mjs` runs without a question only against this computer. Any other address stops it
+  before the first request unless `TEST_SERVER=<host>` repeats the exact host, which is for a temporary
+  test server only: bots are guest accounts that stay in the database for good. handoff.md no longer
+  suggests the VPS. No sim change.
+
 ## Unreleased — Release builds no longer hold the practice server key (2026-12-23)
 
 - A build given `VITE_NAKAMA_SERVER_KEY` no longer contains Nakama's stock `defaultkey`, which the
