@@ -127,6 +127,7 @@ describe('an exchange the SDK may send again by itself', () => {
     ['maintenance', new HubSdkError('maintenance', 'x')],
     ['HTTP 503', new HubSdkError('rpc_failed', 'x', 503)],
     ['HTTP 500 with a code of its own', new HubSdkError('internal', 'x', 500)],
+    ['HTTP 404 from a hub that is being replaced', new HubSdkError('not_found', 'x', 404)],
     ['no answer in time', new HubSdkError('timeout', 'x')],
     ['a lost connection', new TypeError('Failed to fetch')],
   ])('is made once when the player presses again, after %s', async (_, refusal) => {

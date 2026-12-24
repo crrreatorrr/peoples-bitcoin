@@ -169,6 +169,18 @@ describe('online exchange', () => {
       expect(t.said.join()).not.toMatch(/You exchange/);
       expect(t.said.at(-1)).toMatch(/^No Tickets were exchanged/);
     });
+
+    it('still waits for an earlier try when a later one was not even sent', async () => {
+      const t = setup(async () => {
+        if (t.calls.length === 1) throw new HubSdkError('timeout', 'lost');
+        return { verse: 0, balance: 0, receiptId: 'noop' };
+      });
+      await t.ex.request(10);
+      await t.ex.request(10);
+      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\. It may still/);
+      await t.ex.request(50);
+      expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1', 'key-1']);
+    });
   });
 
   it('is unavailable without a live hub session', async () => {
