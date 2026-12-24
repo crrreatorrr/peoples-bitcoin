@@ -24,8 +24,7 @@
       `pb_summon_duelist_sproto` (tinubu_crown, `summon_stun`). Add each as a `relic` Sproto in
       `sprotos.json` like `sp_champion`
 - [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
-- [ ] Look at the Hub items window on the live hub once hub-sdk 0.17.0 is vendored; until then no menu
-      shows it, and its tests against the mock hub skip themselves
+- [ ] Look at the Hub items window on the live hub
 - [x] Block and Report on players and their chat lines, and the player's friends in the plaza see them here
       (2026-12-24; shows once hub-sdk 0.17.0 is vendored and the hub has friends switched on)
 - [ ] **Before players see the Report button, a person has to** (it comes with Block, by the same switch):
@@ -235,12 +234,7 @@ bring, and the death message says the pile is lost on reload.
 
 ## One hub account (2026-12-23)
 
-- [ ] Vendor hub-sdk 0.17.0 once it is released (`VENDOR.md`, `tests/sdk-hash.test.ts`). Sign in, the
-      session messages and The Gavel message then show by themselves, and `tests/hub-account-sdk.test.ts`
-      starts to run, as do the mock hub's tests in `tests/hub-items.test.ts`. Replace the types in
-      `src/hub/sdkNext.ts` with the SDK's, use its `ITEM_TEXT` in the Hub items window, and adapt one test in
-      `tests/shop-prices.test.ts`: the SDK's mock no longer lets this game's page earn Tickets
-- [ ] Then try it by hand against a real hub: sign in from each menu, cancel, a guest who creates an
+- [ ] Try it by hand against a real hub: sign in from each menu, cancel, a guest who creates an
       account, a session that ends in a world, and The Gavel on a real account; also on real phones
 - [ ] The hub must grant `pb_gavel` to players who finished The Way Out before it could: its catch-up is
       on a hub branch. Without it they read nothing until they own the item

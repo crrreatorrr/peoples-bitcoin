@@ -20,7 +20,7 @@ world, players have Ignore as before. No sim change.
 
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
-Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No sim change.
+Comes with hub-sdk 0.17.0. No sim change.
 
 - **Sign in** in the main menu, in Settings and on the disconnect screen goes to the hub and comes back
   to the same page. Guests see **Create account**. Your offline game stays on this device, and the main
@@ -30,14 +30,18 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
 - An exchange the hub refused for now (session over, too many calls, maintenance) could be taken at the
   next visit after the game had called it untaken, or be taken twice if you pressed again. The game now
   says that it is not confirmed, and pressing again asks about the same exchange, also after the page was
-  loaded again. On your next visit the chat says how it ended. Also with 0.16.1.
+  loaded again. On your next visit the chat says how it ended.
 - An exchange that went through while its answer was lost can be asked about even when it took more
-  Tickets than you have left. Also with 0.16.1.
+  Tickets than you have left. The exchange window names it and says which amount asks about it.
+- When an exchange is what finds the session over, the chat says so once and ends with what became of
+  the exchange, so a phone's closed chat shows that line.
 - Finishing The Way Out online tells you when The Gavel is yours. It can be used in other games.
+- On a phone, a tap on the world that closes the chat no longer opens it again when the closed strip comes
+  to lie under the finger.
 - In a world, the chat on a computer stays at its newest line from the start. It could stop a little
-  above it, and then showed no new line until you scrolled down. Also with 0.16.1.
+  above it, and then showed no new line until you scrolled down.
 - On a phone, the amounts in the exchange window scroll inside it and are wide enough for a finger. With
-  many Tickets they used to run over the chat. Also with 0.16.1.
+  many Tickets they used to run over the chat.
 
 ## Unreleased — Hub items window (2026-12-23)
 
@@ -47,8 +51,7 @@ Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No 
   stays. 18+ items such as The Gavel are listed once you have said in the plaza that you are 18 or
   older; until then the window says that they are left out. Items that are no longer given stay in the
   list of those who own them. When you are not signed in, or your session has ended, the window offers
-  Sign in. It appears once hub-sdk 0.17.0 is in; with
-  0.16.1 no menu shows it. No sim or save change.
+  Sign in. It comes with hub-sdk 0.17.0. No sim or save change.
 - With a controller or the arrow keys, Down now goes through all rows of a scrolling list (also in
   Controller settings) before it leaves the list.
 

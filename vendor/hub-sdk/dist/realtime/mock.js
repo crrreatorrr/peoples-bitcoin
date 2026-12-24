@@ -275,14 +275,8 @@ export function createMockRealtimeServer(options) {
             });
         }
     }
-    function channelIdFor(conn, target, type) {
-        if (type === 2) {
-            const [a, b] = [conn.presence.userId, target].sort();
-            return `4.${a}.${b}.`;
-        }
-        if (type === 3)
-            return `3.${target}..`;
-        return `2...${target}`;
+    function channelIdFor(target, type) {
+        return type === 3 ? `3.${target}..` : `2...${target}`;
     }
     function joinChannel(conn, cid, body) {
         const target = String(body.target ?? '');
@@ -291,7 +285,12 @@ export function createMockRealtimeServer(options) {
             errorReply(conn, cid, 0, 'Error: room_not_allowed at mockChannelJoin (mock)');
             return;
         }
-        const id = channelIdFor(conn, target, type);
+        if (type === 2) {
+            // Closed for everyone on the live hub (docs/contracts/social-travel.md §9).
+            errorReply(conn, cid, 0, 'Error: not_allowed at mockChannelJoin (mock)');
+            return;
+        }
+        const id = channelIdFor(target, type);
         const channel = channels.get(id) ?? { id, members: new Map(), history: [] };
         channels.set(id, channel);
         const others = [...channel.members.values()].filter((c) => c !== conn).map((c) => wire(c.presence));
@@ -355,7 +354,8 @@ export function createMockRealtimeServer(options) {
     }
     function callRpc(conn, cid, body) {
         const id = String(body.id ?? '');
-        const fn = rpcs.get(id);
+        const fallback = options?.rpc;
+        const fn = rpcs.get(id) ?? (fallback && ((ctx, input) => fallback(ctx, id, input)));
         if (!fn) {
             errorReply(conn, cid, 6, `RPC function not found: ${id}`);
             return;
@@ -373,6 +373,11 @@ export function createMockRealtimeServer(options) {
             push(conn, { cid, rpc: { id, payload: typeof result === 'string' ? result : JSON.stringify(result ?? {}) } });
         }
         catch (error) {
+            // The hub behind this socket does not have it: Nakama's own words.
+            if (error instanceof HubSdkError && error.status === 404) {
+                errorReply(conn, cid, 6, `RPC function not found: ${id}`);
+                return;
+            }
             const message = error instanceof HubSdkError ? error.code : error instanceof Error ? error.message : String(error);
             errorReply(conn, cid, 7, `Error: ${message} at mockRpc (mock)`);
         }
@@ -568,6 +573,13 @@ export function createMockRealtimeServer(options) {
         },
         registerRpc(id, fn) {
             rpcs.set(id, fn);
+        },
+        notify(userId, { code, subject, content }) {
+            seq += 1;
+            const notification = { id: `note-${seq}`, code, subject, content: JSON.stringify(content ?? {}), create_time: new Date(now()).toISOString(), persistent: false };
+            for (const conn of conns)
+                if (conn.presence.userId === userId)
+                    push(conn, { notifications: { notifications: [notification] } });
         },
         allowRooms(pattern) {
             roomPatterns.push(pattern);

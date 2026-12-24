@@ -16,6 +16,12 @@ export declare const NO_SESSION_EARN: Readonly<EarnResult>;
 /** Test hook: close and forget the shared handles (fake-indexeddb resets between cases). */
 export declare function resetOutboxHandle(): void;
 /**
+ * For an error of `reportEvent` or `earnTickets` (0.17.0): true when the SDK keeps the reward on this device and sends
+ * it later by itself. A lost connection is a plain `TypeError` without a code, and still true. For an exchange or a
+ * purchase, false means that nothing was taken and nothing will be; true, that it is not decided.
+ */
+export declare function rewardWaits(error: unknown): boolean;
+/**
  * Hub SDK backed by Nakama. A `#t=` ticket is exchanged with `authenticateCustom`
  * (`t:` + ticket, create=false) and the server key only. Without a ticket or a
  * cached session every call no-ops so the game still runs standalone.

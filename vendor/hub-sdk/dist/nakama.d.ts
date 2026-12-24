@@ -44,6 +44,11 @@ export interface NakamaClient {
         token: string;
         refreshToken: string;
     }>;
+    /**
+     * For a hub that is not the one this browser plays on (0.17.0): unsent rewards are kept in this map, not in
+     * the browser's shared outbox, and rows of that outbox are not sent to this client. `createMockHub()` sets it.
+     */
+    readonly outbox?: Map<string, unknown>;
 }
 export interface NakamaClientOptions {
     serverUrl: string;

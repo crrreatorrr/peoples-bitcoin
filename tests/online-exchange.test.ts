@@ -1,17 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HubSdkError, type HubSdk } from '@metaverse/hub-sdk';
+import { HubSdkError, type HubSdk, type HubSessionState } from '@metaverse/hub-sdk';
 import { HubBridge } from '../src/hub/bridge';
 import { OnlineExchange } from '../src/game/onlineExchange';
 import { sessionEndedText } from '../src/hub/account';
 import { OpenExchangeStore } from '../src/hub/openExchange';
-import type { SessionState } from '../src/hub/sdkNext';
 import { ExchangeWindow } from '../src/ui/exchange';
 import { fake, fakeDom } from './domFakes';
 import { newGame } from './helpers';
 
 function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
   const calls: { tickets: number; key: string }[] = [];
-  let session: SessionState = { status: 'live' };
+  let session: HubSessionState = { status: 'live' };
   const sdk = {
     sessionState: () => session,
     exchange: (tickets: number, key: string) => {
@@ -25,6 +24,8 @@ function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
   state.hubSession.mode = 'hub';
   state.player.currencies.tickets = 120;
   const said: string[] = [];
+  /** Refusals that told of the end, each with how many lines there were before it. */
+  const over: [unknown, number][] = [];
   let refreshes = 0;
   let n = 0;
   const ex = new OnlineExchange(
@@ -33,10 +34,11 @@ function setup(answer: (tickets: number, key: string) => Promise<unknown>) {
     (t) => said.push(t),
     () => refreshes++,
     new OpenExchangeStore(bridge, null),
+    (err) => over.push([err, said.length]),
     () => `key-${++n}`,
   );
-  const become = (next: SessionState) => (session = next);
-  return { ex, calls, said, state, become, refreshes: () => refreshes };
+  const become = (next: HubSessionState) => (session = next);
+  return { ex, calls, said, over, state, become, refreshes: () => refreshes };
 }
 
 describe('online exchange', () => {
@@ -112,11 +114,10 @@ describe('online exchange', () => {
       });
       await t.ex.request(10);
       await t.ex.request(10);
-      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\. It may still/);
-      expect(t.said.at(-1)).toMatch(/session has ended/);
+      expect(t.said.at(-1)).toBe('Your exchange of 10 Tickets is not confirmed.');
       // Another amount does not start either: the open one is asked about first.
       await t.ex.request(50);
-      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\./);
+      expect(t.said.at(-1)).toBe('Your exchange of 10 Tickets is not confirmed.');
       expect(t.calls).toEqual([
         { tickets: 10, key: 'key-1' },
         { tickets: 10, key: 'key-1' },
@@ -129,10 +130,28 @@ describe('online exchange', () => {
         throw over(false);
       });
       await t.ex.request(10);
-      expect(t.said).toHaveLength(1);
-      expect(t.said[0]).toMatch(/^No Tickets were exchanged\. Your hub session has ended\./);
+      expect(t.said).toEqual(['No Tickets were exchanged.']);
       await t.ex.request(10);
       expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-2']);
+    });
+
+    it('reports the end before it says what became of the exchange, which stays the last line', async () => {
+      const lost = new HubSdkError('timeout', 'lost');
+      const [first, second] = [over(true), over(true)];
+      const answers = [lost, first, second];
+      const t = setup(async () => {
+        throw answers.shift();
+      });
+      await t.ex.request(10);
+      expect(t.over).toEqual([]); // a lost answer is no end
+      await t.ex.request(10);
+      await t.ex.request(10);
+      expect(t.over).toEqual([
+        [first, 1],
+        [second, 3],
+      ]);
+      expect(t.said).toHaveLength(5);
+      expect(t.said.join()).not.toMatch(/session has ended/);
     });
 
     it('goes by details.queued also when the code alone reads as a lost answer', async () => {
@@ -145,7 +164,7 @@ describe('online exchange', () => {
       expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-2']);
     });
 
-    it('keeps a key sent before when the SDK does not say (0.16.1)', async () => {
+    it('keeps a key sent before when the SDK does not say', async () => {
       const answers = [new HubSdkError('timeout', 'lost'), over(), over()];
       const t = setup(async () => {
         throw answers.shift();
@@ -186,7 +205,7 @@ describe('online exchange', () => {
       });
       await t.ex.request(10);
       await t.ex.request(10);
-      expect(t.said.at(-1)).toMatch(/^Your exchange of 10 Tickets is not confirmed\. It may still/);
+      expect(t.said.at(-1)).toBe('Your exchange of 10 Tickets is not confirmed.');
       await t.ex.request(50);
       expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1', 'key-1']);
     });
@@ -203,7 +222,7 @@ describe('online exchange', () => {
 });
 
 describe('the exchange window when the hub session ends while it is open', () => {
-  const ENDED: SessionState = { status: 'ended', reason: 'expired', savesContinue: true };
+  const ENDED: HubSessionState = { status: 'ended', reason: 'expired', savesContinue: true };
   afterEach(() => vi.unstubAllGlobals());
 
   /** The window, drawn as main.ts draws it in every frame. */
@@ -218,7 +237,8 @@ describe('the exchange window when the hub session ends while it is open', () =>
     return () => {
       const { tickets } = t.state.player.currencies;
       const { ex } = t;
-      w.update(true, tickets, ex.amounts(), ex.isPending(), left(), ex.available(), ex.ended());
+      const says = [ex.ended(), ex.undecided()] as const;
+      w.update(true, tickets, ex.amounts(), ex.isPending(), left(), ex.available(), ...says);
       return {
         status: fake(w.el).querySelector('.exchange-status')!.textContent,
         amounts: fake(w.el)
@@ -269,5 +289,29 @@ describe('the exchange window when the hub session ends while it is open', () =>
     expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1']);
     expect(t.said.at(-1)).toBe('You exchange 80 Tickets for 8 Verse.');
     expect(draw().amounts).toEqual([]);
+  });
+
+  it('names one that is not confirmed and the button that asks about it, also when it took all', async () => {
+    let answer: () => Promise<unknown> = async () => {
+      throw new HubSdkError('timeout', 'lost');
+    };
+    const t = setup(() => answer());
+    const draw = open(t);
+    await t.ex.request(120);
+    t.state.player.currencies.tickets = 0; // the hub had taken it: the wallet is empty
+    const NOT_CONFIRMED =
+      'Your exchange of 120 Tickets is not confirmed. Choose 120 to ask about it.';
+    expect(draw()).toEqual({ status: NOT_CONFIRMED, amounts: ['120'] });
+    t.become(ENDED);
+    expect(draw().status).toBe(`${sessionEndedText('world', ENDED)} ${NOT_CONFIRMED}`);
+    // While it asks, and once it is settled, there is nothing to name.
+    let settle!: (result: object) => void;
+    answer = () => new Promise((resolve) => (settle = resolve));
+    const asked = t.ex.request(120);
+    expect(draw()).toEqual({ status: 'Exchange pending', amounts: [] });
+    settle({ verse: 12, balance: 0, receiptId: 'r' });
+    await asked;
+    t.become({ status: 'live' });
+    expect(draw()).toEqual({ status: 'Not enough Tickets.', amounts: [] });
   });
 });

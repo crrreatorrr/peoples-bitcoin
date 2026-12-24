@@ -13,14 +13,13 @@ import {
   TICK_MS,
   UI,
 } from './config/balance';
-import { hubVisitStarting } from '@metaverse/hub-sdk';
+import { beginHubVisit, hubVisitStarting } from '@metaverse/hub-sdk';
 import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
 import { accountOf, HubSocial } from './hub/social';
 import { GavelNews } from './hub/gavel';
 import { OpenExchangeStore } from './hub/openExchange';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
-import { beginVisit } from './hub/sdkNext';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
@@ -35,7 +34,7 @@ import { Keyboard } from './input/keyboard';
 import { PadWorld } from './input/padworld';
 import { attachMouse, type MouseHandlers } from './input/mouse';
 import { PanelTouch } from './input/panelTouch';
-import { attachTouch, releaseTouches } from './input/touch';
+import { attachTouch, releaseTouches, swallowNextClick } from './input/touch';
 import { isTouch, onTouchMode, watchTouchMode } from './input/touchMode';
 import {
   backupWorthRestoring,
@@ -173,7 +172,7 @@ function $(selector: string): HTMLElement {
 
 async function boot(): Promise<void> {
   // First of all: after a sign-in this puts the query and fragment back that the player left.
-  const visit = beginVisit(HUB_GAME_ID, hubUrl());
+  const visit = beginHubVisit(HUB_GAME_ID, { hubUrl: hubUrl() }).kind;
   document.title = GAME_TITLE;
   const content = loadContent();
   const ctx: SimContext = { content, grids: buildGrids(content) };
@@ -252,7 +251,7 @@ async function boot(): Promise<void> {
         run: () => account.signIn(),
       }
     : undefined;
-  // The player's items from the other games, to look at only. Undefined before hub SDK 0.17.0.
+  // The player's items from the other games, to look at only.
   const openHubItems = hubItemsOpener({
     sdk: bridge.sdk,
     overlays,
@@ -275,7 +274,7 @@ async function boot(): Promise<void> {
     greeting: () => account?.greeting(visit, browserStorage()),
     onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
     refused: (err) => account?.refused(err),
-    hubItems: openHubItems && (() => openHubItems()),
+    hubItems: () => openHubItems(),
   });
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
@@ -637,6 +636,7 @@ async function boot(): Promise<void> {
         (text, kind) => chat.add(text, kind),
         () => online.refreshWallet(),
         new OpenExchangeStore(bridge, browserStorage()),
+        (err) => account?.refusedInWorld(err),
       )
     : null;
   const exchange = new ExchangeWindow(
@@ -897,8 +897,7 @@ async function boot(): Promise<void> {
               mainMenu: () => pauseMenu.leaveVia(() => leaveFor('main')),
               controls: openControls,
               account: accountButton,
-              hubItems:
-                openHubItems && (() => openHubItems(online ? undefined : () => pauseClock.hold())),
+              hubItems: () => openHubItems(online ? undefined : () => pauseClock.hold()),
               graphics,
               restoreSave: oldSave
                 ? () => {
@@ -1019,6 +1018,9 @@ async function boot(): Promise<void> {
     onClick: (x, y) => {
       clickAt = { x, y };
       const [first] = menuOptions(view.picker.pick(x, y));
+      // The closed strip can come to lie under the finger: the click that follows the tap must not
+      // open it again.
+      if (chat.isOpen && isTouch()) swallowNextClick();
       chat.close(); // the world gets the screen back
       first?.run?.();
     },
@@ -1642,6 +1644,7 @@ async function boot(): Promise<void> {
       state.hubSession.verseCapLeft,
       onlineExchange ? onlineExchange.available() : false,
       onlineExchange?.ended(),
+      onlineExchange?.undecided(),
     );
     const build = buildState(content, ctx, state);
     buildWindow.update(build.name, build.choices);

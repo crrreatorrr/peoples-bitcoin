@@ -1,49 +1,26 @@
 /**
  * Signing in, the end of a session and The Gavel on the real hub SDK, against the mock hub that
- * comes with 0.17.0. The vendored 0.16.1 has no such mock, so these skip themselves until 0.17.0 is
- * vendored; hub-account.test.ts and gavel.test.ts cover the same on doubles meanwhile.
+ * comes with it. hub-account.test.ts and gavel.test.ts have the cases that need doubles.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHubSdk, HubSdkError, hubVisitStarting, type HubSdkEnv } from '@metaverse/hub-sdk';
-import * as mockEntry from '@metaverse/hub-sdk/mock';
+import {
+  beginHubVisit,
+  createHubSdk,
+  HubSdkError,
+  hubVisitStarting,
+  SESSION_ENDED_TEXT,
+  type HubVisitStart,
+} from '@metaverse/hub-sdk';
+import { createMockHub, type MockHub, type MockPage } from '@metaverse/hub-sdk/mock';
 import { OnlineExchange } from '../src/game/onlineExchange';
 import { HubAccount, OFFLINE_STAYS, sessionEndedText } from '../src/hub/account';
 import { HUB_GAME_ID, HubBridge } from '../src/hub/bridge';
 import { GavelNews } from '../src/hub/gavel';
 import { OpenExchangeStore } from '../src/hub/openExchange';
 import { resolveSaveOwner, type SaveOwner } from '../src/hub/saveOwner';
-import { beginVisit, sessionEndedWords, type VisitKind } from '../src/hub/sdkNext';
 import { loadSavedGame, saveGame } from '../src/persist';
 import { hubLevel } from '../src/render/quality';
 import { content, give, newGame } from './helpers';
-
-/** What these tests use of the SDK's mock (createMockHub, 0.17.0). */
-interface MockPage {
-  env: HubSdkEnv;
-  visit: { location: { hash: string; search: string } };
-  address(): string;
-  left(): string | null;
-  reload(fragment?: string): MockPage;
-}
-interface MockHub {
-  player(id?: string): {
-    guest: boolean;
-    verse: number;
-    tickets: Record<string, number | undefined>;
-    readonly items: readonly string[];
-    give(id: string): void;
-  };
-  enter(game: string, opts?: { player?: string }): Promise<string>;
-  page(game: string, opts?: { hash?: string; search?: string }): MockPage;
-  signIn(url: string, opts?: { player?: string; cancel?: boolean }): Promise<string>;
-  plaza(playerId?: string): { rpc(id: string, body?: object): Promise<unknown> };
-  fail(rpc: string, how: string | { error: string }, times?: number): void;
-  calls(rpc?: string): readonly { rpc: string; body: Record<string, unknown> }[];
-  advance(ms: number): void;
-}
-const { createMockHub } = mockEntry as unknown as {
-  createMockHub?: (options?: object) => MockHub;
-};
 
 const HUB = 'https://hub.test/';
 const PLAZA = `${HUB}#from=${HUB_GAME_ID}`;
@@ -68,12 +45,12 @@ function memoryStorage(): Storage {
   };
 }
 
-describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
+describe('on the real SDK and its mock hub', () => {
   let hub: MockHub;
 
   interface Loaded {
     page: MockPage;
-    visit: VisitKind;
+    visit: HubVisitStart['kind'];
     /** The hub's graphics level, as main.ts reads it from the address. */
     level: ReturnType<typeof hubLevel>;
     bridge: HubBridge;
@@ -85,8 +62,8 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
 
   /** The game loads on `page`, in the order of boot() in src/main.ts. */
   async function load(page: MockPage): Promise<Loaded> {
-    const visit = beginVisit(HUB_GAME_ID, HUB, page.visit);
-    const { hash } = page.visit.location;
+    const visit = beginHubVisit(HUB_GAME_ID, { hubUrl: HUB, ...page.visit }).kind;
+    const { hash } = page.visit.location!;
     const starting = hubVisitStarting(HUB_GAME_ID, hash, page.env.session as Storage);
     const level = hubLevel(hash);
     const bridge = new HubBridge(createHubSdk(page.env));
@@ -122,7 +99,7 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
   }
 
   beforeEach(() => {
-    hub = createMockHub!({ HubSdkError });
+    hub = createMockHub({ HubSdkError });
     vi.stubGlobal('localStorage', memoryStorage());
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -214,7 +191,6 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       await bridge.exchange(100, `ask-${Math.random()}`).catch(() => undefined);
       await flush();
     };
-    const words = () => sessionEndedWords()!;
 
     async function endedBy(how: () => Promise<unknown> | void) {
       const at = await enter('alice');
@@ -233,12 +209,12 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
 
     it('is told once when the lease runs out', async () => {
       const { said } = await endedBy(() => hub.advance(7 * HOUR));
-      expect(said).toEqual([['expired', words().saved, words().saved]]);
+      expect(said).toEqual([['expired', SESSION_ENDED_TEXT.saved, SESSION_ENDED_TEXT.saved]]);
     });
 
     it('is told once when another game was opened', async () => {
       const { said } = await endedBy(() => hub.enter('sproto', { player: 'alice' }));
-      expect(said).toEqual([['superseded', words().saved, words().saved]]);
+      expect(said).toEqual([['superseded', SESSION_ENDED_TEXT.saved, SESSION_ENDED_TEXT.saved]]);
     });
 
     it('is told in the main menu when the player had signed out on the hub', async () => {
@@ -248,12 +224,11 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       hub.advance(3 * HOUR); // Past the access token, so that the page has to ask for a new one.
       const reloaded = await load(at.page.reload());
       expect(reloaded.bridge.sessionState()).toMatchObject({ reason: 'signed_out' });
-      // 0.17.0 has words of its own for this; its preview had not yet.
-      const { loaded, saved, device } = words();
-      expect(reloaded.greeting).toBe(loaded ?? saved);
+      const { loaded } = SESSION_ENDED_TEXT;
+      expect(reloaded.greeting).toBe(loaded);
       expect(reloaded.account.label()).toBe('Sign in');
       const state = reloaded.bridge.sessionState();
-      expect(sessionEndedText('practice', state)).toBe(loaded ?? device);
+      expect(sessionEndedText('practice', state)).toBe(loaded);
       // The next load starts over, as without a hub.
       const later = await load(reloaded.page.reload());
       expect(later.greeting).toBeUndefined();
@@ -265,13 +240,13 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
         await hub.plaza('alice').rpc('account.sign_out');
         hub.advance(3 * HOUR);
       });
-      expect(said).toEqual([['signed_out', words().saved, words().device]]);
+      expect(said).toEqual([['signed_out', SESSION_ENDED_TEXT.saved, SESSION_ENDED_TEXT.device]]);
     });
 
     it('is told in the main menu after a reload, and a new sign-in ends it', async () => {
       const { at } = await endedBy(() => hub.advance(7 * HOUR));
       const reloaded = await load(at.page.reload());
-      expect(reloaded.greeting).toBe(words().saved);
+      expect(reloaded.greeting).toBe(SESSION_ENDED_TEXT.saved);
       const back = await signIn(reloaded, { player: 'alice' });
       expect(back.greeting).toBeUndefined();
       expect(back.account.label()).toBeNull();
@@ -291,8 +266,11 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       const said: string[] = [];
       const sent = vi.spyOn(at.bridge, 'exchange');
       const say = (text: string) => said.push(text);
+      // As main.ts: the end of the session is a chat line of its own.
+      at.account.onEnded((ended) => say(sessionEndedText('world', ended)));
+      const over = (err: unknown) => at.account.refusedInWorld(err);
       const store = new OpenExchangeStore(at.bridge, localStorage);
-      const exchange = new OnlineExchange(state, at.bridge, say, () => {}, store);
+      const exchange = new OnlineExchange(state, at.bridge, say, () => {}, store, over);
       return { at, exchange, said, keys: () => new Set(sent.mock.calls.map(([, key]) => key)) };
     }
 
@@ -305,8 +283,8 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       // The same amount, and another: both ask about the open one first.
       for (const amount of [100, 50]) {
         await exchange.request(amount);
-        expect(said.at(-1)).toMatch(/^Your exchange of 100 Tickets is not confirmed\./);
-        expect(said.at(-1)).toContain(sessionEndedWords()!.saved);
+        await flush();
+        expect(said.at(-1)).toBe('Your exchange of 100 Tickets is not confirmed.');
       }
       expect(keys().size).toBe(1);
       expect(wallet()).toEqual([1_000, 0]);
@@ -345,6 +323,39 @@ describe.skipIf(!createMockHub)('on the real SDK and its mock hub', () => {
       await enter('alice');
       await flush();
       expect(wallet()).toEqual([900, 10]);
+    });
+
+    // The SDK reports the first two after the refusal, and a sign-out before it.
+    it.each([
+      ['ran out', () => hub.advance(7 * HOUR)],
+      ['went to another game', () => hub.enter('sproto', { player: 'alice' })],
+      [
+        'was signed out',
+        async () => {
+          await hub.plaza('alice').rpc('account.sign_out');
+          hub.advance(3 * HOUR);
+        },
+      ],
+    ])('says once that the session %s, and its own news last', async (_, end) => {
+      const { at, exchange, said } = await open();
+      hub.fail('tickets.exchange', 'offline');
+      await exchange.request(100);
+      said.length = 0;
+      await end();
+      await exchange.request(100);
+      await flush();
+      expect(at.bridge.sessionState().status).toBe('ended');
+      expect(said).toEqual([
+        SESSION_ENDED_TEXT.saved,
+        'An unconfirmed exchange may still go through on your next visit in this browser, but never twice.',
+        // Alone in the last line: a phone's closed chat has room for no more than that.
+        'Your exchange of 100 Tickets is not confirmed.',
+      ]);
+      // Asked again after the end, there is only the news of the exchange.
+      await exchange.request(100);
+      await flush();
+      expect(said).toHaveLength(5);
+      expect(said.filter((line) => line.includes(SESSION_ENDED_TEXT.saved))).toHaveLength(1);
     });
 
     it('takes nothing when the session had ended before the first try', async () => {

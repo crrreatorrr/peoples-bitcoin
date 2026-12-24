@@ -6,40 +6,10 @@
  * A read that failed is never an empty list: the last good copy stays, and the window says so. An
  * empty catalog is a failed read (the SDK's answer without a session), and so is an account that
  * owns nothing: every account has the hub's starter items.
- *
- * Needs hub SDK 0.17.0. The vendored 0.16.1 has no `getInventory`: `HubItems.from` is then null,
- * and no menu offers the window.
  */
+import type { HubSdk, Inventory, ItemDef } from '@metaverse/hub-sdk';
 import { GAME_TITLE } from '../config/branding';
 import { errorCode, HUB_GAME_ID } from './bridge';
-import type { HubSdkNext } from './sdkNext';
-
-/** One row of the hub's catalog, as far as the window reads it. It holds the 18+ rows too. */
-export interface ItemDef {
-  id: string;
-  name: string;
-  type: string;
-  sourceGame: string | null;
-  howTo: string;
-  /** Place (a game id, or `hub` for the plaza) to what the item does there. */
-  uses: Readonly<Partial<Record<string, { text: string }>>>;
-  /** 18+: shown only when the account has said yes. */
-  mature: boolean;
-  status: string;
-  sort: number;
-}
-
-export interface HubInventory {
-  defs: ReadonlyMap<string, ItemDef>;
-  /** The places' names as players read them. This game is not in it (it is 18+). */
-  targetNames: Readonly<Record<string, string>>;
-  matureOk: boolean;
-  items: readonly { id: string }[];
-  /** Slot to item id. Only the title counts here: it is worn with the player's name everywhere. */
-  shown: Readonly<Record<string, string>>;
-}
-
-type ItemsSdk = HubSdkNext & { getInventory(): Promise<HubInventory> };
 
 /** Why a read gave no list. `over`: it did, but the session has ended and the player should know. */
 export type ReadProblem = 'signed_out' | 'ended' | 'over' | 'unsupported' | 'busy' | 'failed';
@@ -53,18 +23,12 @@ const PROBLEMS: Readonly<Record<string, ReadProblem>> = {
 };
 
 export class HubItems {
-  private copy: { owner: string; inventory: HubInventory } | null = null;
+  private copy: { owner: string; inventory: Inventory } | null = null;
 
-  private constructor(private readonly sdk: ItemsSdk) {}
-
-  /** Null when this SDK knows nothing of shared items. */
-  static from(sdk: HubSdkNext): HubItems | null {
-    const has = typeof (sdk as Partial<ItemsSdk>).getInventory === 'function';
-    return has ? new HubItems(sdk as ItemsSdk) : null;
-  }
+  constructor(private readonly sdk: HubSdk) {}
 
   /** The last list that did load, if it is this account's. */
-  get last(): HubInventory | null {
+  get last(): Inventory | null {
     return this.copy && this.copy.owner === this.owner() ? this.copy.inventory : null;
   }
 
@@ -74,10 +38,9 @@ export class HubItems {
     if (!owner) return 'signed_out';
     let problem: ReadProblem | null = 'failed';
     try {
-      const inventory = await this.sdk.getInventory();
-      const loaded = inventory?.defs?.size > 0 && inventory.items?.length > 0;
+      const inventory = await this.sdk.getInventory?.();
       // An answer for a player who has left since is nobody's list.
-      if (loaded && this.owner() === owner) {
+      if (inventory?.defs.size && inventory.items.length && this.owner() === owner) {
         this.copy = { owner, inventory };
         problem = null;
       }
@@ -140,7 +103,7 @@ const SUMMON_PREFIX = 'pb_summon_';
  * items that are not out yet, those no longer given unless the player owns them, and ids the
  * catalog does not have (an id is never shown as a name).
  */
-export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>): ItemRow[] {
+export function itemRows(inventory: Inventory, summons: ReadonlySet<string>): ItemRow[] {
   const owned = new Set(inventory.items.map((item) => item.id));
   const rows: ItemRow[] = [];
   for (const def of [...inventory.defs.values()].sort((a, b) => a.sort - b.sort)) {
@@ -157,7 +120,7 @@ export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>):
       name: def.name,
       group,
       owned: mine,
-      worn: mine && inventory.shown?.title === def.id,
+      worn: mine && inventory.shown.title === def.id,
       retired,
       where: whereOf(def, inventory.targetNames, summons),
       details: [...usesOf(def, inventory.targetNames), def.howTo].filter(Boolean),
@@ -167,7 +130,7 @@ export function itemRows(inventory: HubInventory, summons: ReadonlySet<string>):
 }
 
 /** Whether the window would have more rows for an account that said yes to 18+. */
-export function leavesOutMature(inventory: HubInventory, summons: ReadonlySet<string>): boolean {
+export function leavesOutMature(inventory: Inventory, summons: ReadonlySet<string>): boolean {
   const all = itemRows({ ...inventory, matureOk: true }, summons);
   return all.length > itemRows(inventory, summons).length;
 }
@@ -179,7 +142,7 @@ function groupOf(def: ItemDef, summons: ReadonlySet<string>): ItemGroup {
 
 function whereOf(
   def: ItemDef,
-  names: HubInventory['targetNames'],
+  names: Inventory['targetNames'],
   summons: ReadonlySet<string>,
 ): string {
   if (summons.has(def.id)) return SUMMON_HERE;
@@ -193,7 +156,7 @@ function whereOf(
   return name ? `Works in ${name}.` : OWN_GAME_WHERE;
 }
 
-function usesOf(def: ItemDef, names: HubInventory['targetNames']): string[] {
+function usesOf(def: ItemDef, names: Inventory['targetNames']): string[] {
   return Object.entries(def.uses).flatMap(([target, use]) => {
     const place = placeName(target, names);
     if (!place || !use?.text) return [];
@@ -202,8 +165,8 @@ function usesOf(def: ItemDef, names: HubInventory['targetNames']): string[] {
 }
 
 /** Null for a place the hub gives no name for: its id is not for players. */
-function placeName(target: string, names: HubInventory['targetNames']): string | null {
-  return target === HUB_GAME_ID ? GAME_TITLE : names?.[target] || null;
+function placeName(target: string, names: Inventory['targetNames']): string | null {
+  return target === HUB_GAME_ID ? GAME_TITLE : names[target] || null;
 }
 
 function listed(names: string[]): string {
