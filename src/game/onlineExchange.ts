@@ -9,6 +9,7 @@
  */
 import { uiSound } from '../audio/uiSound';
 import { TICKETS } from '../config/balance';
+import { sessionEndedText, sessionIsOver } from '../hub/account';
 import { errorCode, type HubBridge } from '../hub/bridge';
 import type { GameState, MessageKind } from '../sim/state';
 
@@ -74,6 +75,7 @@ export class OnlineExchange {
 
   /** Runs one exchange; resolves true when the hub refused it, so nothing was taken. */
   private async exchange(amount: number, key: string, earlier = false): Promise<boolean> {
+    const sentBefore = this.pending?.key === key;
     this.pending = { key, tickets: amount, inflight: true };
     try {
       const result = await this.bridge.exchange(amount, key);
@@ -97,13 +99,17 @@ export class OnlineExchange {
       const code = errorCode(err);
       this.bridge.noteFailure(err);
       // A lost answer may have gone through: keep the key so a retry cannot pay twice.
-      if (LOST.has(code)) this.pending = { key, tickets: amount, inflight: false };
-      else this.pending = null;
-      const refused = !LOST.has(code);
-      if (earlier && refused) return true; // the new amount's own answer follows
+      const lost = unanswered(err, sentBefore);
+      this.pending = lost ? { key, tickets: amount, inflight: false } : null;
+      if (earlier && !lost) return true; // the new amount's own answer follows
       uiSound(exchangeFailSound(code));
-      this.say(exchangeMessage(code), 'warning');
-      return refused;
+      this.say(
+        sessionIsOver(err)
+          ? `${lost ? EARLIER_WAITS : NOTHING_TAKEN} ${sessionEndedText('world')}`
+          : exchangeMessage(code),
+        'warning',
+      );
+      return !lost;
     } finally {
       this.refreshWallet();
     }
@@ -112,6 +118,22 @@ export class OnlineExchange {
 
 /** No answer came back (hub-sdk 0.12 gives up with `timeout`): the exchange may have happened. */
 const LOST: ReadonlySet<string> = new Set(['offline', 'rpc_failed', 'timeout']);
+
+const NOTHING_TAKEN = 'No Tickets were exchanged.';
+/** The SDK keeps that exchange and asks the hub again, under the same key, in the next session. */
+const EARLIER_WAITS =
+  'An earlier exchange got no answer. The hub settles it in your next session and never takes it twice.';
+
+/**
+ * Whether this exchange may still have happened. Once the session has ended the SDK knows and says
+ * so in `details.queued` (hub-sdk 0.17.0): true when an earlier send of this key got no answer,
+ * false when nothing was taken. An older SDK does not say: then a key sent before stays open.
+ */
+function unanswered(err: unknown, sentBefore: boolean): boolean {
+  const queued = (err as { details?: { queued?: unknown } } | null)?.details?.queued;
+  if (typeof queued === 'boolean') return queued;
+  return LOST.has(errorCode(err)) || (sentBefore && sessionIsOver(err));
+}
 
 /** The sound for a failed exchange: short of Tickets or the cap, no answer, or anything else. */
 export function exchangeFailSound(code: string): 'shop.denied' | 'ui.error_soft' | 'ui.error' {

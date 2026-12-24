@@ -73,6 +73,76 @@ describe('online exchange', () => {
     expect(t.said.filter((l) => /You exchange/.test(l))).toHaveLength(1);
   });
 
+  describe('after the hub session has ended', () => {
+    const over = (queued?: boolean) =>
+      new HubSdkError(
+        'session_closed',
+        'over',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        queued === undefined ? undefined : { queued },
+      );
+
+    it('keeps the key while an earlier send of it has no answer (details.queued)', async () => {
+      const answers = [new HubSdkError('timeout', 'lost'), over(true), over(true)];
+      const t = setup(async () => {
+        throw answers.shift();
+      });
+      await t.ex.request(10);
+      await t.ex.request(10);
+      expect(t.said.at(-1)).toMatch(/earlier exchange got no answer/);
+      expect(t.said.at(-1)).toMatch(/session has ended/);
+      // Another amount does not start either: the open one is asked about first.
+      await t.ex.request(50);
+      expect(t.calls).toEqual([
+        { tickets: 10, key: 'key-1' },
+        { tickets: 10, key: 'key-1' },
+        { tickets: 10, key: 'key-1' },
+      ]);
+    });
+
+    it('says that nothing was taken, and starts anew, when it was not sent', async () => {
+      const t = setup(async () => {
+        throw over(false);
+      });
+      await t.ex.request(10);
+      expect(t.said).toHaveLength(1);
+      expect(t.said[0]).toMatch(/^No Tickets were exchanged\. Your hub session has ended\./);
+      await t.ex.request(10);
+      expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-2']);
+    });
+
+    it('goes by details.queued also when the code alone reads as a lost answer', async () => {
+      const t = setup(async () => {
+        const none = undefined;
+        throw new HubSdkError('rpc_failed', 'over', none, none, none, none, { queued: false });
+      });
+      await t.ex.request(10);
+      await t.ex.request(10);
+      expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-2']);
+    });
+
+    it('keeps a key sent before when the SDK does not say (0.16.1)', async () => {
+      const answers = [new HubSdkError('timeout', 'lost'), over(), over()];
+      const t = setup(async () => {
+        throw answers.shift();
+      });
+      await t.ex.request(10);
+      await t.ex.request(10);
+      await t.ex.request(10);
+      expect(t.calls.map((c) => c.key)).toEqual(['key-1', 'key-1', 'key-1']);
+    });
+
+    it('announces no exchange when the SDK had no session to send it on', async () => {
+      const t = setup(async () => ({ verse: 0, balance: 0, receiptId: 'noop' }));
+      await t.ex.request(10);
+      expect(t.said.join()).not.toMatch(/You exchange/);
+      expect(t.said.at(-1)).toMatch(/^No Tickets were exchanged/);
+    });
+  });
+
   it('is unavailable without a live hub session', async () => {
     const t = setup(async () => ({}));
     t.state.hubSession.mode = 'standalone';
