@@ -144,12 +144,7 @@ export declare function fitFeedbackMeta(meta: Record<string, unknown>, max?: num
 /** Notes waiting for the hub, kept per player. Exported for tests; `installFeedback` owns the only one. */
 export declare function createFeedbackQueue(storage: NonNullable<FeedbackOptions['storage']> | null, transport: FeedbackTransport): {
     author: (access: FeedbackAccess | null) => string | null;
-    /** False when the note could not be kept: no storage, or nobody to keep it for. */
     add(note: FeedbackSubmission, by: string | null): boolean;
-    /**
-     * Send the signed-in player's notes, oldest first; other players' notes stay. The player is
-     * asked for again before each note, unless `access` was answered just now.
-     */
     flush(access?: FeedbackAccess): Promise<void>;
 };
 /**

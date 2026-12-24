@@ -41,6 +41,15 @@ export interface MockRealtimeServer {
     registerRpc(id: string, fn: (ctx: {
         userId: string;
     }, body: unknown) => unknown): void;
+    /**
+     * Sends a notification to every open socket of this user (0.17.0). Not stored: with no socket it is lost.
+     * Optional, so a server that a game wrote for 0.16.1 still fits. `createMockRealtimeServer()` always has it.
+     */
+    notify?(userId: string, notification: {
+        code: number;
+        subject: string;
+        content?: Record<string, unknown>;
+    }): void;
     /** Rooms accepted by joinChat; default all. Mirrors the server allowlist. */
     allowRooms(pattern: RegExp): void;
     /** Runs loop() of authoritative mock matches. */
@@ -53,6 +62,11 @@ export interface MockRealtimeServer {
 }
 /** `+label.kind:hub +label.open:T +label.players:<90` against a JSON label. Terms without `+` are ignored. */
 export declare function mockLabelMatches(label: string | null, query: string): boolean;
-export declare function createMockRealtimeServer(options?: {
+export interface MockRealtimeServerOptions {
     now?: () => number;
-}): MockRealtimeServer;
+    /** Answers every RPC that `registerRpc` has not taken (0.17.0). Throw `HubSdkError` to refuse. */
+    rpc?: (ctx: {
+        userId: string;
+    }, id: string, body: unknown) => unknown;
+}
+export declare function createMockRealtimeServer(options?: MockRealtimeServerOptions): MockRealtimeServer;

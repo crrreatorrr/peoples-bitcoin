@@ -1,10 +1,13 @@
 import { resolveHubEnv } from './env';
 import { HubSdkError } from './errors';
 import { sessionVarsFromToken, tokenExpiryMs, userIdFromToken } from './nakama';
+import { BOARD_ORDER } from './registry.gen.js';
 import { getOrCreateDeviceId } from './storage';
+import { createLiveFeatures } from './liveFeatures';
 import { EMPTY_SAVE, encodeSave, readSaveResult } from './save';
 import { readTicketParam, stripTicketParam, withTicketParam } from './ticket';
 import { GAME_IDS, canonicalGameId, isBoardId, isRelicId, } from './types';
+import { beginHubVisit, goSignIn, isVerifiedVisit, visitEnvOf } from './visit';
 /**
  * IndexedDB database of SDK 0.12.0 and older for earn, event, and exchange writes that have not
  * been acked. Its rows are keyed by idempotency key alone, so two players or two games on one
@@ -16,8 +19,15 @@ export const HUB_OUTBOX_DB = 'hub-outbox';
 /** 0.13.0: unacked writes, one row per (player, game, idempotency key). */
 export const HUB_OUTBOX_DB_SCOPED = 'hub-outbox-scoped';
 const OUTBOX_STORE = 'writes';
+/** What may wait for the player's next session. A purchase may not: it must not happen by itself days later. */
+const REWARD_RPCS = new Set(['session.event', 'tickets.earn']);
+/** Most Tickets one session can credit. A larger single reward never fits, in no session. */
+const SESSION_TICKET_CAP = 200;
+/** A waiting row is sent again in this visit only when the hub names a time within one session. */
+const LONGEST_RETRY_MS = 6 * 3_600_000;
 /** Rows with no durable copy: there is no IndexedDB, or it refused this row (0.16.0). They last for the page. */
 const memoryWrites = new Map();
+const BROWSER_OUTBOX = { memory: memoryWrites, durable: true };
 /** `earnTickets` answer when there is no live session: nothing was sent (0.12.0). */
 export const NO_SESSION_EARN = Object.freeze({ balance: 0, capped: false, ok: false, reason: 'no_session' });
 function flatEffects(value) {
@@ -65,13 +75,21 @@ function noteUnknownRelic(id) {
 function clockMs(value) {
     return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
+/** Data that cannot be stored cannot be sent either, so this is a final refusal and nothing waits. */
 function cloneBody(body) {
-    return JSON.parse(JSON.stringify(body));
+    try {
+        return JSON.parse(JSON.stringify(body));
+    }
+    catch {
+        throw new HubSdkError('bad_event', 'The data must be plain JSON');
+    }
 }
 /** How long an IndexedDB operation may stay silent before the page stops waiting for it (0.16.1). */
 const STORAGE_SILENT_MS = 2000;
 /** Operations past that limit and still unanswered. While there is one, rows are kept in memory. */
 let silentOps = 0;
+/** Ids of the rows that IndexedDB has, or may still get from a write past that limit. */
+const inBrowser = new Set();
 /**
  * `work`, or a rejection once it has been silent for STORAGE_SILENT_MS: some browsers neither open
  * nor refuse the database, and a reward must not wait for them. IndexedDB is used again as soon as
@@ -99,8 +117,8 @@ function answered(work) {
         });
     });
 }
-function useIndexedDb() {
-    if (silentOps > 0)
+function useIndexedDb(box) {
+    if (!box.durable || silentOps > 0)
         return false;
     try {
         return typeof indexedDB !== 'undefined';
@@ -159,6 +177,7 @@ function openOutbox(name) {
 /** Test hook: close and forget the shared handles (fake-indexeddb resets between cases). */
 export function resetOutboxHandle() {
     silentOps = 0;
+    inBrowser.clear();
     const dbs = [...outboxDbs.values()];
     outboxDbs.clear();
     for (const db of dbs)
@@ -201,6 +220,8 @@ async function storeOperation(name, mode, run) {
         tx = db.transaction(OUTBOX_STORE, mode);
     }
     const done = transactionDone(tx);
+    // When a request in `run` fails, `run` has the error, and nobody waits for this one.
+    done.catch(() => undefined);
     const result = await run(tx.objectStore(OUTBOX_STORE));
     await done;
     return result;
@@ -220,13 +241,16 @@ function tokenUser(token) {
 function rowId(record) {
     return JSON.stringify([tokenUser(record.token) ?? '', record.gameId, record.key]);
 }
-async function readWrite(id) {
+async function readWrite(box, id) {
     // Memory first: it only holds a row IndexedDB refused, and that copy is the newer one.
-    const held = memoryWrites.get(id);
-    if (held || !useIndexedDb())
+    const held = box.memory.get(id);
+    if (held || !useIndexedDb(box))
         return held ?? null;
     try {
-        return (await withStore(HUB_OUTBOX_DB_SCOPED, 'readonly', (store) => requestDone(store.get(id)))) ?? null;
+        const row = (await withStore(HUB_OUTBOX_DB_SCOPED, 'readonly', (store) => requestDone(store.get(id)))) ?? null;
+        if (row)
+            inBrowser.add(id);
+        return row;
     }
     catch (error) {
         warnStorage(error);
@@ -234,53 +258,71 @@ async function readWrite(id) {
     }
 }
 /** Rejects when IndexedDB cannot be read; the caller then still has the rows in memory. */
-async function listWrites() {
-    if (!useIndexedDb())
-        return [...memoryWrites.values()];
+async function listWrites(box) {
+    if (!useIndexedDb(box))
+        return [...box.memory.values()];
     const rows = await withStore(HUB_OUTBOX_DB_SCOPED, 'readonly', (store) => requestDone(store.getAll()));
-    return [...rows.filter((row) => !memoryWrites.has(row.id ?? rowId(row))), ...memoryWrites.values()];
+    return [...rows.filter((row) => !box.memory.has(row.id ?? rowId(row))), ...box.memory.values()];
 }
 /**
  * Store a row. When IndexedDB cannot open or refuses the write (blocked, full), the row is kept in
  * memory instead (0.16.0) and is still sent, under the same key: at worst IndexedDB kept a copy too,
  * and the server answers that one from its idempotency record.
  */
-async function putWrite(record) {
+async function putWrite(box, record) {
     const row = record.id ? record : { ...record, id: rowId(record) };
-    if (useIndexedDb()) {
+    if (useIndexedDb(box)) {
         try {
             await withStore(HUB_OUTBOX_DB_SCOPED, 'readwrite', (store) => {
                 store.put(row);
             });
-            memoryWrites.delete(row.id);
+            inBrowser.add(row.id);
+            box.memory.delete(row.id);
             return;
         }
         catch (error) {
+            if (silentOps > 0)
+                inBrowser.add(row.id);
             warnStorage(error);
         }
     }
-    memoryWrites.set(row.id, row);
+    box.memory.set(row.id, row);
 }
-/** Commit the record before any RPC. An existing row (same player, game and key) is left untouched. */
-async function remember(record) {
+/**
+ * Commit the record before any RPC. An existing row (same player, game and key) is left untouched;
+ * `known` then says that an earlier send of it got no final answer.
+ */
+async function remember(box, record) {
     const id = rowId(record);
-    const existing = await readWrite(id);
+    const existing = await readWrite(box, id);
     if (existing) {
         // Held in memory only: try again to make it durable.
-        if (memoryWrites.has(id))
-            await putWrite(existing);
-        return existing;
+        if (box.memory.has(id))
+            await putWrite(box, existing);
+        return { row: existing, known: true };
     }
     const stored = { ...record, id, body: cloneBody(record.body) };
-    await putWrite(stored);
-    return stored;
+    await putWrite(box, stored);
+    return { row: stored, known: false };
+}
+/** Rewards of this session's player and game that are still on this device. */
+async function waitingRewards(box, session) {
+    const player = tokenUser(session.token);
+    let rows;
+    try {
+        rows = await listWrites(box);
+    }
+    catch {
+        rows = [...box.memory.values()];
+    }
+    return rows.filter((row) => REWARD_RPCS.has(row.rpc) && row.gameId === session.game && tokenUser(row.token) === player).length;
 }
 /**
  * Move rows a 0.12.0 SDK left in `HUB_OUTBOX_DB` into the scoped outbox, then delete them there.
  * Each keeps its idempotency key, so a row an older game sends at the same time is applied once.
  */
-async function adoptLegacyWrites() {
-    if (!useIndexedDb())
+async function adoptLegacyWrites(box) {
+    if (!useIndexedDb(box))
         return;
     let rows;
     try {
@@ -295,9 +337,9 @@ async function adoptLegacyWrites() {
             continue;
         try {
             const moved = { rpc: row.rpc, body: row.body ?? {}, key: row.key, token: row.token, gameId: typeof row.gameId === 'string' ? row.gameId : '' };
-            await remember(moved);
+            await remember(box, moved);
             // Only a memory copy was made: the old row is still the durable one.
-            if (memoryWrites.has(rowId(moved)))
+            if (box.memory.has(rowId(moved)))
                 continue;
             await withStore(HUB_OUTBOX_DB, 'readwrite', (store) => {
                 store.delete(row.key);
@@ -309,15 +351,24 @@ async function adoptLegacyWrites() {
     }
 }
 /**
+ * An economy call's answer when its session is over. No queued RPC answers `session_superseded` today, and
+ * none may start to: SDK 0.16.1 deletes the row on it. This SDK keeps it.
+ */
+const CLOSED_CODES = new Set(['session_closed', 'session_superseded']);
+/**
  * The token's game session is gone: closed by a newer portal, by exit, or past its
  * lease. Nakama answers an expired JWT with HTTP 401.
  */
 function deadSession(error) {
     if (!(error instanceof HubSdkError))
         return false;
-    if (error.code === 'session_closed' || error.code === 'unauthorized' || error.code === 'not_game_session')
+    if (CLOSED_CODES.has(error.code) || error.code === 'unauthorized' || error.code === 'not_game_session')
         return true;
     return error.code === 'rpc_failed' && error.status === 401;
+}
+/** The hub answered that this game session is over, or the SDK's own refresh was refused. */
+function saysOver(error) {
+    return error instanceof HubSdkError && (CLOSED_CODES.has(error.code) || error.code === 'not_game_session');
 }
 /** The access token itself was refused (an expired 2 h JWT). A refresh can cure it. */
 function expiredToken(error) {
@@ -365,20 +416,44 @@ function finalRefusal(error) {
         return false;
     return !deadSession(error) && !RETRY_CODES.has(error.code);
 }
-async function forget(row) {
+/**
+ * For an error of `reportEvent` or `earnTickets` (0.17.0): true when the SDK keeps the reward on this device and sends
+ * it later by itself. A lost connection is a plain `TypeError` without a code, and still true. For an exchange or a
+ * purchase, false means that nothing was taken and nothing will be; true, that it is not decided.
+ */
+export function rewardWaits(error) {
+    const queued = error instanceof HubSdkError ? error.details?.queued : undefined;
+    return typeof queued === 'boolean' ? queued : !finalRefusal(error);
+}
+/**
+ * A waiting reward that only found this session's Ticket cap full: the player's next session has room
+ * for it. Not for an event: the hub stores that refusal under the key, so asking again changes nothing.
+ */
+function fitsNextSession(row, error) {
+    if (row.rpc !== 'tickets.earn' || !(error instanceof HubSdkError) || error.code !== 'session_ticket_cap')
+        return false;
+    return typeof row.body.amount === 'number' && row.body.amount <= SESSION_TICKET_CAP;
+}
+/** False when the browser could not delete the row: it is sent again at the next `init`. */
+async function forget(box, row) {
     const id = row.id ?? rowId(row);
-    memoryWrites.delete(id);
-    if (!useIndexedDb())
-        return;
+    box.memory.delete(id);
+    if (!useIndexedDb(box))
+        return !inBrowser.has(id);
     try {
         await withStore(HUB_OUTBOX_DB_SCOPED, 'readwrite', (store) => {
             store.delete(id);
         });
+        inBrowser.delete(id);
+        return true;
     }
     catch (error) {
-        // The server has answered. A copy left behind is sent again on the next init with the same key,
-        // which gets the stored answer, not a second credit.
+        // The server has answered. A copy left behind is sent again on the next init with the same key. A write
+        // that was done gets its stored answer. A refused `tickets.earn` may be paid then, which is why a game
+        // never moves Tickets it has sent to a new key (docs/contracts/sign-in-import.md §3.4). A refused purchase
+        // may go through then, so its refusal says `details.queued: true`.
         warnStorage(error);
+        return !inBrowser.has(id);
     }
 }
 /**
@@ -388,14 +463,34 @@ async function forget(row) {
  */
 export function createLiveHubSdk(env, client) {
     const resolved = resolveHubEnv(env);
+    const box = client.outbox ? { memory: client.outbox, durable: false } : BROWSER_OUTBOX;
     let active = null;
+    const live = createLiveFeatures({
+        resolved,
+        active: () => active !== null,
+        lost: () => lost !== null,
+        sid: () => active?.sid ?? null,
+        verified: () => active !== null && isVerifiedVisit(active.game, active.ticket, resolved.session),
+        call(id, body) {
+            const session = active;
+            if (!session)
+                return Promise.reject(lost ? sessionEnded() : new HubSdkError('no_session', 'There is no hub session'));
+            return authed(session, (token) => client.rpc(id, body, { token }));
+        },
+        signedOut() {
+            if (active)
+                loseSession(active);
+        },
+    });
     function sessionKey(game) {
         return `hub:${game}:session`;
     }
+    /** The tab's storage did not take the session, so this page goes on from memory. */
+    let unstored = false;
     function readCached(game) {
         const raw = resolved.session.getItem(sessionKey(game));
         if (!raw)
-            return null;
+            return unstored && active?.game === game ? active : null;
         try {
             const parsed = JSON.parse(raw);
             if (parsed.game !== game || !parsed.token || !parsed.playerId || !parsed.sid)
@@ -421,13 +516,38 @@ export function createLiveHubSdk(env, client) {
             return null;
         }
     }
-    function writeCached(session) {
-        for (const game of GAME_IDS)
-            resolved.session.removeItem(sessionKey(game));
-        resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
+    /**
+     * Is what this tab keeps this session, or nothing? After the browser's Back it can be a newer one, also another
+     * player's: a game was opened here after this page. That page needs it for a reload.
+     */
+    function tabIsOf({ sid }) {
+        return GAME_IDS.every((game) => (readCached(game)?.sid ?? sid) === sid);
+    }
+    function forgetCached(session) {
+        if (tabIsOf(session))
+            resolved.session.removeItem(sessionKey(session.game));
+    }
+    /** The page goes on with this session. Another player's is on trial until `settle`: the owner's stays in `lost`. */
+    function take(session) {
+        const before = lost ?? active;
+        lost = before?.playerId === owner && session.playerId !== owner ? before : null;
         active = session;
         ended = null;
-        endedGame = null;
+    }
+    /** `opened`: the tab is this session's, whatever it had before. Otherwise only when it keeps no other one. */
+    function writeCached(session, opened = false) {
+        take(session);
+        if (opened || tabIsOf(session)) {
+            for (const game of GAME_IDS)
+                resolved.session.removeItem(sessionKey(game));
+            try {
+                resolved.session.setItem(sessionKey(session.game), JSON.stringify(session));
+            }
+            catch {
+                // Full. A reload will not find the session, but the visit itself needs no storage.
+            }
+            unstored = resolved.session.getItem(sessionKey(session.game)) === null;
+        }
         scheduleRenew(session);
     }
     function sessionInfo(session) {
@@ -441,18 +561,16 @@ export function createLiveHubSdk(env, client) {
     }
     let shownItems;
     let shownGates;
+    /** The item ids in an answer of the hub. */
+    function itemIds(value) {
+        return Array.isArray(value) ? value.filter((id) => typeof id === 'string' && id !== '' && !id.includes('/')) : [];
+    }
     /** Copy items and gates. Drop any missing-item list a payload might carry. */
     function readInventory(profile) {
         shownItems = undefined;
         shownGates = undefined;
-        if (Array.isArray(profile.items)) {
-            const items = [];
-            for (const id of profile.items) {
-                if (typeof id === 'string' && id && !id.includes('://') && !id.includes('/'))
-                    items.push(id);
-            }
-            shownItems = items;
-        }
+        if (Array.isArray(profile.items))
+            shownItems = itemIds(profile.items);
         if (!Array.isArray(profile.gates))
             return;
         const gates = [];
@@ -494,6 +612,7 @@ export function createLiveHubSdk(env, client) {
     function standalone(serverTime) {
         active = null;
         clearRenew();
+        clearResend();
         return {
             playerId: getOrCreateDeviceId(resolved.local),
             ranked: false,
@@ -522,21 +641,28 @@ export function createLiveHubSdk(env, client) {
         session.relics.push(granted);
         writeCached(session);
     }
+    /** The refusal of a purchase that is still in the outbox (see `forget`). */
+    function stillQueued(error) {
+        if (!(error instanceof HubSdkError))
+            return error;
+        return new HubSdkError(error.code, error.message, error.status, error.capLeft, error.sessionCapLeft, error.dailyCapLeft, { ...error.details, queued: true });
+    }
     /**
      * One attempt. A lost response rejects and leaves the queued record in place. A final
      * refusal from the server drops the record and still rejects, so the caller sees it.
+     * `waited`: the row comes from the outbox and nobody sees the refusal (see `fitsNextSession`).
      */
-    async function transmit(row) {
+    async function transmit(row, waited = false) {
         let response;
         try {
             response = await client.rpc(row.rpc, { ...row.body, key: row.key }, { token: row.token, needsAnswer: true });
         }
         catch (error) {
-            if (finalRefusal(error))
-                await forget(row);
+            if (finalRefusal(error) && !(waited && fitsNextSession(row, error)) && !(await forget(box, row)) && !REWARD_RPCS.has(row.rpc))
+                throw stillQueued(error);
             throw error;
         }
-        await forget(row);
+        await forget(box, row);
         // Only this player's own row: a drain also delivers rows another player left in this browser.
         if (active && row.gameId === active.game && row.rpc === 'session.event' && tokenUser(row.token) === tokenUser(active.token))
             noteGrant(active, response);
@@ -556,22 +682,72 @@ export function createLiveHubSdk(env, client) {
         if (!owner || owner !== tokenUser(active.token))
             return row;
         const next = { ...row, token: active.token };
-        await putWrite(next);
+        await putWrite(box, next);
         return next;
     }
+    /**
+     * Rejection of an economy call because the session is over (0.17.0). `details.queued`: it waits on this
+     * device and is sent in the player's next session. `details.waiting`: how many rewards wait like that.
+     */
+    async function overError(session, reward, queued) {
+        const text = !queued
+            ? 'The hub session has ended; nothing was sent'
+            : reward
+                ? 'The hub session has ended; the reward waits for the next one'
+                : 'The hub session has ended; an earlier try had no answer and is checked in the next one';
+        const details = reward ? { queued, waiting: await waitingRewards(box, session) } : { queued };
+        return new HubSdkError('session_closed', text, undefined, undefined, undefined, undefined, details);
+    }
+    /** Sends one economy write under its key, on `session`: the live one, or the one that ended in this visit. */
     async function sendOnce(session, rpc, key, body) {
-        const row = await remember({ rpc, body, key, token: session.token, gameId: session.game });
-        // rebind inside: after a refresh the row moves onto the new token before the retry.
-        return authed(session, async () => transmit(await rebind(row)));
+        const reward = REWARD_RPCS.has(rpc);
+        const write = { rpc, body, key, token: session.token, gameId: session.game };
+        const over = active !== session || live.isOver();
+        if (over && !reward && !(await readWrite(box, rowId(write))))
+            throw await overError(session, false, inBrowser.has(rowId(write)));
+        const { row, known } = await remember(box, write);
+        // Only a key sent before is worth asking about: the hub looks the key up before the session.
+        if (over && (!known || active !== session))
+            throw await overError(session, reward, true);
+        try {
+            // rebind inside: after a refresh the row moves onto the new token before the retry.
+            return await withToken(session, async () => transmit(await rebind(row)));
+        }
+        catch (error) {
+            if (active === session && saysOver(error))
+                void live.closed();
+            if (!saysOver(error) && !(over && !finalRefusal(error)))
+                throw error;
+            const queued = reward || known || !(await forget(box, row));
+            throw await overError(session, reward, queued);
+        }
     }
     /** End the active session: closed by a newer portal or by exit, or past its lease. */
     function dropActive() {
         if (active)
-            resolved.session.removeItem(sessionKey(active.game));
+            forgetCached(active);
         active = null;
         shownItems = undefined;
         shownGates = undefined;
         clearRenew();
+        clearResend();
+    }
+    /**
+     * The login behind `session` is over. Always before the game hears of it (`live.end`): what it does in its listener
+     * already counts as after the end.
+     */
+    function loseSession(session) {
+        dropActive();
+        ended = session;
+        // Rewards are kept only for the player whose page it is. Otherwise it was over before this page had it: standalone.
+        lost = session.playerId === owner ? session : null;
+    }
+    /** An `init` or a ticket is through with this player's session: from now on it is their page. */
+    function settle(playerId) {
+        if (active?.playerId !== playerId)
+            return;
+        owner = playerId;
+        lost = null;
     }
     /**
      * One refresh in flight per refresh token, shared by init(), refreshSession() and the
@@ -591,31 +767,63 @@ export function createLiveHubSdk(env, client) {
         refreshing = { refreshToken, promise };
         return promise;
     }
-    /** A session for this game holding a different token than `staleToken`: someone already refreshed. */
-    function newerSession(game, staleToken) {
-        if (active && active.game === game && active.token !== staleToken)
-            return active;
-        const cached = readCached(game);
-        return cached && cached.token !== staleToken ? cached : null;
+    /** A session of the same player and game with another token than `staleToken`: someone already refreshed. */
+    function newerSession({ game, playerId }, staleToken) {
+        return [active, readCached(game)].find((other) => other?.game === game && other.playerId === playerId && other.token !== staleToken) ?? null;
     }
     /**
-     * Set when a refresh was refused for a session that had already expired (0.13.0): the session
-     * ended mid-visit. Saves then reject with it instead of resolving as a standalone no-op, so a
-     * progress store does not report a write that never happened as synced.
+     * The session whose login ended mid-visit (0.13.0): its refresh was refused, or the hub said the
+     * player signed out (0.17.0). Saves then reject instead of resolving as a standalone no-op, so a
+     * progress store does not report a write that never happened as synced. Rewards are still stored
+     * under this player, for their next session. Beside `active` it is the player whose page it still is, while an
+     * `init` with another player's session is on its way: so it goes first for what the game earns and saves.
      */
+    let lost = null;
+    /** Whose page it is: the player of the last session that an `init` or `redeemTicket` was through with. */
+    let owner = null;
+    /** The session that ended, also before this page loaded, until `exit()` has taken the player back to the hub. */
     let ended = null;
-    /** The game whose session `ended`, until `exit()` has taken the player back to the hub (0.16.0). */
-    let endedGame = null;
     const beforeExit = new Set();
     /** Refresh this long before the access token expires, on any game RPC. */
     const REFRESH_AHEAD_MS = 300_000;
     /** The renewal timer fires this long before expiry, so a page-exit keepalive never carries a dead token. */
     const RENEW_TIMER_AHEAD_MS = 600_000;
     let renewTimer = null;
+    let resendTimer = null;
+    /** When that one is due, on this page's clock, and for which session. */
+    let resendDue = null;
     function clearRenew() {
         if (renewTimer !== null)
             clearTimeout(renewTimer);
         renewTimer = null;
+    }
+    function clearResend() {
+        if (resendTimer !== null)
+            clearTimeout(resendTimer);
+        resendTimer = null;
+        resendDue = null;
+    }
+    /** Stops that timer while an `init` is on its way. The returned function sets it again when the page still has the session. */
+    function holdResend() {
+        const due = resendDue;
+        clearResend();
+        return () => {
+            if (due && !resendDue && active?.sid === due.sid)
+                scheduleResend(active, due.at - resolved.now());
+        };
+    }
+    /** `init` was too early for a waiting row: sends the waiting rows once more, `waitMs` from now. */
+    function scheduleResend(session, waitMs) {
+        clearResend();
+        if (waitMs > LONGEST_RETRY_MS || typeof setTimeout !== 'function')
+            return;
+        resendDue = { sid: session.sid, at: resolved.now() + waitMs };
+        resendTimer = setTimeout(() => {
+            clearResend();
+            if (active === session && !live.isOver())
+                void drain(session.game, true).catch((error) => warnRow('waiting rewards were not sent', error));
+        }, Math.max(0, waitMs) + 1000);
+        resendTimer.unref?.();
     }
     /**
      * A keepalive `save.put` on page exit cannot wait for a refresh, so the access token is renewed
@@ -644,7 +852,9 @@ export function createLiveHubSdk(env, client) {
      *
      * - Someone already refreshed it (this or another SDK in the tab): use that token.
      * - The refresh failed for a network reason (offline, 5xx, 408, 429): false, keep the token.
-     * - The refresh was refused: when `expired`, the session has ended. It is dropped, and this
+     * - The refresh was refused, and this player has a newer session in the tab: use its token. Another player's
+     *   token is never used: the call would act for them.
+     * - The refresh was refused otherwise: when `expired`, the session has ended. It is dropped, and this
      *   rejects with `session_closed` (later saves reject the same way). Otherwise false: the
      *   token still works for now.
      */
@@ -662,8 +872,8 @@ export function createLiveHubSdk(env, client) {
                 return true;
             if (!refreshRefused(error))
                 return false;
-            const newer = newerSession(session.game, staleToken);
-            if (newer && newer !== session) {
+            const newer = newerSession(session, staleToken);
+            if (newer) {
                 session.token = newer.token;
                 session.refreshToken = newer.refreshToken ?? session.refreshToken;
                 if (active === session)
@@ -672,13 +882,11 @@ export function createLiveHubSdk(env, client) {
             }
             if (!expired)
                 return false;
-            const closed = new HubSdkError('session_closed', 'The hub session has ended; re-enter from the hub to keep saving');
             if (active === session) {
-                dropActive();
-                ended = closed;
-                endedGame = session.game;
+                loseSession(session);
+                live.end('signed_out', false);
             }
-            throw closed;
+            throw sessionEnded();
         }
         if (session.token === staleToken) {
             session.token = fresh.token;
@@ -693,7 +901,7 @@ export function createLiveHubSdk(env, client) {
      * expires within REFRESH_AHEAD_MS, and on a 401 refresh once and retry once. `run` gets the
      * token to send.
      */
-    async function authed(session, run) {
+    async function withToken(session, run) {
         const expiresAt = tokenExpiryMs(session.token);
         if (expiresAt && expiresAt - resolved.now() <= REFRESH_AHEAD_MS) {
             await renew(session, session.token, expiresAt <= resolved.now());
@@ -710,13 +918,37 @@ export function createLiveHubSdk(env, client) {
             return run(session.token);
         }
     }
+    /** `withToken`, and when the answer says the session may be over, the SDK asks the hub (0.17.0). */
+    async function authed(session, run) {
+        try {
+            return await withToken(session, run);
+        }
+        catch (error) {
+            if (active === session && saysOver(error))
+                live.look();
+            throw error;
+        }
+    }
+    /** What saves reject with once the login itself is over. */
+    function sessionEnded() {
+        return new HubSdkError('session_closed', 'The hub session has ended; re-enter from the hub to keep saving');
+    }
+    /** The game's last chance to save on this session, before the page goes to the hub. */
+    function runBeforeExit() {
+        for (const callback of [...beforeExit]) {
+            try {
+                callback();
+            }
+            catch (error) {
+                console.warn('hub-sdk: a before-exit callback failed', error);
+            }
+        }
+    }
     /** The live session for a save call, or null standalone. A session that ended mid-visit throws. */
     function saveSession() {
-        if (active)
-            return active;
-        if (ended)
-            throw ended;
-        return null;
+        if (lost)
+            throw sessionEnded();
+        return active;
     }
     function warnRow(what, error) {
         // A HubSdkError is a server or session answer and is expected here. Anything else may be
@@ -740,19 +972,38 @@ export function createLiveHubSdk(env, client) {
      * - a network failure, an HTTP error or a storage error leaves the row queued for the
      *   next init, and the rows after it are still sent.
      *
-     * profile.get does not report a closed session today, so a row on this session's own token
-     * that comes back dead is the signal: the session ends (standalone, cache cleared) and no
-     * more rows go out on that token.
+     * A row on this session's own token that comes back dead means the session is over, and no more
+     * rows go out on that token. A hub that can say why (0.17.0) is asked, and the session stays for
+     * the cloud saves. An older one cannot: `init` drops the session (standalone, cache cleared).
+     * `midVisit`, from the timer, the game is already playing on it, so it stays there too.
+     *
+     * Returns the latest `retryAt` of this session's rows that were too early (`too_soon`), or 0, and in `gave` the
+     * items that the answers name. Null: no row gave this account anything. `silent`: the hub has stopped answering.
      */
-    async function drain(game) {
-        await adoptLegacyWrites();
+    async function drain(game, midVisit = false) {
+        let retryAt = 0;
+        let gave = null;
+        let gaveTo = null;
+        /** The answer to a row, or the refusal of its Tickets, gave this account a Relic or an item. */
+        const note = (row, answer) => {
+            const { granted, granted_items: items, relic_granted: relic } = (answer ?? {});
+            const named = itemIds(items);
+            const given = typeof granted === 'string' || relic === true || named.length > 0;
+            const user = tokenUser(row.token);
+            if (!given || !active || user !== tokenUser(active.token))
+                return;
+            // Another player may have signed in between two rows.
+            gave = [...(gaveTo === user ? (gave ?? []) : []), ...named];
+            gaveTo = user;
+        };
+        await adoptLegacyWrites(box);
         let rows;
         try {
-            rows = await listWrites();
+            rows = await listWrites(box);
         }
         catch (error) {
             console.warn('hub-sdk: could not read the outbox; queued writes wait for the next init', error);
-            rows = [...memoryWrites.values()];
+            rows = [...box.memory.values()];
         }
         let deadToken = null;
         let timedOut = false;
@@ -762,6 +1013,10 @@ export function createLiveHubSdk(env, client) {
             if (timedOut)
                 break;
             const own = typeof queued.gameId === 'string' && canonicalGameId(queued.gameId) === game;
+            // The hub has said this session is over: its rows wait for the player's next one.
+            const over = live.isOver() ? (active ?? ended) : null;
+            if (own && over && tokenUser(queued.token) === tokenUser(over.token))
+                continue;
             if (!own) {
                 // Another game's row on an expired token can only land through its own game's rebind.
                 const expiresAt = tokenExpiryMs(queued.token);
@@ -776,24 +1031,71 @@ export function createLiveHubSdk(env, client) {
                 if (deadToken !== null && row.token === deadToken)
                     continue;
                 if (own && session && row.token === session.token)
-                    await authed(session, async () => transmit(await rebind(row)));
+                    note(row, await withToken(session, async () => transmit(await rebind(row), true)));
                 else
-                    await transmit(row);
+                    note(row, await transmit(row, true));
             }
             catch (error) {
                 if (own && session && row.token === session.token && deadSession(error)) {
                     deadToken = session.token;
-                    if (active === session)
-                        dropActive();
+                    if (active === session && !(await live.explain()) && active === session) {
+                        if (!midVisit)
+                            loseSession(session);
+                        live.end('closed', midVisit);
+                    }
                     continue;
                 }
-                if (error instanceof HubSdkError && error.code === 'timeout')
-                    timedOut = true;
+                if (error instanceof HubSdkError) {
+                    note(row, error.details);
+                    if (error.code === 'timeout')
+                        timedOut = true;
+                    if (error.code === 'too_soon' && own && session && active === session && row.token === session.token)
+                        retryAt = Math.max(retryAt, error.retryAt ?? 0);
+                }
                 warnRow(`outbox row ${queued.key} failed`, error);
             }
         }
+        return { retryAt, gave: !active || gaveTo !== tokenUser(active.token) ? null : gave, silent: timedOut };
     }
-    async function rememberAuth(game, auth, ticket) {
+    /**
+     * A waiting row has just given something, so what the profile said at the start is out of date: items, what
+     * comes with a Relic, gates. Without an answer the next `init` has the rest. A `silent` hub is not asked now.
+     *
+     * Returns the items that are news: the ones that an answer has `named`, and the ones that were not in the first look.
+     * After a lost answer the first look has the item already, and no page has heard of it.
+     */
+    async function readAgain(named, silent) {
+        const session = active;
+        if (!session)
+            return [];
+        const profile = silent ? null : await client.rpc('profile.get', {}, { token: session.token }).catch(() => null);
+        if (active !== session)
+            return [];
+        const [items, gates] = [shownItems, shownGates];
+        if (profile) {
+            // It may also say that the player has signed out meanwhile, or opened another game.
+            live.read(profile);
+            if (active !== session)
+                return [];
+            // Added to what is known, never taken away: a game's own test hub may answer with its first profile again.
+            session.relics = [...new Set([...session.relics, ...asRelics(profile.relics)])];
+            session.otherRelics = [...new Set([...(session.otherRelics ?? []), ...otherRelicIds(profile.relics)])];
+            readInventory(profile);
+            if (!shownGates?.length)
+                shownGates = gates;
+            writeCached(session);
+            // Empty lists are the hub's answer when it could not read them.
+            if (shownItems?.length)
+                return shownItems.filter((id) => named.includes(id) || (items?.length && !items.includes(id)));
+        }
+        // The answers are all there is. Without a first look the list stays away: one item in it would say "and nothing else".
+        shownItems = items?.length ? [...new Set([...items, ...named])] : items;
+        return [...new Set(named)];
+    }
+    /** Counts the tickets that were sent, and the newest one that has opened a session. */
+    let redeems = 0;
+    let opened = 0;
+    async function rememberAuth(game, auth, ticket, nth) {
         const vars = sessionVarsFromToken(auth.token);
         let relics = [];
         let otherRelics = [];
@@ -802,12 +1104,13 @@ export function createLiveHubSdk(env, client) {
         let playerId = auth.userId;
         let ranked = vars.ranked === '1';
         let serverTime = 0;
+        let seen = null;
         try {
             const profile = await client.rpc('profile.get', {}, { token: auth.token });
             relics = asRelics(profile.relics);
             otherRelics = otherRelicIds(profile.relics);
             effects = flatEffects(profile.effects);
-            readInventory(profile);
+            seen = profile;
             if (typeof profile.ticketsCapLeft === 'number')
                 ticketsCapLeft = profile.ticketsCapLeft;
             if (profile.playerId)
@@ -819,8 +1122,12 @@ export function createLiveHubSdk(env, client) {
         catch {
             // The session token is still valid. The next init can load the profile.
         }
-        if (!vars.sid)
+        // A newer ticket was faster: the page is that player's.
+        if (!vars.sid || nth < opened)
             return serverTime;
+        opened = nth;
+        live.forget();
+        readInventory(seen ?? {});
         writeCached({
             game,
             playerId,
@@ -833,26 +1140,31 @@ export function createLiveHubSdk(env, client) {
             otherRelics,
             ticketsCapLeft,
             ticket,
-        });
+        }, true);
+        if (seen)
+            live.read(seen);
+        if (active)
+            live.opened();
         return serverTime;
     }
     async function redeemCustom(game, ticket) {
         const authenticateCustom = client.authenticateCustom;
         if (!authenticateCustom)
             throw new HubSdkError('auth_failed', 'Custom authentication is unavailable');
+        const nth = (redeems += 1);
         let auth;
         try {
             auth = await authenticateCustom(`t:${ticket}`, false, { game });
         }
         catch (error) {
-            // The fragment was emptied before the request. Put an unanswered ticket back, so a retry or a
-            // reload can redeem it, unless a newer one has arrived meanwhile.
-            if (redeemUnanswered(error) && !readTicketParam(resolved.readHash())) {
+            // The fragment was emptied before the request. Put an unanswered ticket back, so a retry or a reload can
+            // redeem it. Only the newest one: after an older one the next page would be the player before's.
+            if (redeemUnanswered(error) && nth === redeems && !readTicketParam(resolved.readHash())) {
                 resolved.writeHash(withTicketParam(resolved.readHash(), ticket));
             }
             throw error;
         }
-        const serverTime = await rememberAuth(game, auth, ticket);
+        const serverTime = await rememberAuth(game, auth, ticket, nth);
         return { token: auth.token, refreshToken: auth.refreshToken, serverTime };
     }
     /**
@@ -868,119 +1180,188 @@ export function createLiveHubSdk(env, client) {
             return false;
         return error.code === 'ticket_used' || cached.ticket === ticket;
     }
+    /**
+     * Takes the ticket out of the address. Null when there is none, or when another site sent it: every
+     * way to redeem a ticket asks `beginHubVisit` first, whether or not the game has.
+     */
+    function takeTicket(game) {
+        // Read first: a game's own `readHash` may give the ticket only until the first write (Sproto Coop Battle's).
+        // The check below gets the same text, so no ticket is used that it has not seen.
+        const arrived = resolved.readHash();
+        const { kind } = beginHubVisit(game, visitEnvOf(env, { ...resolved, readHash: () => arrived }));
+        const hash = resolved.readHash();
+        const ticket = readTicketParam(arrived);
+        if (ticket !== null)
+            resolved.writeHash(stripTicketParam(hash));
+        return kind === 'refused' ? null : ticket;
+    }
+    /** The work of `init`: takes the ticket or this tab's session, then sends what waits. */
+    async function load(game) {
+        const token = takeTicket(game);
+        let serverTime = 0;
+        shownItems = undefined;
+        shownGates = undefined;
+        // Until the hub has answered, rewards go on waiting for the player whose sign-out was noticed before this `init`.
+        if (lost?.game !== game)
+            lost = ended = null;
+        let refused = null;
+        if (token) {
+            try {
+                serverTime = (await redeemCustom(game, token)).serverTime;
+            }
+            catch (error) {
+                if (!resumesSession(game, token, error))
+                    throw error;
+                refused = error;
+            }
+            if (!refused && !active)
+                throw new HubSdkError('ticket_invalid', 'Redeem did not return a session');
+        }
+        if (!token || refused) {
+            const cached = readCached(game);
+            if (!cached) {
+                active = null;
+                // The sign-out was noticed before this `init`. It is still that player's page.
+                if (lost)
+                    live.end('signed_out', false);
+            }
+            else {
+                const loadProfile = (sessionToken) => client.rpc('profile.get', {}, { token: sessionToken });
+                let profile = null;
+                let dead = false;
+                let current = cached;
+                /** Another call was faster: a ticket opened a new session, or an `init` found this one gone. That counts. */
+                const replaced = () => active !== current && readCached(game)?.sid !== current.sid;
+                /**
+                 * Before the page goes on with this session. What it asked for on the way was answered for the one it had,
+                 * which can be another player's.
+                 */
+                const leaveOther = () => {
+                    if (active?.sid !== current.sid)
+                        live.forget();
+                };
+                const retryProfile = async () => {
+                    try {
+                        profile = await loadProfile(current.token);
+                    }
+                    catch (retryError) {
+                        dead = deadSession(retryError);
+                    }
+                };
+                try {
+                    profile = await loadProfile(current.token);
+                }
+                catch (error) {
+                    if (expiredToken(error) && current.refreshToken && client.sessionRefresh) {
+                        // The 2 h access token lapsed (a tab restored after sleep) while the refresh
+                        // token and the lease may still hold: refresh, keep it, and retry once.
+                        const staleToken = current.token;
+                        try {
+                            const fresh = await refreshShared(current.refreshToken);
+                            if (!replaced()) {
+                                current.token = fresh.token;
+                                current.refreshToken = fresh.refreshToken || current.refreshToken;
+                                leaveOther();
+                                writeCached(current);
+                                await retryProfile();
+                            }
+                        }
+                        catch (refreshError) {
+                            // Another path may already have rotated the token: keep that session.
+                            const newer = refreshRefused(refreshError) ? newerSession(current, staleToken) : null;
+                            if (newer) {
+                                current = newer;
+                                await retryProfile();
+                            }
+                            else {
+                                dead = refreshRefused(refreshError);
+                            }
+                        }
+                    }
+                    else {
+                        dead = deadSession(error);
+                    }
+                }
+                if (replaced()) {
+                    // Nothing to do.
+                }
+                else if (dead) {
+                    // Run standalone until the hub sends a fresh ticket. Do not keep showing it as live.
+                    forgetCached(current);
+                    loseSession(current);
+                    live.end('signed_out', false);
+                }
+                else if (profile) {
+                    const loaded = profile;
+                    current.relics = asRelics(loaded.relics);
+                    current.otherRelics = otherRelicIds(loaded.relics);
+                    readInventory(loaded);
+                    if (loaded.playerId)
+                        current.playerId = loaded.playerId;
+                    if (typeof loaded.ticketsCapLeft === 'number')
+                        current.ticketsCapLeft = loaded.ticketsCapLeft;
+                    serverTime = clockMs(loaded.serverTime);
+                    leaveOther();
+                    writeCached(current);
+                    live.read(loaded);
+                }
+                else {
+                    // Offline or a server hiccup: the token may still be good. The next init retries.
+                    leaveOther();
+                    take(current);
+                    scheduleRenew(current);
+                }
+            }
+        }
+        // The session the refused ticket fell back on is gone too: answer as the refusal did.
+        if (refused && !active)
+            throw refused;
+        if (active)
+            live.opened();
+        // The device's clock may be wrong: only the time between two hub answers counts.
+        const clockAhead = serverTime ? serverTime - resolved.now() : 0;
+        const { retryAt, gave, silent } = await drain(game);
+        const newItems = gave ? await readAgain(gave, silent) : [];
+        if (!active)
+            return standalone(serverTime);
+        if (retryAt)
+            scheduleResend(active, retryAt - clockAhead - resolved.now());
+        const result = live.decorate(withInventory(profileOf(active, serverTime)));
+        if (newItems.length)
+            result.newItems = newItems;
+        const waiting = await waitingRewards(box, active);
+        if (waiting)
+            result.waiting = waiting;
+        return result;
+    }
     return {
         async redeemTicket({ game: gameId }) {
             const game = canonicalGameId(gameId);
             if (!game)
                 throw new HubSdkError('bad_game', `Unknown game "${gameId}"`);
-            const ticket = readTicketParam(resolved.readHash());
-            resolved.writeHash(stripTicketParam(resolved.readHash()));
+            const ticket = takeTicket(game);
             if (!ticket)
                 throw new HubSdkError('ticket_invalid', 'Missing ticket');
-            return redeemCustom(game, ticket);
+            const answer = await redeemCustom(game, ticket);
+            if (active?.token === answer.token)
+                settle(active.playerId);
+            return answer;
         },
         async init(gameId) {
             const game = canonicalGameId(gameId);
             if (!game)
                 throw new HubSdkError('bad_game', `Unknown game "${gameId}"`);
-            const token = readTicketParam(resolved.readHash());
-            let serverTime = 0;
-            shownItems = undefined;
-            shownGates = undefined;
-            ended = null;
-            endedGame = null;
-            let refused = null;
-            if (token) {
-                resolved.writeHash(stripTicketParam(resolved.readHash()));
-                try {
-                    serverTime = (await redeemCustom(game, token)).serverTime;
-                }
-                catch (error) {
-                    if (!resumesSession(game, token, error))
-                        throw error;
-                    refused = error;
-                }
-                if (!refused && !active)
-                    throw new HubSdkError('ticket_invalid', 'Redeem did not return a session');
+            const loaded = live.begin();
+            const sendAgain = holdResend();
+            try {
+                const result = await load(game);
+                settle(result.playerId);
+                return result;
             }
-            if (!token || refused) {
-                const cached = readCached(game);
-                if (!cached) {
-                    active = null;
-                }
-                else {
-                    const loadProfile = (sessionToken) => client.rpc('profile.get', {}, { token: sessionToken });
-                    let profile = null;
-                    let dead = false;
-                    let current = cached;
-                    const retryProfile = async () => {
-                        try {
-                            profile = await loadProfile(current.token);
-                        }
-                        catch (retryError) {
-                            dead = deadSession(retryError);
-                        }
-                    };
-                    try {
-                        profile = await loadProfile(current.token);
-                    }
-                    catch (error) {
-                        if (expiredToken(error) && current.refreshToken && client.sessionRefresh) {
-                            // The 2 h access token lapsed (a tab restored after sleep) while the refresh
-                            // token and the lease may still hold: refresh, keep it, and retry once.
-                            const staleToken = current.token;
-                            try {
-                                const fresh = await refreshShared(current.refreshToken);
-                                current.token = fresh.token;
-                                current.refreshToken = fresh.refreshToken || current.refreshToken;
-                                writeCached(current);
-                                await retryProfile();
-                            }
-                            catch (refreshError) {
-                                // Another path may already have rotated the token: keep that session.
-                                const newer = refreshRefused(refreshError) ? newerSession(game, staleToken) : null;
-                                if (newer) {
-                                    current = newer;
-                                    await retryProfile();
-                                }
-                                else {
-                                    dead = refreshRefused(refreshError);
-                                }
-                            }
-                        }
-                        else {
-                            dead = deadSession(error);
-                        }
-                    }
-                    if (dead) {
-                        // Run standalone until the hub sends a fresh ticket. Do not keep showing it as live.
-                        resolved.session.removeItem(sessionKey(game));
-                        active = null;
-                        clearRenew();
-                    }
-                    else if (profile) {
-                        const loaded = profile;
-                        current.relics = asRelics(loaded.relics);
-                        current.otherRelics = otherRelicIds(loaded.relics);
-                        readInventory(loaded);
-                        if (loaded.playerId)
-                            current.playerId = loaded.playerId;
-                        if (typeof loaded.ticketsCapLeft === 'number')
-                            current.ticketsCapLeft = loaded.ticketsCapLeft;
-                        serverTime = clockMs(loaded.serverTime);
-                        writeCached(current);
-                    }
-                    else {
-                        // Offline or a server hiccup: the token may still be good. The next init retries.
-                        active = current;
-                    }
-                }
+            finally {
+                loaded();
+                sendAgain();
             }
-            // The session the refused ticket fell back on is gone too: answer as the refusal did.
-            if (refused && !active)
-                throw refused;
-            await drain(game);
-            return withInventory(active ? profileOf(active, serverTime) : standalone(serverTime));
         },
         async reportEvent(eventId, data, key, opts) {
             if (!key)
@@ -988,12 +1369,13 @@ export function createLiveHubSdk(env, client) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) {
                 throw new HubSdkError('bad_event', 'Event data must be an object');
             }
-            if (!active)
+            const session = lost ?? active;
+            if (!session)
                 return {};
             const body = { eventId, data };
             if (opts?.godMode === true)
                 body.godMode = true;
-            const result = await sendOnce(active, 'session.event', key, body);
+            const result = await sendOnce(session, 'session.event', key, body);
             const answer = result && typeof result === 'object' ? result : {};
             const out = {};
             if (typeof answer.granted === 'string') {
@@ -1020,7 +1402,7 @@ export function createLiveHubSdk(env, client) {
             if (!Number.isFinite(value) || value < 0)
                 throw new HubSdkError('bad_score', 'Score must be a non-negative number');
             // The server owns eligibility (ranked gate, god mode, bounds), so unranked sessions post too.
-            if (!active)
+            if (!active || lost)
                 return;
             const godMode = meta?.godMode === true;
             return authed(active, (token) => client.rpc('score.submit', { boardId, value, meta: meta ?? {}, godMode }, { token }));
@@ -1044,7 +1426,7 @@ export function createLiveHubSdk(env, client) {
             }
             catch (error) {
                 // init() or another instance already rotated the token: use that session.
-                const newer = active ? newerSession(active.game, staleToken) : null;
+                const newer = active === session ? newerSession(session, staleToken) : active;
                 if (newer)
                     return sessionInfo(newer);
                 throw error;
@@ -1063,7 +1445,7 @@ export function createLiveHubSdk(env, client) {
                 throw new HubSdkError('bad_board', `Unknown board "${boardId}"`);
             const variant = opts?.variant ?? '';
             if (!active)
-                return { boardId, variant, order: boardId === 'hpos10i_act_time' || boardId === 'nobu_trial_time' ? 'asc' : 'desc', rows: [], me: null };
+                return { boardId, variant, order: BOARD_ORDER[boardId] === 'asc' ? 'asc' : 'desc', rows: [], me: null };
             const body = { boardId };
             if (opts?.variant !== undefined)
                 body.variant = opts.variant;
@@ -1114,13 +1496,14 @@ export function createLiveHubSdk(env, client) {
                 throw new HubSdkError('bad_amount', 'Ticket amount must be positive');
             if (!reason)
                 throw new HubSdkError('bad_reason', 'A reason is required');
-            if (!active)
+            const session = lost ?? active;
+            if (!session)
                 return { ...NO_SESSION_EARN };
             const body = { amount: Math.floor(amount), reason };
             // Only a true flag is sent, so an ordinary earn has the same body as from an older SDK.
             if (opts?.godMode === true)
                 body.godMode = true;
-            return sendOnce(active, 'tickets.earn', key, body);
+            return sendOnce(session, 'tickets.earn', key, body);
         },
         async exchange(tickets, key) {
             if (!key)
@@ -1128,9 +1511,10 @@ export function createLiveHubSdk(env, client) {
             if (!Number.isFinite(tickets) || tickets <= 0) {
                 throw new HubSdkError('bad_amount', 'Exchange amount must be positive');
             }
-            if (!active)
+            const session = lost ?? active;
+            if (!session)
                 return { verse: 0, ticketsLeft: 0, balance: 0, receiptId: 'noop', verseCapLeft: 0 };
-            return sendOnce(active, 'tickets.exchange', key, { tickets: Math.floor(tickets) });
+            return sendOnce(session, 'tickets.exchange', key, { tickets: Math.floor(tickets) });
         },
         async spendTickets(shopId, itemId, packs, key) {
             if (!key)
@@ -1141,10 +1525,11 @@ export function createLiveHubSdk(env, client) {
                 throw new HubSdkError('bad_amount', 'Quantity must be a positive integer');
             }
             const packsOut = Math.floor(packs);
-            if (!active)
+            const session = lost ?? active;
+            if (!session)
                 return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, spent: 0, balance: 0 };
-            return sendOnce(active, 'tickets.spend', key, {
-                game: active.game,
+            return sendOnce(session, 'tickets.spend', key, {
+                game: session.game,
                 shop_id: shopId,
                 item_id: itemId,
                 packs: packsOut,
@@ -1159,16 +1544,20 @@ export function createLiveHubSdk(env, client) {
                 throw new HubSdkError('bad_amount', 'Quantity must be a positive integer');
             }
             const packsOut = Math.floor(packs);
-            if (!active)
+            const session = lost ?? active;
+            if (!session)
                 return { shop_id: shopId, item_id: itemId, packs: packsOut, units: packsOut, credited: 0, balance: 0 };
-            return sendOnce(active, 'tickets.sell', key, {
-                game: active.game,
+            return sendOnce(session, 'tickets.sell', key, {
+                game: session.game,
                 shop_id: shopId,
                 item_id: itemId,
                 packs: packsOut,
             });
         },
         async getTicketBalance() {
+            // 0 would read as "all Tickets spent". Without any session it stays 0, as before.
+            if (lost)
+                throw sessionEnded();
             if (!active)
                 return { balance: 0, sessionCapLeft: 0, dailyCapLeft: 0, serverTime: 0 };
             const session = active;
@@ -1180,6 +1569,18 @@ export function createLiveHubSdk(env, client) {
                 serverTime: clockMs(body.serverTime),
             };
         },
+        ...live.members,
+        signIn(gameId, opts) {
+            const game = canonicalGameId(gameId);
+            if (!game)
+                throw new HubSdkError('bad_game', `Unknown game "${gameId}"`);
+            if (active)
+                runBeforeExit();
+            resolved.clearBeforeUnload();
+            resolved.releasePointer();
+            // The session stays in this tab: a player who presses Back on the hub goes on with it.
+            goSignIn(game, opts ?? {}, visitEnvOf(env, resolved), resolved.assign);
+        },
         onBeforeExit(callback) {
             beforeExit.add(callback);
             return () => {
@@ -1188,25 +1589,23 @@ export function createLiveHubSdk(env, client) {
         },
         exit(reason) {
             // A session that ended mid-visit has nothing to close, but the player still wants the hub.
-            const game = active?.game ?? endedGame;
+            const game = (active ?? ended)?.game;
             if (!game)
                 return;
             if (active) {
                 // The session is still open here, so a last save can go out on it.
-                for (const callback of [...beforeExit]) {
-                    try {
-                        callback();
-                    }
-                    catch (error) {
-                        console.warn('hub-sdk: a before-exit callback failed', error);
-                    }
-                }
+                runBeforeExit();
             }
             const token = active?.token;
-            resolved.session.removeItem(sessionKey(game));
+            // A session that has ended took its own along then.
+            if (active)
+                forgetCached(active);
             active = null;
-            endedGame = null;
+            lost = null;
+            ended = null;
             clearRenew();
+            clearResend();
+            live.stop();
             resolved.clearBeforeUnload();
             resolved.releasePointer();
             if (token)

@@ -24,6 +24,10 @@ function fallbackStore(kind) {
     }
     return store;
 }
+/** True for the in-memory stand-in: what it holds is gone when the page navigates (0.17.0). */
+export function isPageOnly(store) {
+    return store === fallbackStores.local || store === fallbackStores.session;
+}
 export function browserKeyValue(kind) {
     if (typeof window === 'undefined')
         return fallbackStore(kind);

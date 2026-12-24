@@ -156,14 +156,14 @@ export function capturePage(root, skip, maxWidth, holdMs) {
         for (const canvas of frozen)
             delete canvas.toDataURL;
     };
+    // No background: the root's own is behind the canvases on the page, not over them (see captureBackdrop
+    // for its picture).
     return loadPageShot()
         .then(({ domToCanvas }) => domToCanvas(root, {
         width,
         height,
         scale: Math.min(1, maxWidth / width),
         backgroundColor: null,
-        // The root's own background is behind the canvases on the page, not over them (see
-        // captureBackdrop for its picture).
         style: { background: 'transparent', margin },
         timeout: Math.min(MEDIA_WAIT_MS, holdMs),
         onCloneEachNode: (cloned) => {
@@ -201,13 +201,13 @@ export function captureBackdrop(root, maxWidth, timeoutMs) {
         return Promise.resolve(null);
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
+    // No margin: on the page the body's background fills the whole viewport, whatever its margin.
     return loadPageShot()
         .then(({ domToCanvas }) => domToCanvas(root, {
         width,
         height,
         scale: Math.min(1, maxWidth / width),
         backgroundColor: null,
-        // On the page the body's background fills the whole viewport, whatever its margin.
         style: { margin: '0' },
         timeout: Math.min(MEDIA_WAIT_MS, timeoutMs),
         filter: () => false,
