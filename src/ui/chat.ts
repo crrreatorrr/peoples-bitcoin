@@ -61,6 +61,8 @@ export class Chat {
   private opened = false;
   /** Nobody has scrolled back in the log. */
   private atNewest = true;
+  /** The log's height when it was last put at its newest line. */
+  private logHeight = 0;
   /** What tapping a private message put on the line: another name may replace it. */
   private prefill = '';
   /** The strip opened or closed (phone layout). */
@@ -168,8 +170,12 @@ export class Chat {
     });
 
     // Turning the phone, or its keyboard, resizes the log: the newest line stays in view.
-    this.log.addEventListener('scroll', () => (this.atNewest = this.showsNewest()));
+    // A scroll event that comes before the resize is known is not the player reading back.
+    this.log.addEventListener('scroll', () => {
+      if (this.log.clientHeight === this.logHeight) this.atNewest = this.showsNewest();
+    });
     new ResizeObserver(() => {
+      this.logHeight = this.log.clientHeight;
       if (this.atNewest) this.log.scrollTop = this.log.scrollHeight;
     }).observe(this.log);
 

@@ -403,6 +403,15 @@ describe('chat on a touch screen', () => {
     height = 40;
     resized();
     expect(log.scrollTop).toBe(5);
+
+    // Lines are added and the tabs grow in one frame: the browser tells of the scrolling first.
+    chat.add('typed', 'hint');
+    log.fire('scroll');
+    height = 30;
+    log.scrollTop = 60;
+    log.fire('scroll');
+    resized();
+    expect(log.scrollTop).toBe(log.scrollHeight);
   });
 
   it('has a Send button that does what Enter does', () => {
