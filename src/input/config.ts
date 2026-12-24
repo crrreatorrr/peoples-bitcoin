@@ -77,3 +77,14 @@ export const TOUCH = {
   /** A window waits this long after a finger lifts for the click the browser then makes. */
   clickWaitMs: 300,
 } as const;
+
+/** Block and Report (src/input/fresh.ts, src/game/blockReport.ts). Client-only, as above. */
+export const ASK = {
+  /**
+   * Nobody means a button they press sooner than this after it came under the finger: it is the
+   * second half of a double tap. The plaza has the same rule.
+   */
+  freshMs: 400,
+  /** A world that has not answered a block by then: the player hears that it may not count. */
+  answerMs: 8000,
+} as const;

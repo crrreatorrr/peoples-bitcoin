@@ -216,7 +216,10 @@ Online controls (RuneScape-style):
 - **Private messages:** `/m name text`; `/r text` or **Tab** answers the last one. Cross-world PMs work.
   A line that starts with `/` is never said in public chat: if it can't be read, a hint says why.
 - **Quick-chat:** the Quick button. Lines like "My Mining level is 42" are filled in by the server.
-- **Players:** right-click another player for Trade with, Message, Add friend, Ignore.
+- **Players:** right-click another player for Trade with, Message, Add friend, Ignore. Once hub-sdk
+  0.17.0 is vendored and the hub has friends switched on, Block and Report stand in place of Ignore,
+  and also open from a player's chat line: right-click it, hold it on a phone, or press X on it with a
+  controller. A block counts in every game and is undone in the plaza.
 - **Friends and ignores:** at the top of the Settings tab (F10), with each friend's world.
 - **Trading:** both players choose Trade with. Offer items from your bag (click: 1, right-click:
   all), Accept twice (offer, then confirm screen with each side's Terminal value). Any change resets

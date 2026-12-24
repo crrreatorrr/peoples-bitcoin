@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Block and Report (2026-12-24)
+
+Shows once hub-sdk 0.17.0 is vendored and the hub has friends switched on; until then, and in the test
+world, players have Ignore as before. No sim change.
+
+- **Block** stands in place of Ignore on another player, and is also on their chat lines. The game asks
+  once: "Block X in every game? You can undo it in the plaza." The world does the rest, and the chat says
+  how it went. Guests can block too.
+- **Report** stands next to it: pick a reason, see the chat line that goes along, send. Then the game says
+  "Report sent." A private message is sent along only when you report that message, and the window says so
+  first.
+- To open the menu of a chat line, right-click it, hold it on a phone, or press X on it with a controller.
+- Friends in the plaza see that you are in this game for as long as your hub session lasts.
+- A press right after a window came up, changed or closed counts for nothing, so a double tap can neither
+  block nor send.
+
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
 Shows once hub-sdk 0.17.0 is vendored; with 0.16.1 the game looks as before. No sim change.

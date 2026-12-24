@@ -16,6 +16,7 @@ import {
 import { hubVisitStarting } from '@metaverse/hub-sdk';
 import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
+import { accountOf, HubSocial } from './hub/social';
 import { GavelNews } from './hub/gavel';
 import { OpenExchangeStore } from './hub/openExchange';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
@@ -90,6 +91,7 @@ import { buildTriggerContext, hitDelays } from './audio/triggers';
 import { createFrameLoop, crashGuard, pacedStep } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
+import { BlockReport } from './game/blockReport';
 import { LocalDriver, type GameDriver } from './game/driver';
 import { LowHpWatch } from './game/hudFeedback';
 import { PauseClock } from './game/pause';
@@ -104,6 +106,7 @@ import { QuickChatMenu } from './ui/quickchat';
 import { TradeWindow } from './ui/trade';
 import { levelForXp } from './sim/xp';
 import { BankWindow } from './ui/bank';
+import { BlockQuestion, ReportWindow } from './ui/blockReport';
 import { ExchangeWindow } from './ui/exchange';
 import { BuildWindow } from './ui/build';
 import { Chat } from './ui/chat';
@@ -149,6 +152,7 @@ import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
 import './ui/hubItems.css';
+import './ui/blockReport.css';
 import './ui/phone.css';
 
 interface EntityInfo {
@@ -255,6 +259,9 @@ async function boot(): Promise<void> {
     content,
     signIn: accountButton?.run,
   });
+  // The hub's friends, blocks and reports: only with hub SDK 0.17.0, and never in the test world.
+  const social = account ? new HubSocial(bridge) : null;
+  social?.follow();
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -293,7 +300,7 @@ async function boot(): Promise<void> {
   // An older save that could not be read once and can be now: Settings offers it back.
   const oldSave = !online && backupWorthRestoring(content, saveOwner);
   if (loaded) greet(chat, loaded, saveOwner, oldSave);
-  else greetOnline(chat, session!);
+  else greetOnline(chat, session!, social?.on === true);
   crumb(online ? 'world_join' : 'offline_start', {
     zone: state.zone.id,
     ...(session
@@ -447,7 +454,7 @@ async function boot(): Promise<void> {
   // ── Actions ────────────────────────────────────────────────────────────────
   const describe = (entityId: string) =>
     describeEntity(ctx, state, entityId) ??
-    (online ? describeOther(online.replica.others.get(entityId)) : null);
+    (online ? describeOther(online.replica.others.get(entityId), blockReport?.on === true) : null);
   /** Where the last left click, or the right click that opened the menu, landed (client pixels). */
   let clickAt = { x: 0, y: 0 };
   const cross = new ClickCross(document.body);
@@ -538,6 +545,29 @@ async function boot(): Promise<void> {
     tooltip.hide();
     menu.open(options, x, y);
   };
+  /** Block and Report on players and on their chat lines, where the hub has them. */
+  const blockReport =
+    online && session && social
+      ? new BlockReport({
+          social,
+          world: session.world,
+          selfId: () => online.replica.selfId,
+          send: (message) => online.sendSocial(message),
+          say: (text, kind) => chat.add(text, kind),
+          ask: (name, yes) => new BlockQuestion(overlays, name, yes).open(),
+          openReport: (who, line, send) =>
+            new ReportWindow(
+              { overlays, send, say: (text, ok) => chat.add(text, ok ? 'game' : 'warning') },
+              who.name,
+              line && {
+                speaker: who.name,
+                text: chat.playerText(line.text),
+                private: line.private,
+                masked: chat.playerText(line.text) !== line.text,
+              },
+            ).open(),
+        })
+      : null;
   const itemExamine = (itemId: string) =>
     itemId
       ? examine(content.items.get(itemId)?.examine ?? '')
@@ -721,13 +751,18 @@ async function boot(): Promise<void> {
       },
       myName,
     );
-    online.chat.add((c: ChatOut) => showChat(chat, c, myName));
+    online.chat.add((c: ChatOut) => {
+      if (blockReport?.heard(c)) return;
+      const rows = blockReport?.menuFor(c);
+      showChat(chat, c, myName, rows ? (x, y) => openMenu(rows, x, y) : undefined);
+    });
     online.chat.add((c: ChatOut) => heard.hear(c));
     online.pictured.add((tick) => heard.picture(tick));
     online.chat.add((c: ChatOut) => audio.chat(c, online.replica.selfId));
     online.social.add((s) => {
       friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
+      blockReport?.listed(s.ignores);
       chat.setFilters(s.filters);
     });
     online.trade.add((t) => tradeWindow?.update(t));
@@ -739,6 +774,7 @@ async function boot(): Promise<void> {
     });
     online.kicked.add((reason) => {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
+      blockReport?.stop();
       account?.refused(new Error(reason));
       showKick(reason, {
         hub: () => bridge.exit('exit_to_hub'),
@@ -757,6 +793,8 @@ async function boot(): Promise<void> {
       chat.input.focus();
     } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name, id: info.id });
     else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name, id: info.id });
+    else if (action === 'Block') blockReport?.block({ userId: accountOf(info.id)!, name });
+    else if (action === 'Report') blockReport?.report({ userId: accountOf(info.id)!, name }, null);
   };
 
   // Top: Combat, Skills, Quests, Inventory. Bottom: Equipment, Summoning, Settings.
@@ -1736,8 +1774,11 @@ function describeEntity(ctx: SimContext, state: GameState, entityId: string): En
   }
 }
 
-/** Another player or their Sproto in the right-click menu and tooltip. */
-function describeOther(o: RemoteActor | undefined): EntityInfo | null {
+/**
+ * Another player or their Sproto in the right-click menu and tooltip. `blocks`: the hub has blocks
+ * and reports, so an ignore is a block in every game and is called that.
+ */
+function describeOther(o: RemoteActor | undefined, blocks: boolean): EntityInfo | null {
   if (!o) return null;
   if (o.kind === 's') {
     return {
@@ -1752,16 +1793,21 @@ function describeOther(o: RemoteActor | undefined): EntityInfo | null {
     id: o.id,
     name: o.name,
     examine: `${o.name}, a fellow President. Everyone here is the same President, in their own gear.`,
-    actions: ['Trade with', 'Message', 'Add friend', 'Ignore'],
+    actions: [
+      'Trade with',
+      'Message',
+      'Add friend',
+      ...(blocks ? ['Block', 'Report'] : ['Ignore']),
+    ],
     kind: 'player',
     level: o.combatLevel,
   };
 }
 
-function showChat(chat: Chat, c: ChatOut, me: string): void {
+function showChat(chat: Chat, c: ChatOut, me: string, menu?: (x: number, y: number) => void): void {
   switch (c.ch) {
     case 'public':
-      chat.add(c.text, 'public', c.from || me, c.quick);
+      chat.add(c.text, 'public', c.from || me, c.quick, undefined, menu);
       return;
     case 'pm_in':
       chat.add(
@@ -1770,6 +1816,7 @@ function showChat(chat: Chat, c: ChatOut, me: string): void {
         `From ${c.from}${c.world ? ` (world ${c.world})` : ''}`,
         c.quick,
         c.from,
+        menu,
       );
       chat.replyName = c.from;
       return;
@@ -1825,7 +1872,7 @@ function showKick(reason: string, menu: StandardActions): void {
   document.body.append(box);
 }
 
-function greetOnline(chat: Chat, session: OnlineSession): void {
+function greetOnline(chat: Chat, session: OnlineSession, blocks: boolean): void {
   chat.add(PARODY_NOTICE, 'examine');
   chat.add(`Welcome to world ${session.world}, ${session.driver.welcome?.name ?? PRESIDENT_NAME}.`);
   const [talk, reply] = isTouch()
@@ -1834,6 +1881,7 @@ function greetOnline(chat: Chat, session: OnlineSession): void {
   chat.add(
     `Chat: ${talk}, /m name text for a private message (a name with a space goes in quotes), ${reply}. ${words('Right-click a player to trade, message or add them as a friend.')}`,
   );
+  if (blocks) chat.add(words('Right-click a player or their chat line to block or report them.'));
 }
 
 const UNSAVED_VISIT =

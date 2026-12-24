@@ -1869,3 +1869,38 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
 - **Each row is a button** that opens its details, so a controller and the arrow keys can scroll the list.
   In a `.menu-scroll` list the list's own rows come first (`nextInList`): a row scrolled out of sight
   lies behind the controls below the list, and the nearest one used to win.
+
+## Block and Report (2026-12-24)
+
+Friends, blocks and reports belong to the hub and count in every game (hub-sdk 0.17.0,
+`supports('friends.v1')`). This is the page's part. The worlds' part is in the hub's repository, and the
+sim, the host, the protocol and the save are not touched.
+
+- **All or nothing by one question.** `src/hub/social.ts` asks the SDK once a session is live. Without the
+  feature (0.16.1, the test world, the switch off) there is no new row, window, call or word, and players
+  have Ignore. Once it is on it stays on for the page: the world goes by the hub too, so what a block does
+  there does not change when this page's session ends.
+- **A block is the ignore message of before.** The world makes it a block in every game. It has no message
+  of its own for "done", only the longer list, so the page says "X is blocked." when that comes and
+  leaves it to the world's own words when it sends some. Blocks go one at a time, or an answer could be
+  taken for another player's.
+- **The hub is asked directly only for people the world does not have** (a private message from another
+  world, somebody who has just left) and for those who were already ignored, maybe in this game alone.
+  Always by account, never by name.
+- **Nothing is called done, or not done, unless it is known.** With no answer the game says that the player
+  may not be blocked, or that the report may not have arrived.
+- **A report holds one line at most:** the one it was opened from. The window shows it before anything is
+  sent. For a private message it says that this one is sent along and no other, because private messages
+  are stored nowhere else. Words that the chat hides are sent as they were written, and the window says
+  that too. A report of a player in the world sends no line.
+- **Afterwards only "Report sent."** What becomes of it is for the person who reads it, so the game promises
+  nothing.
+- **A line has the menu only where the world names the account behind it.** The player's own lines, the
+  game's lines and trade requests have none. A tap on a private message still answers it.
+- **0.4 s** (`ASK.freshMs`, `src/input/fresh.ts`), the plaza's rule for double taps: a press counts for
+  nothing that soon after a window came up or its text changed, and after it closed the game behind it is
+  covered for as long. It is a rule for clicks, so it is the same for fingers, a mouse, keys and a
+  controller. Cancel has the focus in the question.
+- **The controller reaches chat lines** (View, then to the log) only when they have a menu. Lines scrolled
+  out of the log are passed over until the ring is in it, as they lie behind what stands there.
+- **The heartbeat** that shows the player to friends runs from the start of the hub session to its end.
