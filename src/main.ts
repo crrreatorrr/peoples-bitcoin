@@ -16,6 +16,7 @@ import {
 import { hubVisitStarting } from '@metaverse/hub-sdk';
 import { HubAccount, sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
+import { GavelNews } from './hub/gavel';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
 import { beginVisit } from './hub/sdkNext';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
@@ -1240,6 +1241,12 @@ async function boot(): Promise<void> {
   // Breadcrumbs for feedback notes: the last few things that happened, kept by the SDK.
   const questSeen = new Map<string, number>();
   newQuestSteps(questSeen, state.player.quests, true);
+  // The Gavel, which the hub grants for The Way Out in an online world (hub/gavel.ts).
+  const gavel =
+    online && account
+      ? new GavelNews(bridge, browserStorage(), (text) => chat.add(text, 'game'))
+      : null;
+  online?.welcomed.add(() => gavel?.reconnected());
   let crumbInterface: string | null = state.player.interface?.kind ?? null;
   const crumbTick = () => {
     for (const step of newQuestSteps(questSeen, state.player.quests)) crumb('quest_step', step);
@@ -1398,6 +1405,7 @@ async function boot(): Promise<void> {
     if (!online && events.some((e) => e.type === 'autosave' || e.type === 'zoneChanged'))
       hub.checkpoint();
     crumbTick();
+    gavel?.tick(state.player.quests);
     if (xpThisTick.size > 0) {
       hud.xpDrop([...xpThisTick].map(([id, amount]) => ({ icon: glyph(`skill_${id}`), amount })));
     }
