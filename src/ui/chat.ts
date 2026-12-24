@@ -155,7 +155,7 @@ export class Chat {
         }
         this.log.dataset.filter = filter.id;
         for (const other of tabs.children) other.classList.toggle('active', other === btn);
-        this.log.scrollTop = this.log.scrollHeight;
+        this.toNewest();
       });
       tabs.append(btn);
     }
@@ -208,13 +208,22 @@ export class Chat {
     this.root.classList.toggle('compact', on);
     this.input.placeholder = on ? 'Tap to chat' : PLACEHOLDER;
     if (!on) this.setOpen(false);
-    this.log.scrollTop = this.log.scrollHeight;
+    this.toNewest();
   }
 
   /** Back to the strip (phone layout). */
   close(): void {
     this.input.blur();
     this.setOpen(false);
+  }
+
+  /**
+   * Says so itself: when the log also gets another height, as when the strip opens or closes, the
+   * scroll event of that frame does not count.
+   */
+  private toNewest(): void {
+    this.atNewest = true;
+    this.log.scrollTop = this.log.scrollHeight;
   }
 
   private showsNewest(): boolean {
@@ -232,7 +241,7 @@ export class Chat {
     this.opened = open;
     this.root.classList.toggle('open', open);
     this.toggle.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
-    this.log.scrollTop = this.log.scrollHeight;
+    this.toNewest();
     this.onOpen?.(open);
   }
 
@@ -308,6 +317,6 @@ export class Chat {
     log.append(line);
     while (log.childElementCount > UI.chatMaxLines) log.firstElementChild?.remove();
     // A hint answers what was just typed: always in view.
-    if (atBottom || kind === 'hint') log.scrollTop = log.scrollHeight;
+    if (atBottom || kind === 'hint') this.toNewest();
   }
 }

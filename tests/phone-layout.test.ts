@@ -414,6 +414,54 @@ describe('chat on a touch screen', () => {
     expect(log.scrollTop).toBe(log.scrollHeight);
   });
 
+  it('goes on with the newest line when the strip closes after the player read back', () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(): void {}
+      },
+    );
+    const { chat, q } = setup();
+    const log = q('.chat-log');
+    let height = 60;
+    Object.defineProperty(log, 'clientHeight', { get: () => height });
+    /** The log gets another height: the browser tells of the scrolling first, then of the size. */
+    const becomes = (next: number) => {
+      height = next;
+      log.fire('scroll');
+      resized();
+    };
+    const readBack = () => {
+      log.scrollTop = 5;
+      log.fire('scroll');
+    };
+    chat.setCompact(true);
+    for (let i = 0; i < 20; i++) chat.add(`line ${i}`, 'game');
+    becomes(60);
+
+    // Opened, read back, closed; then the phone is turned.
+    q('.chat-toggle').fire('click');
+    becomes(100);
+    readBack();
+    q('.chat-toggle').fire('click');
+    becomes(50);
+    log.scrollTop = 40; // the turn wraps the lines, so the strip is no longer at its end
+    becomes(30);
+    expect(log.scrollTop).toBe(log.scrollHeight);
+
+    // The same when the phone layout itself ends, as on a tablet that is turned.
+    readBack();
+    chat.setCompact(false);
+    becomes(90);
+    log.scrollTop = 40;
+    becomes(70);
+    expect(log.scrollTop).toBe(log.scrollHeight);
+  });
+
   it('has a Send button that does what Enter does', () => {
     const t = setup();
     t.input.value = 'hello';
