@@ -131,6 +131,8 @@ describe('scripts/pb-bots.mjs', () => {
   interface Answers {
     join?: object[];
     hello?: object[];
+    /** The connection is gone after that, without a word. */
+    drop?: boolean;
   }
   const data = (op: number, body: object) => ({
     match_data: { match_id: 'm1', op_code: String(op), data: btoa(JSON.stringify(body)) },
@@ -168,6 +170,7 @@ describe('scripts/pb-bots.mjs', () => {
           const { match_join, match_data_send } = JSON.parse(text);
           const step = match_join ? 'join' : match_data_send.op_code === '1' ? 'hello' : '';
           for (const answer of this.bot[step] ?? []) this.onmessage({ data: JSON.stringify(answer) });
+          if (step === 'hello' && this.bot.drop) this.readyState = 3;
         }
         close() {}
       };
@@ -181,7 +184,7 @@ describe('scripts/pb-bots.mjs', () => {
   it('ends well when every bot got into the world and stayed', () => {
     const { status, last } = load([plays, plays]);
     expect(last).toMatch(
-      /^2\/2 got into world 1, 0 refused, 0 kicked, 2 still connected, [\d.]+ KB\/s per client$/,
+      /^2\/2 got into world 1, 0 refused, 0 kicked, 0 lost the connection, 2 still connected, [\d.]+ KB\/s per client$/,
     );
     expect(status).toBe(0);
   });
@@ -201,7 +204,7 @@ describe('scripts/pb-bots.mjs', () => {
     ]);
     expect(last).toContain(
       '1/9 got into world 1, 8 refused (2 world_full, 1 Match not found, 1 error 3, ' +
-        '1 load_failed, 1 sim_mismatch, 2 no answer), 0 kicked, 1 still connected, ',
+        '1 load_failed, 1 sim_mismatch, 2 no answer), 0 kicked, 0 lost the connection, 1 still connected, ',
     );
     expect(status).toBe(1);
   });
@@ -213,9 +216,28 @@ describe('scripts/pb-bots.mjs', () => {
       { join: [joined, welcome], hello: [picture, left] },
     ]);
     expect(last).toContain(
-      '3/3 got into world 1, 0 refused, 2 kicked (1 flood, 1 no reason given), 1 still connected, ',
+      '3/3 got into world 1, 0 refused, 2 kicked (1 flood, 1 no reason given), ' +
+        '0 lost the connection, 1 still connected, ',
     );
     expect(status).toBe(1);
+  });
+
+  it('ends with an error when a bot in the world lost its connection', () => {
+    const { status, last } = load([
+      plays,
+      { ...plays, drop: true },
+      // Kicked first: counted once.
+      { join: [joined, welcome], hello: [picture, kick('flood')], drop: true },
+    ]);
+    expect(last).toContain(
+      '3/3 got into world 1, 0 refused, 1 kicked (1 flood), 1 lost the connection, ' +
+        '1 still connected, ',
+    );
+    expect(status).toBe(1);
+
+    const gone = load([{ ...plays, drop: true }]);
+    expect(gone.last).toContain('0 kicked, 1 lost the connection, 0 still connected, ');
+    expect(gone.status).toBe(1);
   });
 });
 

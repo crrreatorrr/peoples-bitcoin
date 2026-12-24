@@ -46,8 +46,9 @@ NAKAMA_URL=https://<test host> TEST_SERVER=<test host> NAKAMA_SERVER_KEY=<test s
 ```
 The script runs without a question only against this computer (localhost, 127.0.0.0/8, `[::1]`). For
 any other address it stops before the first request unless `TEST_SERVER` repeats the exact host.
-Its last line says how many bots got into the world. With fewer than you asked for it ends with exit
-code 1, and the logged loop times are those of a smaller crowd.
+Its last line says how many bots got into the world and how many were kicked or lost the connection.
+If any did not get in or did not stay, it ends with exit code 1, and the logged loop times are those
+of a smaller crowd.
 
 On a dev machine in Docker, 100 bots clicking 30 times a tick used about 440 ms of the 600 ms tick
 (loop avg 146 ms). If the logged loop average on the test server stays above about 180 ms with a

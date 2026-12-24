@@ -18,7 +18,7 @@
  * WORLD picks a world number (default 1). CHAT=0 keeps the bots silent (walk only). Node 22 (global fetch and WebSocket).
  *
  * The last line says how many bots got into the world, and why the others did not. The exit code is
- * 1 when any bot did not get in or was kicked.
+ * 1 when any bot did not get in, was kicked or lost its connection.
  */
 import { botTarget } from './botTarget.mjs';
 
@@ -140,7 +140,9 @@ while (Date.now() - start < SECONDS * 1000) {
 const gotIn = bots.filter((bot) => bot.inWorld);
 const refused = bots.filter((bot) => !bot.inWorld);
 const kicked = gotIn.filter((bot) => bot.kicked);
-const open = gotIn.filter((bot) => !bot.kicked && bot.ws.readyState === WebSocket.OPEN).length;
+const stayed = gotIn.filter((bot) => !bot.kicked);
+const open = stayed.filter((bot) => bot.ws.readyState === WebSocket.OPEN).length;
+const lost = stayed.length - open;
 /** " (2 world_full, 1 no answer)", or nothing. */
 const reasons = (list) => {
   const count = new Map();
@@ -153,7 +155,8 @@ const reasons = (list) => {
 const rate = bytes / Math.max(1, gotIn.length) / SECONDS / 1024;
 console.log(
   `${gotIn.length}/${BOTS} got into world ${world.world}, ${refused.length} refused${reasons(refused)}, ` +
-    `${kicked.length} kicked${reasons(kicked)}, ${open} still connected, ${rate.toFixed(1)} KB/s per client`,
+    `${kicked.length} kicked${reasons(kicked)}, ${lost} lost the connection, ${open} still connected, ` +
+    `${rate.toFixed(1)} KB/s per client`,
 );
 for (const { ws } of bots) ws.close();
-process.exit(refused.length === 0 && kicked.length === 0 ? 0 : 1);
+process.exit(open === BOTS ? 0 : 1);
