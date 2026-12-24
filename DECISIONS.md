@@ -1904,6 +1904,8 @@ the save and the protocol are not part of this.
 - **The card never takes the focus.** Over the world it is for a mouse or a finger. In the game menu, the
   main menu and the disconnect screen it is the last element and drawn first, so those menus keep their
   first button, and keys and a controller reach it as any other. It names the key that opens the menu.
+- **On a phone the card lies on the chat strip,** so the health orb, the map and the menu button stay free.
+  While the chat is open it is at the top.
 - **Busy** is a fight (3 s after the last blow as well), an open window, a dialogue, a menu on an object,
   the feedback window, or a text line with the focus.
 - **A press in the first 0.4 s counts for nothing:** it was meant for what was there before.

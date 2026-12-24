@@ -1,7 +1,7 @@
 /* The party card (partyCard.ts) and the wait for the party's world (partyWait.ts). */
 .party-card {
   position: fixed;
-  top: 12px;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
   left: 50%;
   z-index: 45;
   display: flex;
@@ -43,6 +43,22 @@
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
+}
+/* On a phone the top of the screen has the health orb, the map and the menu button. The card lies on
+   the chat strip instead, and goes back to the top while the chat is open (phone.css). */
+html.phone:not(:has(#chatbox.open)) body > .party-card {
+  top: auto;
+  bottom: calc(var(--foot) + var(--strip) + 4px);
+}
+html.phone-side:not(:has(#chatbox.open)) body > .party-card {
+  bottom: calc(var(--sab) + var(--strip) + 8px);
+  left: calc(var(--sal) + 4px);
+  max-width: min(460px, calc(100vw - var(--sal) - var(--side) - 8px));
+  transform: none;
+}
+/* The line stands beside the buttons where it has room. */
+html.phone body > .party-card p:not(.party-note) {
+  flex: 1 1 180px;
 }
 /* In a menu it is the first row, whatever its place in the document (partyCard.ts). */
 .world-select > .party-card {
