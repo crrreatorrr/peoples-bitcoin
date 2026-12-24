@@ -266,7 +266,21 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
       '.terminal-window:not(.exchange-window)',
       () => setInterface(page, { kind: 'terminal', shopId: 'shop_terminal' }),
     ],
-    ['.exchange-window', () => setInterface(page, { kind: 'exchange' })],
+    [
+      '.exchange-window',
+      async () => {
+        await setInterface(page, { kind: 'exchange' });
+        // Offline it has no amounts: put in as many as a full wallet gives in a world.
+        await page.locator('.exchange-amounts').evaluate((box) => {
+          for (let n = 10; n <= 500; n += 10) {
+            const button = document.createElement('button');
+            button.className = 'stone-btn';
+            button.textContent = String(n);
+            box.append(button);
+          }
+        });
+      },
+    ],
     [
       '.skill-guide',
       async () => {

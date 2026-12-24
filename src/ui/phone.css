@@ -68,6 +68,7 @@ html.phone
     .guide-list,
     .build-list,
     .journal-body,
+    .exchange-amounts,
     .friends-list,
     .trade-window,
     .quickchat-menu,
@@ -578,10 +579,21 @@ html.phone .window-close {
   height: var(--tap);
   font-size: 20px;
 }
-html.phone :is(.bank-grid, .terminal-grid, .guide-list, .build-list, .journal-body) {
+html.phone
+  :is(.bank-grid, .terminal-grid, .guide-list, .build-list, .journal-body, .exchange-amounts) {
   flex: 0 1 auto;
   min-height: 48px;
   max-height: none;
+}
+/* Up to 50 amounts: they scroll, and the line under them stays in view. */
+html.phone .exchange-amounts {
+  overflow-y: auto;
+}
+html.phone .exchange-amounts:empty {
+  display: none;
+}
+html.phone .exchange-amounts button {
+  min-width: var(--tap);
 }
 html.phone :is(.bank-footer, .terminal-tabs, .terminal-footer) {
   flex: none;
