@@ -9,18 +9,23 @@ import { uiSound } from '../audio/uiSound';
 import { AWAKENING, NET, START_ZONE_ID, TICK_MS } from '../config/balance';
 import { HubAccount, sessionEndedText, sessionIsOver } from '../hub/account';
 import type { HubBridge } from '../hub/bridge';
+import type { PartyTrips } from '../hub/party';
 import { HubTransport } from '../net/hubTransport';
 import { SIM_VERSION } from '../net/simVersion';
 import type { Transport } from '../net/transport';
 import type { Content } from '../sim/content';
 import type { StandardActions } from '../ui/menuOptions';
+import { PartyWait } from '../ui/partyWait';
 import { choiceFromUrl } from '../ui/testworld';
-import { WorldSelect } from '../ui/worldselect';
+import { rememberWorld, WorldSelect, type WorldChoice } from '../ui/worldselect';
 import { OnlineDriver } from './onlineDriver';
+import { PartyArrival } from './partyArrival';
 
 const HUB_INIT_TIMEOUT_MS = 8000;
 const WELCOME_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 1500;
+/** World select waits this long for the hub's word on a trip, and only where the hub has parties. */
+const PARTY_WORD_MS = 1000;
 /** Tries this quick are the usual handover; after them the player is told what it waits for. */
 const QUIET_RETRIES = 3;
 /** A fight keeps the character in the old world for the logout grace: outlast that, and its save. */
@@ -30,6 +35,8 @@ const ALREADY_ONLINE_RETRIES =
 export interface OnlineSession {
   driver: OnlineDriver;
   world: number;
+  /** The hub led the player here, with their party. A reload leads here again. */
+  withParty?: boolean;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -40,7 +47,11 @@ export function accountFor(bridge: HubBridge, href: string): HubAccount | null {
 }
 
 /** The transport for this page, or null when there is no way online. */
-async function transportFor(content: Content, bridge: HubBridge): Promise<Transport | null> {
+async function transportFor(
+  content: Content,
+  bridge: HubBridge,
+  party?: PartyTrips,
+): Promise<Transport | null> {
   const params = new URLSearchParams(window.location.search);
   if (params.get('net') === 'loopback') {
     // &awaken=1: bots play the awakening story (&pace=N speeds it up, &act=1..6 starts later).
@@ -60,12 +71,16 @@ async function transportFor(content: Content, bridge: HubBridge): Promise<Transp
       awaken: awaken ? { pace, startAct, seed: Date.now() % 100000 } : false,
     });
   }
+  const ready = bridge.init();
   const outcome = await Promise.race([
-    bridge.init().then(() => 'ok' as const),
+    ready.then(() => 'ok' as const),
     sleep(HUB_INIT_TIMEOUT_MS).then(() => 'timeout' as const),
   ]);
+  // A slow hub still learns that the player is here.
+  if (outcome === 'timeout') void ready.then(() => party?.begin(null));
   if (outcome === 'timeout' || bridge.mode !== 'hub') return null;
   const rt = realtimeFromSdk(bridge.sdk);
+  party?.begin(rt);
   return rt ? new HubTransport(rt) : null;
 }
 
@@ -78,17 +93,26 @@ function joinMessage(err: unknown): string {
   return `Could not join (${code}).`;
 }
 
-/** Joins and waits for WELCOME, retrying while the old world logs us out. */
+/**
+ * Joins and waits for WELCOME, retrying while the old world logs us out. After `signal` it gives
+ * up, and has left the world when it rejects.
+ */
 export async function join(
   content: Content,
   transport: Transport,
   matchId: string,
   clock: () => number,
   onWait?: () => void,
+  signal?: AbortSignal,
 ): Promise<OnlineDriver> {
+  const stopped = new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new Error('stopped')), { once: true });
+  });
+  stopped.catch(() => undefined);
   for (let attempt = 0; ; attempt++) {
     const driver = new OnlineDriver(content, START_ZONE_ID, transport, clock);
     let clearWelcome = () => {};
+    let entered: Promise<void> | null = null;
     try {
       const welcomed = new Promise<void>((resolve, reject) => {
         const done = () => {
@@ -114,15 +138,18 @@ export async function join(
           resolve();
         }
       });
-      await Promise.all([transport.join(matchId), welcomed]);
+      entered = transport.join(matchId);
+      await Promise.race([Promise.all([entered, welcomed]), stopped]);
       return driver;
     } catch (err) {
       clearWelcome();
+      // The world can only be left once the join has been answered.
+      if (signal?.aborted) await entered?.catch(() => undefined);
       driver.dispose();
       const code = err instanceof Error ? err.message : String(err);
       if (code.includes('already_online') && attempt < ALREADY_ONLINE_RETRIES) {
         if (attempt === QUIET_RETRIES) onWait?.();
-        await sleep(RETRY_DELAY_MS);
+        await Promise.race([sleep(RETRY_DELAY_MS), stopped]);
         continue;
       }
       throw new Error(code, { cause: err });
@@ -143,22 +170,35 @@ export interface MainMenuOptions extends StandardActions {
   refused?(err: unknown): void;
   /** Opens the Hub items window. */
   hubItems?(): void;
+  /** The player's party. None in the test world. */
+  party?: PartyTrips;
+  /** World select has come up, or come back. */
+  opened?(): void;
 }
 
-/** World select until the player joins a world (or picks offline: null). */
+const OLD_WORLD_WAIT = 'Waiting for your last world to let you go. A fight takes about 10 s...';
+
+/**
+ * World select until the player joins a world (or picks offline: null). Who came with their party
+ * goes straight into its world.
+ */
 export async function chooseOnline(
   content: Content,
   bridge: HubBridge,
   clock: () => number,
   menu?: MainMenuOptions,
 ): Promise<OnlineSession | null> {
-  const transport = await transportFor(content, bridge);
+  // Who asks for the main menu wants the worlds, also after a reload.
+  if (menu?.show) menu.party?.goOwnWay();
+  const transport = await transportFor(content, bridge, menu?.party);
   if (!transport) {
     // Standalone visitors enter the floor through the offline practice office.
     if (menu) {
       const select = new WorldSelect(null, SIM_VERSION, menu);
       menu.onEnded?.((text) => select.setStatus(text));
-      await select.choose(menu.greeting?.());
+      const chosen = select.choose(menu.greeting?.());
+      menu.opened?.();
+      await chosen;
       select.close();
     }
     return null;
@@ -175,11 +215,73 @@ export async function chooseOnline(
       // Fall back to world select, which shows the error.
     }
   }
-  const select = new WorldSelect(() => transport.listWorlds(), SIM_VERSION, menu);
+  const party = transport.kind === 'hub' ? menu?.party : undefined;
+  const wait = new PartyWait();
+  let arrival =
+    party?.social && !party.ownWay
+      ? new PartyArrival(party.social, (matchId, signal) =>
+          join(content, transport, matchId, clock, () => wait.say(OLD_WORLD_WAIT), signal),
+        )
+      : null;
+  let left: Promise<void> | null = null;
+  /** The player plays without the party: nothing that still comes from the trip counts. */
+  const goOwnWay = () => {
+    party?.goOwnWay();
+    left ??= arrival?.leave() ?? null;
+    arrival = null;
+  };
+  // Where the hub has parties, its first word decides which screen comes. The worlds are asked for
+  // meanwhile, so world select has them as early as ever.
+  let ahead: ReturnType<Transport['listWorlds']> | null = null;
+  if (arrival && bridge.sdk.supports?.('party.v1')) {
+    ahead = transport.listWorlds();
+    ahead.catch(() => undefined);
+    await Promise.race([arrival.answered, sleep(PARTY_WORD_MS)]);
+  }
+  const listWorlds = () => {
+    const first = ahead;
+    ahead = null;
+    return first ?? transport.listWorlds();
+  };
+  const select = new WorldSelect(listWorlds, SIM_VERSION, menu);
   menu?.onEnded?.((text) => select.setStatus(text));
-  let message = menu?.greeting?.();
+  let message: string | undefined;
+  /** What world select says first, once, however often the arrival takes its place. */
+  let greeting: string | undefined;
+  let greeted = false;
+  const say = (text?: string) => [text, greeting].filter(Boolean).join(' ') || undefined;
   for (;;) {
-    const choice = await select.choose(message);
+    let choice: WorldChoice | null = null;
+    if (!arrival?.hasNews) {
+      if (!greeted) {
+        greeted = true;
+        greeting = menu?.greeting?.();
+        message = say(message);
+      }
+      const chosen = select.choose(message);
+      menu?.opened?.();
+      choice = await (arrival ? Promise.race([chosen, arrival.news.then(() => null)]) : chosen);
+    }
+    if (arrival && !choice) {
+      select.close();
+      const end = await Promise.race([arrival.end, wait.open(goOwnWay)]);
+      wait.close();
+      arrival = null;
+      ahead = null; // the worlds may have changed meanwhile
+      message = say(end && 'refusal' in end ? end.refusal : undefined);
+      if (end && 'driver' in end) {
+        const world = end.driver.welcome!.world;
+        rememberWorld(world);
+        uiSound('ui.confirm');
+        return { driver: end.driver, world, withParty: true };
+      }
+      if (end) {
+        uiSound('ui.error');
+        menu?.refused?.(new Error(end.code));
+      }
+    }
+    if (!choice) continue;
+    goOwnWay();
     if (choice.kind === 'offline') {
       select.close();
       if (transport.kind === 'loopback') await transport.leave();
@@ -187,8 +289,9 @@ export async function chooseOnline(
     }
     select.setStatus(`Joining world ${choice.world.world}...`);
     try {
+      await left;
       const driver = await join(content, transport, choice.world.matchId, clock, () =>
-        select.setStatus('Waiting for your last world to let you go. A fight takes about 10 s...'),
+        select.setStatus(OLD_WORLD_WAIT),
       );
       select.close();
       uiSound('ui.confirm');

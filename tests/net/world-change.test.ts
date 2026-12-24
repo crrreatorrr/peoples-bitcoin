@@ -66,4 +66,36 @@ describe('changing worlds', () => {
     expect(asked.at(-1)).toBeLessThan(2000);
     expect(waits).toBe(0);
   });
+
+  it('stops asking when it is called off', async () => {
+    const { t, asked } = transport(Infinity);
+    const off = new AbortController();
+    const result = join(content(), t, 'm2', () => Date.now(), undefined, off.signal);
+    const ended = expect(result).rejects.toThrow('stopped');
+    await vi.advanceTimersByTimeAsync(2000);
+    off.abort();
+    await ended;
+    const before = asked.length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(asked).toHaveLength(before);
+  });
+
+  it('called off while the world lets the player in, it leaves that world before it ends', async () => {
+    const { t } = transport(0);
+    const seen: string[] = [];
+    let letIn = () => {};
+    t.join = () =>
+      new Promise((resolve) => {
+        letIn = () => (seen.push('in'), resolve());
+      });
+    t.leave = async () => void seen.push('left');
+    const off = new AbortController();
+    const result = join(content(), t, 'm2', () => Date.now(), undefined, off.signal);
+    const ended = result.catch(() => seen.push('ended'));
+    off.abort();
+    await vi.advanceTimersByTimeAsync(1000);
+    letIn();
+    await ended;
+    expect(seen).toEqual(['in', 'left', 'ended']);
+  });
 });

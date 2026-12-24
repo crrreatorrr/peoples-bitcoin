@@ -17,6 +17,7 @@ import { beginHubVisit, hubVisitStarting } from '@metaverse/hub-sdk';
 import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
 import { GavelNews } from './hub/gavel';
+import { PartyTrips } from './hub/party';
 import { OpenExchangeStore } from './hub/openExchange';
 import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/saveOwner';
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
@@ -89,6 +90,7 @@ import { buildTriggerContext, hitDelays } from './audio/triggers';
 import { createFrameLoop, crashGuard, pacedStep } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
+import { FightWatch } from './game/fight';
 import { LocalDriver, type GameDriver } from './game/driver';
 import { LowHpWatch } from './game/hudFeedback';
 import { PauseClock } from './game/pause';
@@ -133,6 +135,7 @@ import {
   takeMainMenuRequest,
 } from './ui/menuOptions';
 import { OverlayStack } from './ui/overlay';
+import { PartyCard } from './ui/partyCard';
 import { PauseMenu } from './ui/pausemenu';
 import { choiceFromUrl } from './ui/testworld';
 import { SidePanel } from './ui/sidepanel';
@@ -148,6 +151,7 @@ import { UseSelection } from './ui/useSelection';
 import './styles.css';
 import './ui/exchangeMenu.css';
 import './ui/hubItems.css';
+import './ui/party.css';
 import './ui/phone.css';
 
 interface EntityInfo {
@@ -254,6 +258,25 @@ async function boot(): Promise<void> {
     content,
     signIn: accountButton?.run,
   });
+  // The player's party in the plaza: friends see this game, and a trip to another one is offered.
+  const party = account ? new PartyTrips(bridge, visit, sessionStore()) : undefined;
+  let leaveForParty = () => bridge.exit('exit_to_hub');
+  const partyCard = party
+    ? new PartyCard({
+        party,
+        leave: () => leaveForParty(),
+        menuKey: () =>
+          pad.lastDevice === 'pad'
+            ? buttonLabel(physicalFor(controls.pad, BTN.MENU))
+            : isTouch()
+              ? null
+              : 'Esc',
+      })
+    : null;
+  /** In the main menu nothing else draws; the game updates the card with its frames. */
+  let inMainMenu = true;
+  const cardInMenu = () => inMainMenu && partyCard?.update(() => true);
+  party?.onChange(cardInMenu);
 
   // With a hub session (or ?net=loopback), world select first; else, or "Play offline", standalone.
   // World select is the main menu; "Main menu" from the game reloads into it (offline too).
@@ -268,7 +291,10 @@ async function boot(): Promise<void> {
     onEnded: (say) => account?.onEnded(() => say(sessionEndedText('world'))),
     refused: (err) => account?.refused(err),
     hubItems: () => openHubItems(),
+    party,
+    opened: cardInMenu,
   });
+  inMainMenu = false;
   const online = session?.driver ?? null;
   /** Owner godmode: standalone wallet kept at GODMODE.tickets (src/game/godmode.ts). */
   const godmode = !online && godmodeEnabled(location.search, browserStorage());
@@ -741,6 +767,13 @@ async function boot(): Promise<void> {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
       account?.refused(new Error(reason));
       showKick(reason, {
+        mainMenu: () => {
+          // The test world has no party, and a reload leads into it again.
+          if (party) requestMainMenu(sessionStore());
+          location.reload();
+        },
+        // The trip still leads there, also when the world has restarted.
+        back: session?.withParty ? () => location.reload() : undefined,
         hub: () => bridge.exit('exit_to_hub'),
         controls: openControls,
         account: accountButton,
@@ -937,6 +970,7 @@ async function boot(): Promise<void> {
     hub: () => leaveFor('hub'),
     controls: openControls,
   });
+  leaveForParty = () => pauseMenu.leaveVia(() => leaveFor('hub'));
   if (account)
     account.playing = {
       leaveWorld: online && (() => online.dispose()),
@@ -1099,6 +1133,18 @@ async function boot(): Promise<void> {
         return;
     }
   });
+
+  // ── The party card (ui/partyCard.ts) waits while the player is busy ───────
+  const fight = new FightWatch();
+  let feedbackOpen = false;
+  const busyForParty = () =>
+    frozen ||
+    feedbackOpen ||
+    fight.check(state, performance.now()) ||
+    isEditable(document.activeElement) ||
+    menu.isOpen ||
+    dialogue.isOpen ||
+    windowOpen();
 
   // ── Controller: the soft target stands in for the cursor in the world ─────
   let padDevice: InputDevice = 'pointer';
@@ -1627,6 +1673,7 @@ async function boot(): Promise<void> {
   const frame = createFrameLoop(
     (t) => {
       graphics.frame(t);
+      partyCard?.update(busyForParty);
       return step(t + clockOffset);
     },
     { stop: () => frozen },
@@ -1646,6 +1693,7 @@ async function boot(): Promise<void> {
     },
     render: () => renderer.render(view.scene, cam.camera),
     inputHeld: (held) => {
+      feedbackOpen = held;
       if (!held) return pad.resume();
       keyboard.release(); // a key held when the window opened never gets its keyup
       releaseTouches();
@@ -1800,10 +1848,10 @@ const KICK_TEXT: Record<string, string> = {
 };
 
 /**
- * The world is gone: say why, and offer signing in (when that helps), the main menu (world
- * select), the hub, Controller settings and Full screen.
+ * The world is gone: say why, and offer the way back (to who came with their party), signing in
+ * (when that helps), the main menu (world select), the hub, Controller settings and Full screen.
  */
-function showKick(reason: string, menu: StandardActions): void {
+function showKick(reason: string, menu: StandardActions & { back?(): void }): void {
   const box = document.createElement('div');
   box.className = 'world-select menu-screen kicked';
   const panel = document.createElement('div');
@@ -1818,10 +1866,14 @@ function showKick(reason: string, menu: StandardActions): void {
     : (KICK_TEXT[reason] ?? `Disconnected (${reason}).`);
   const options = document.createElement('div');
   options.className = 'menu-options';
-  // Reloading returns to world select, the main menu.
-  options.append(
-    ...standardButtons('disconnected', { mainMenu: () => location.reload(), ...menu }),
-  );
+  if (menu.back && !ended) {
+    const back = document.createElement('button');
+    back.dataset.option = 'back-to-party';
+    back.textContent = "Back to your party's world";
+    back.addEventListener('click', menu.back);
+    options.append(back);
+  }
+  options.append(...standardButtons('disconnected', menu));
   panel.append(text, options);
   box.append(panel);
   box.ariaLabel = text.textContent;
