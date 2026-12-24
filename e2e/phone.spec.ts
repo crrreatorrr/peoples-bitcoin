@@ -270,7 +270,9 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
       '.exchange-window',
       async () => {
         await setInterface(page, { kind: 'exchange' });
-        // Offline it has no amounts: put in as many as a full wallet gives in a world.
+        // Offline it has no amounts: put in as many as a full wallet gives in a world. The window
+        // has drawn itself by then, and does so again only when the wallet changes.
+        await expect(page.locator('.exchange-status')).not.toBeEmpty();
         await page.locator('.exchange-amounts').evaluate((box) => {
           for (let n = 10; n <= 500; n += 10) {
             const button = document.createElement('button');
@@ -318,6 +320,8 @@ test('windows fit, scroll inside, and always show how to close them', async ({ p
       });
       expect(spills, `${at}: all inside it`).toEqual([]);
       await expect(page.locator(`${selector} .window-close`)).toBeInViewport({ ratio: 1 });
+      if (selector === '.exchange-window')
+        await expect(page.locator('.exchange-amounts button'), at).toHaveCount(50);
       if (selector === '.bank' || selector.startsWith('.terminal')) {
         // The inventory is beside it, and neither covers the other.
         const bag = (await rect(page, '#sidepanel'))!;
