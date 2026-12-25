@@ -35,11 +35,14 @@ export const NO_NAMES =
 export const NOBODY_LEFT = 'Nobody on your list can be asked now.';
 export const GUEST_TEXT =
   'For friends in every game you need an account. The list you have in this game stays.';
+const NOT_OPEN = 'Not open any more.';
 export const NO_REQUESTS = 'Nobody is waiting for an answer from you.';
 export const IN_THE_PLAZA = 'Friends from the hub can be removed only in the plaza.';
 const NO_ANSWER = 'The hub did not answer. Try again in a moment.';
 const MAYBE_ASKED =
   'The hub did not answer to the end, so some of them may have been asked. The list shows how it is.';
+/** Stands in Friend requests while there is nothing else to say. */
+export const EVERY_GAME = 'Whoever you accept is your friend in every game.';
 const SOON_LISTED = 'New friends show on your list within a minute.';
 
 interface HubWindowDeps {
@@ -183,7 +186,7 @@ export class BringFriends extends HubWindow {
     this.paint();
     this.tell(note || this.idle());
     const at = document.activeElement;
-    if (at === this.exit || at === this.retry || !this.root.contains(at))
+    if (this.mayFocus && (at === this.exit || at === this.retry || !this.root.contains(at)))
       [...this.rows.values()][0]?.focus({ preventScroll: true });
   }
 
@@ -223,10 +226,10 @@ export class BringFriends extends HubWindow {
     if (one.state === 'waits') return 'Waits for an answer';
     if (one.state === 'friends') return 'You are friends already';
     if (one.state === 'no') {
-      const wait = (one.retryAt ?? 0) - Date.now();
-      return wait > 0
-        ? `Can be asked again in ${waitText(wait)}`
-        : 'Cannot be asked: they play without an account, are gone, or you have blocked them';
+      if (one.retryAt === undefined)
+        return 'Cannot be asked: they play without an account, are gone, or you have blocked them';
+      const wait = one.retryAt - Date.now();
+      return `Can be asked again ${wait > 0 ? `in ${waitText(wait)}` : 'soon'}`;
     }
     if (this.asksMe(one)) return 'Has asked you: you become friends at once';
     return this.left > 0 ? 'Gets a request' : 'Ask them in the plaza';
@@ -311,7 +314,7 @@ export class BringFriends extends HubWindow {
     this.busy = false;
     this.tell(text.includes(ALL_USED) ? text : `${text} ${this.leftText()}`.trim());
     this.fresh.start();
-    if (this.askButton.hidden) this.exit.focus({ preventScroll: true });
+    if (this.askButton.hidden && this.mayFocus) this.exit.focus({ preventScroll: true });
   }
 
   /** Notes the hub's answer for each person, and says it in one line. */
@@ -371,6 +374,7 @@ export interface FriendRequestsDeps extends HubWindowDeps {
 }
 
 interface RequestRow {
+  name: string;
   el: HTMLElement;
   /** Accept and Decline, or what came of it. */
   end: HTMLElement;
@@ -378,13 +382,19 @@ interface RequestRow {
   state: 'open' | 'asked' | 'over';
 }
 
-/** While it is open no row goes away or moves up, so that nothing else comes under the finger. */
+/**
+ * While it is open no row goes away, moves or changes its size, so that nobody else comes under the
+ * finger: the line above the list and the place of the buttons keep their room (bringFriends.css).
+ */
 export class FriendRequests extends HubWindow {
   private readonly rows = new Map<string, RequestRow>();
   private reading = false;
+  /** The line says why an answer did not go through. It stays until the player presses again. */
+  private refused = false;
 
   constructor(private readonly deps: FriendRequestsDeps) {
     super(deps, REQUESTS_TITLE, [], []);
+    this.root.classList.add('requests-window');
     deps.friends.onChange(() => this.isOpen && this.paint());
   }
 
@@ -396,7 +406,8 @@ export class FriendRequests extends HubWindow {
     if (this.isOpen) return;
     this.rows.clear();
     this.list.replaceChildren();
-    this.status.textContent = '';
+    this.refused = false;
+    this.status.textContent = this.deps.friends.requests.length ? EVERY_GAME : ASKING;
     this.deps.friends.watch(true);
     super.open();
     this.paint();
@@ -411,17 +422,21 @@ export class FriendRequests extends HubWindow {
   protected async load(): Promise<void> {
     if (this.reading) return;
     this.reading = true;
-    if (!this.rows.size) this.tell(ASKING);
+    if (!this.retry.hidden) {
+      this.refused = false;
+      this.tell(ASKING);
+    }
     try {
       await this.deps.friends.read();
       if (!this.isOpen) return;
       this.retry.hidden = true;
       this.paint();
-      this.tell(this.rows.size ? '' : NO_REQUESTS);
+      if (this.status.textContent === ASKING) this.tell(this.rows.size ? EVERY_GAME : NO_REQUESTS);
     } catch (err) {
       if (!this.isOpen) return;
       this.retry.hidden = false;
-      this.tell(this.problem(err));
+      const text = this.problem(err);
+      if (!this.refused) this.tell(text);
     } finally {
       this.reading = false;
     }
@@ -431,10 +446,11 @@ export class FriendRequests extends HubWindow {
     const { requests } = this.deps.friends;
     for (const [id, row] of this.rows)
       if (row.state === 'open' && !requests.some((one) => one.userId === id))
-        this.end(row, 'This request is not open any more.');
+        this.end(row, NOT_OPEN);
     for (const { userId, name } of requests) {
       if (this.rows.has(userId)) continue;
       const row: RequestRow = {
+        name,
         el: element('div', 'request-row', element('span', 'friend-name', name)),
         end: element('div', 'request-buttons'),
         state: 'open',
@@ -446,7 +462,7 @@ export class FriendRequests extends HubWindow {
       row.el.append(row.end);
       this.rows.set(userId, row);
       this.list.append(row.el);
-      if (this.status.textContent === NO_REQUESTS) this.tell('');
+      if (this.status.textContent === NO_REQUESTS) this.tell(EVERY_GAME);
     }
   }
 
@@ -463,35 +479,40 @@ export class FriendRequests extends HubWindow {
 
   private async answer(userId: string, row: RequestRow, yes: boolean): Promise<void> {
     if (row.state !== 'open') return;
+    this.refused = false;
+    this.status.textContent = EVERY_GAME;
     row.state = 'asked';
     row.el.ariaBusy = 'true';
     try {
       const done = await this.deps.friends.answer(userId, yes);
       this.end(
         row,
-        done === 'friends'
-          ? 'You are friends now.'
-          : done === 'declined'
-            ? 'Declined.'
-            : 'This request was not open any more. Now they may have to say yes to you.',
+        done === 'friends' ? 'You are friends now.' : done === 'declined' ? 'Declined.' : NOT_OPEN,
       );
-      if (this.isOpen) this.tell(done === 'friends' ? SOON_LISTED : '');
+      if (!this.isOpen || this.refused) return;
+      if (done === 'friends') this.tell(SOON_LISTED);
+      if (done === 'gone')
+        this.tell(
+          `That request was not open any more. Now ${row.name} may have to say yes to you.`,
+        );
     } catch (err) {
       row.state = 'open';
-      if (this.isOpen) this.tell(this.problem(err));
+      if (!this.isOpen) return;
+      this.refused = true;
+      this.tell(this.problem(err));
+    } finally {
+      row.el.ariaBusy = null;
     }
-    row.el.ariaBusy = null;
   }
 
   /** What came of a request stands where its buttons were. */
   private end(row: RequestRow, text: string): void {
     const held = row.el.contains(document.activeElement);
     row.state = 'over';
-    row.end.remove();
-    row.el.append(element('span', 'friend-note', text));
+    row.end.replaceChildren(element('span', 'friend-note', text));
     this.fresh.start();
     // The harmless button gets the focus: a key that is held down must not answer the next person.
-    if (held && this.isOpen) this.exit.focus({ preventScroll: true });
+    if (held && this.mayFocus) this.exit.focus({ preventScroll: true });
   }
 }
 

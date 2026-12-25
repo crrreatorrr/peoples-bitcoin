@@ -31,6 +31,16 @@
 .friends-window .status:empty {
   display: none;
 }
+/* Friend requests: every line that can stand here has room, so none of them moves the list. */
+.ask-window.requests-window .status {
+  height: 2.5em;
+  margin: 4px 0 6px;
+  overflow-y: auto;
+  line-height: 1.2;
+}
+html.phone-bottom .ask-window.requests-window .status {
+  height: 4.9em;
+}
 /* One name per line, also on a phone on its side, where Report has two columns. */
 html .world-select.friends-window .panel .menu-scroll {
   display: block;
@@ -89,16 +99,20 @@ html .world-select.friends-window .panel .menu-scroll {
   font-size: 18px;
   background: #2a231b;
 }
-.request-row > .friend-note {
-  padding: 4px 10px 4px 0;
-}
+/* As wide and high as the two buttons, whatever stands in it. */
 .request-buttons {
   display: flex;
+  flex: 0 0 200px;
   gap: 8px;
+  align-items: center;
+  height: 44px;
+  line-height: 1.1;
 }
 .request-buttons button {
-  min-width: 80px;
-  min-height: 44px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
 }
 .request-row[aria-busy='true'] .request-buttons {
   opacity: 0.6;
@@ -131,4 +145,22 @@ html.phone .friends-window .friends-head .actions {
 }
 html.phone .friends-window .friends-head .actions button {
   flex: 1;
+}
+/* Another button in the head must not make it higher either. */
+html .requests-window .friends-head {
+  flex-wrap: nowrap;
+}
+html.phone-bottom .requests-window .friends-head {
+  flex-wrap: wrap;
+}
+html .requests-window .friends-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html.phone-bottom .requests-window .friends-head h2 {
+  flex-basis: 100%;
+}
+.requests-window .friends-head .actions button {
+  padding-inline: 4px;
+  white-space: nowrap;
 }

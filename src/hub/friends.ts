@@ -67,6 +67,8 @@ export class HubFriends {
   private stale = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private watching = false;
+  /** The window's last read failed. It has a button for that, so it is made up for when it closes. */
+  private missed = false;
   private stopped = false;
   private listening = false;
   private readonly listeners = new Set<() => void>();
@@ -96,9 +98,11 @@ export class HubFriends {
 
   /** The player looks at the requests: they are kept up to date meanwhile. */
   watch(on: boolean): void {
+    const due = this.missed || this.timer !== undefined;
     this.watching = on;
     clearTimeout(this.timer);
     this.timer = undefined;
+    if (due) this.soon(); // at the pace that holds now
   }
 
   /** The requests may have changed. */
@@ -107,9 +111,8 @@ export class HubFriends {
     const every = this.watching ? FRIENDS.readOpenMs : FRIENDS.readEveryMs;
     const wait = Math.max(0, this.readAt + every - performance.now());
     this.timer = setTimeout(() => {
-      this.read().catch((err: unknown) => {
-        // The hub tells of news once, so a read that failed is made up for.
-        if (!sessionIsOver(err) && this.bridge.sessionState().status === 'live') this.soon();
+      this.read().catch(() => {
+        if (this.missed) this.soon();
       });
     }, wait);
   }
@@ -121,7 +124,16 @@ export class HubFriends {
     if (!this.social.client || this.guest) return;
     this.readAt = performance.now();
     const read = ++this.reads;
-    const list = await this.asking(this.social.client.friends.list(ASKED_ME));
+    let list: Awaited<ReturnType<typeof this.social.client.friends.list>>;
+    try {
+      list = await this.asking(this.social.client.friends.list(ASKED_ME));
+    } catch (err) {
+      // The hub tells of news once, so a read that failed is made up for.
+      this.missed = !sessionIsOver(err) && this.bridge.sessionState().status === 'live';
+      if (this.missed && !this.watching) this.soon();
+      throw err;
+    }
+    this.missed = false;
     if (read <= this.stale) return this.soon();
     if (read < this.reads) return; // a newer one is on its way
     this.take(

@@ -14,6 +14,7 @@ import {
   FriendRequests,
   FriendsRows,
   GUEST_TEXT,
+  EVERY_GAME,
   IN_THE_PLAZA,
   NO_NAMES,
   NO_REQUESTS,
@@ -347,6 +348,45 @@ describe('Bring your friends', () => {
     expect(signIn).toHaveBeenCalledTimes(1);
   });
 
+  it('takes no focus from a window on top of it', async () => {
+    const { friends, window, overlays } = await open();
+    window.back();
+    let answer: (names: { names: OldName[]; left: number }) => void = () => {};
+    friends.oldNames.mockReturnValueOnce(new Promise((done) => (answer = done)));
+    window.open();
+    const other = document.createElement('div');
+    const field = document.createElement('button');
+    other.append(field);
+    overlays.open({ root: other, back: () => {} });
+    const focused = () =>
+      body()
+        .all()
+        .filter((e) => e.focused);
+    const row = () => button('Name0')!;
+    for (const e of focused()) e.focused = false;
+    fake(field).focus();
+    (document as unknown as { activeElement: unknown }).activeElement = field;
+    answer({ names: people(2), left: 50 });
+    await settle();
+    expect(row().focused).toBe(false);
+    // Nor when a click on that window has left the focus nowhere.
+    window.back();
+    window.open();
+    overlays.open({ root: document.createElement('div'), back: () => {} });
+    (document as unknown as { activeElement: unknown }).activeElement = document.body;
+    await settle();
+    expect(row().focused).toBe(false);
+  });
+
+  it('a waiting time that has passed is not taken for somebody who cannot be asked', async () => {
+    const retryAt = Date.now() + 5000;
+    const names: OldName[] = [...people(1), { userId: 'x', name: 'Fox', state: 'no', retryAt }];
+    await open({ names });
+    vi.advanceTimersByTime(60_000);
+    press('Name0');
+    expect(note('Fox')).toBe('Can be asked again soon');
+  });
+
   it('says so when there is nobody', async () => {
     await open({ names: [] });
     expect(status()).toBe(NO_NAMES);
@@ -370,6 +410,8 @@ describe('Bring your friends', () => {
 });
 
 describe('friend requests that wait', () => {
+  let current: FriendRequests;
+  const shown = () => current;
   const REQUESTS = ['Bob', 'Cem', 'Dee'].map((name) => ({ userId: name.toLowerCase(), name }));
   async function open(requests: FriendRequest[] = REQUESTS) {
     const changes = new Set<() => void>();
@@ -393,13 +435,14 @@ describe('friend requests that wait', () => {
       for (const run of changes) run();
     };
     const overlays = new OverlayStack();
-    const refused = vi.fn();
+    let over = false;
     const window = new FriendRequests({
       overlays,
       friends,
-      account: account(null).button,
-      refused,
+      account: { ...account(null).button, label: () => (over ? 'Sign in' : null) },
+      refused: () => (over = true),
     });
+    current = window;
     window.open();
     await settle();
     return { answers, friends, now, window, will: (run: typeof answer) => (answer = run) };
@@ -447,13 +490,14 @@ describe('friend requests that wait', () => {
   it('a request that is not open any more says no more than that', async () => {
     const { now, will } = await open();
     now(REQUESTS.slice(0, 2)); // Dee took theirs back, or has blocked the player
-    expect(row('Dee').textContent).toBe('DeeThis request is not open any more.');
+    expect(row('Dee').textContent).toBe('DeeNot open any more.');
     await settle();
     will(async () => 'gone');
     pressIn('Bob', 'Accept');
     await settle();
-    expect(row('Bob').textContent).toBe(
-      'BobThis request was not open any more. Now they may have to say yes to you.',
+    expect(row('Bob').textContent).toBe('BobNot open any more.');
+    expect(status()).toBe(
+      'That request was not open any more. Now Bob may have to say yes to you.',
     );
   });
 
@@ -492,6 +536,68 @@ describe('friend requests that wait', () => {
     expect(answers).toEqual([['bob', true]]);
     pressIn('Cem', 'Accept');
     expect(answers).toHaveLength(2);
+  });
+
+  it('keeps a refusal in sight while the list is read and other answers come', async () => {
+    const { friends, will } = await open();
+    shown().back();
+    let read: () => void = () => {};
+    friends.read.mockReturnValueOnce(new Promise((done) => (read = done)));
+    shown().open();
+    await settle();
+    will(async () => Promise.reject(refusal('friends_full')));
+    pressIn('Bob', 'Accept');
+    await settle();
+    const full = 'Your friends list in the hub is full. Remove someone in the plaza first.';
+    expect(status()).toBe(full);
+    read();
+    await settle();
+    expect(status()).toBe(full);
+    // Two at once: the good news of one does not cover the refusal of the other.
+    let refuse: (err: unknown) => void = () => {};
+    let yes: (done: Answered) => void = () => {};
+    will(() => new Promise((_, no) => (refuse = no)));
+    pressIn('Bob', 'Accept');
+    will(() => new Promise((done) => (yes = done)));
+    pressIn('Cem', 'Accept');
+    expect(status()).toBe(EVERY_GAME);
+    refuse(refusal('friends_full'));
+    await settle();
+    yes('friends');
+    await settle();
+    expect(status()).toBe(full);
+    // The next press is about something else.
+    will(async () => 'declined');
+    pressIn('Dee', 'Decline');
+    await settle();
+    expect(status()).toBe(EVERY_GAME);
+  });
+
+  it('a read that fails does not cover a refusal, and Try again starts over', async () => {
+    const { friends, will } = await open();
+    shown().back();
+    let fail: (err: unknown) => void = () => {};
+    friends.read.mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    shown().open();
+    await settle();
+    will(async () => Promise.reject(refusal('muted')));
+    pressIn('Bob', 'Accept');
+    await settle();
+    fail(new HubSdkError('timeout', 'x'));
+    await settle();
+    expect(status()).toBe('You cannot send friend requests right now.');
+    press('Try again');
+    await settle();
+    expect([status(), button('Try again')]).toEqual([EVERY_GAME, undefined]);
+  });
+
+  it('offers to sign in when the hub does not know the player any more', async () => {
+    const page = await open();
+    page.will(async () => Promise.reject(refusal('unauthorized')));
+    pressIn('Bob', 'Accept');
+    await settle();
+    expect(status()).toBe(sessionEndedText('world'));
+    expect(button('Sign in')).toBeDefined();
   });
 
   it('says when nobody asks, and stops watching when it closes', async () => {

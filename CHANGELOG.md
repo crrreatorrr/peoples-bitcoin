@@ -11,7 +11,8 @@ before. No sim change.
 - **Friend requests** next to it: **Accept** or **Decline**. A line in the chat says when one waits. No
   window opens by itself.
 - **Add friend** on another player sends a friend request that counts in every game. A name you type
-  in is still for this game only, and the question says so.
+  in is still for this game only, and the question says so. Somebody without a hub account is added in this
+  game only, and the chat says that too.
 - Friends from the hub can be removed only in the plaza. The list says that too.
 - Guests are told that they need an account, with the button for it. Their list in this game stays.
 

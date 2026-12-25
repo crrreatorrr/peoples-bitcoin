@@ -175,6 +175,60 @@ describe('requests that wait', () => {
     expect(reads() - before).toBeLessThanOrEqual(2);
   });
 
+  it('news that came while the window was open is read after it closed', async () => {
+    const { friends, said, look } = await load();
+    const list = vi.spyOn(friends['social'].client!.friends, 'list');
+    look(true);
+    friends.watch(true);
+    await friends.read();
+    friends.soon(); // the hub told of a change, and the read is planned
+    const before = list.mock.calls.length;
+    await asks('bob');
+    friends.watch(false);
+    look(false);
+    await pass(FRIENDS.readEveryMs);
+    expect(list.mock.calls.length).toBe(before + 1);
+    expect(said).toEqual(['A friend request waits for you under Friends & Settings.']);
+  });
+
+  it('a planned read that fails while the window is open is tried again', async () => {
+    const { friends } = await load();
+    const list = vi.spyOn(friends['social'].client!.friends, 'list');
+    friends.watch(true);
+    list.mockRejectedValueOnce(new HubSdkError('timeout', 'x'));
+    friends.soon();
+    await pass(FRIENDS.readOpenMs);
+    expect(list).toHaveBeenCalledTimes(1);
+    await pass(FRIENDS.readOpenMs);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('a read that failed in the window is made up for after it closed', async () => {
+    const { friends } = await load();
+    const list = vi.spyOn(friends['social'].client!.friends, 'list');
+    friends.watch(true);
+    list.mockRejectedValueOnce(new HubSdkError('timeout', 'x'));
+    await expect(friends.read()).rejects.toThrow();
+    friends.watch(false);
+    await pass(FRIENDS.readEveryMs);
+    expect(list).toHaveBeenCalledTimes(2);
+    // It closed before the read had failed.
+    friends.watch(true);
+    let fail: (err: unknown) => void = () => {};
+    list.mockReturnValueOnce(new Promise((_, no) => (fail = no)));
+    const read = friends.read();
+    friends.watch(false);
+    fail(new HubSdkError('timeout', 'x'));
+    await expect(read).rejects.toThrow();
+    await pass(FRIENDS.readEveryMs);
+    expect(list).toHaveBeenCalledTimes(4);
+    // And nothing more once it is read.
+    friends.watch(true);
+    friends.watch(false);
+    await pass(FRIENDS.readEveryMs);
+    expect(list).toHaveBeenCalledTimes(4);
+  });
+
   it('Accept makes friends on both sides', async () => {
     await asks('bob');
     const { friends } = await load();
@@ -266,6 +320,43 @@ describe('Add friend on a player', () => {
     expect(hub.calls('friends.add')).toEqual([]);
   });
 
+  it('adds a guest in this game as before, and says that it is for this game only', async () => {
+    hub.player('bob').guest = true;
+    const { addBob, said, world } = await load();
+    await addBob();
+    expect(world).toEqual([oldWay]);
+    expect(said).toEqual(['Bob has no hub account, so you add them in this game only.']);
+  });
+
+  it('sends one request however often it is pressed, and says when the hub is slow', async () => {
+    const { friends, addBob, said, world } = await load();
+    let answer: (now: 'waits') => void = () => {};
+    const add = vi.spyOn(friends, 'add');
+    add.mockImplementation(() => new Promise((done) => (answer = done)));
+    const slow = 'Asking the hub about Bob. This takes a moment.';
+    const first = addBob();
+    await pass(FRIENDS.slowMs - 1);
+    expect(said).toEqual([]);
+    await pass(1);
+    expect(said).toEqual([slow]);
+    await addBob();
+    await addBob();
+    expect([add.mock.calls.length, said]).toEqual([1, [slow]]);
+    answer('waits');
+    await first;
+    const waits = 'Your friend request to Bob waits for an answer.';
+    expect(said).toEqual([slow, waits]);
+    // An impatient second press hears it at once; a quick answer says nothing of a wait.
+    const second = addBob();
+    await addBob();
+    expect([add.mock.calls.length, said.at(-1)]).toEqual([2, slow]);
+    answer('waits');
+    await second;
+    await pass(60_000);
+    expect(said).toEqual([slow, waits, slow, waits]);
+    expect(world).toEqual([]);
+  });
+
   it('says why not', async () => {
     const { addBob, said } = await load();
     const why = async (error: string, more = {}) => {
@@ -274,7 +365,6 @@ describe('Add friend on a player', () => {
       return said.at(-1);
     };
     const no = '! Bob was not asked.';
-    expect(await why('not_found')).toBe(`${no} They play without an account, or are gone.`);
     expect(await why('muted')).toBe(`${no} You cannot send friend requests right now.`);
     expect(await why('blocked_by_you')).toBe(
       `${no} You have blocked them. Unblock them in the plaza first.`,

@@ -35,6 +35,11 @@ export class OverlayStack {
     return this.stack.includes(overlay);
   }
 
+  /** Nothing lies over it. */
+  isTop(overlay: Overlay): boolean {
+    return this.stack.at(-1) === overlay;
+  }
+
   open(overlay: Overlay): void {
     if (this.has(overlay)) return;
     releaseTouches(); // a finger still on the game does nothing more

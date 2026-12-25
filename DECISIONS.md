@@ -1978,12 +1978,24 @@ protocol and the save are not touched.
   guess.
 - **Nobody is chosen beforehand, and there is no "all" button.** A request goes to a person, so a person is
   picked for each.
-- **Rows stay where they are** while a window is open, also when they are answered or taken back, and new
-  requests come at the end: nothing else comes under a finger. After an answer Back has the focus, so a held
-  key cannot answer the next person. Presses follow the 0.4 s rule of Block and Report.
+- **In Friend requests no row moves or changes its size** while the window is open: not when it is answered
+  or taken back, not when the line above the list says something, not when another button comes into the head.
+  So nobody else comes under a finger. The line and the place of the buttons have a fixed room
+  (`bringFriends.css`), and `e2e/friends.spec.ts` measures it. New requests come at the end. After an answer
+  Back has the focus, so a held key cannot answer the next person. In Bring your friends the list moves down
+  when the line above it gets longer; a wrong press there only chooses somebody, which is seen and taken back.
+- **A refusal stays until the next press.** Neither the end of a read nor the good answer for somebody else
+  covers it.
+- **Presses** follow the 0.4 s rule of Block and Report. The windows move the focus only while it is in them
+  or nowhere, and nothing lies above them.
+- **Add friend on somebody without a hub account** adds them in this game, as before the hub's list, and the
+  chat says so. The hub has no friends without an account.
+- **One request at a time for each person.** While the hub has not answered Add friend, another press sends
+  nothing. After 3 s (`FRIENDS.slowMs`), or on that press, the chat says that the hub is being asked.
 - **A call without an answer** may have asked some of them. The page says so and reads the list again; who
   was not asked is still chosen.
 - **The hub's list of old names is the saved character,** so a name just added shows after about a minute.
 - **The chat names nobody** when a request waits. A name is what a stranger would like to put there.
 - **Reads:** the requests at most every 30 s, every 6 s while their window is open (`FRIENDS` in
-  `src/input/config.ts`).
+  `src/input/config.ts`). The hub tells of news once, so a read that was planned or had failed when the window
+  closes is made up for.

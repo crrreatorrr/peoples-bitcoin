@@ -100,4 +100,6 @@ export const FRIENDS = {
   readOpenMs: 6_000,
   /** A hub that did not say whether it has the list is asked again after this long. */
   lookAgainMs: 60_000,
+  /** Add friend says that it is under way when the hub takes longer than this. */
+  slowMs: 3_000,
 } as const;

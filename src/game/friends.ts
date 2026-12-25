@@ -5,6 +5,7 @@
 import { errorCode } from '../hub/bridge';
 import { friendRefusal, type HubFriends } from '../hub/friends';
 import { unanswered } from '../hub/social';
+import { FRIENDS } from '../input/config';
 import type { SocialIn } from '../net/protocol';
 import type { Person } from './blockReport';
 
@@ -20,6 +21,8 @@ export interface AddFriendDeps {
 
 export class AddFriend {
   private hinted = false;
+  /** Requests under way, by account. Each says once, when asked, that it is. */
+  private readonly asking = new Map<string, () => void>();
 
   constructor(private readonly deps: AddFriendDeps) {}
 
@@ -33,6 +36,15 @@ export class AddFriend {
       this.hinted = true;
       return;
     }
+    const underWay = this.asking.get(who.userId);
+    if (underWay) return underWay();
+    let told = false;
+    const tell = () => {
+      if (!told) say(`Asking the hub about ${name}. This takes a moment.`, 'game');
+      told = true;
+    };
+    this.asking.set(who.userId, tell);
+    const slow = setTimeout(tell, FRIENDS.slowMs);
     try {
       const now = await friends.add(who.userId);
       say(
@@ -43,12 +55,19 @@ export class AddFriend {
       );
     } catch (err) {
       if (errorCode(err) === 'unsupported') return this.inThisGame(who);
+      if (errorCode(err) === 'not_found') {
+        this.inThisGame(who);
+        return say(`${name} has no hub account, so you add them in this game only.`, 'game');
+      }
       say(
         unanswered(err)
           ? `The hub did not answer, so ${name} may not have been asked. Try again in a moment.`
           : `${name} was not asked. ${friendRefusal(err)}`,
         'warning',
       );
+    } finally {
+      clearTimeout(slow);
+      this.asking.delete(who.userId);
     }
   }
 

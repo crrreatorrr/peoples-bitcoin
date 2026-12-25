@@ -55,6 +55,16 @@ export abstract class AskWindow implements Overlay {
   protected get isOpen(): boolean {
     return this.overlays.has(this);
   }
+
+  /** It may move the focus: that is in here or nowhere, and nothing lies above this window. */
+  protected get mayFocus(): boolean {
+    if (!this.overlays.isTop(this)) return false;
+    const at = document.activeElement;
+    if (at && at !== document.body) return this.root.contains(at);
+    // The feedback window is on no stack, and a click on its ground leaves the focus nowhere.
+    const over = document.elementFromPoint?.(window.innerWidth / 2, window.innerHeight / 2);
+    return !over || this.root.contains(over);
+  }
 }
 
 /** "Block X in every game? You can undo it in the plaza." */
