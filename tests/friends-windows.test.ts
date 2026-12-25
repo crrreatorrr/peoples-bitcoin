@@ -320,6 +320,24 @@ describe('Bring your friends', () => {
     expect(chosen()).toBe(0);
   });
 
+  it('shows what came of a call that was sent before the window was opened again', async () => {
+    const { friends, window, state } = await open();
+    let late: (asked: { asked: Asked[]; left: number }) => void = () => {};
+    friends.ask.mockReturnValueOnce(new Promise((done) => (late = done)));
+    press('Name0');
+    press('Ask');
+    window.back();
+    window.open();
+    await settle();
+    expect(note('Name0')).toBe('Gets a request');
+    press('Name0');
+    press('Name1');
+    late({ asked: [{ userId: 'u0', state: 'waits' }], left: state.left - 1 });
+    await settle();
+    expect(note('Name0')).toBe('Waits for an answer');
+    expect(button('Ask')!.textContent).toBe('Ask 1');
+  });
+
   it('tells a guest about the account, with the page’s own button, and asks the hub nothing', async () => {
     const { friends, signIn } = await open({ guest: true, label: 'Create account' });
     expect(status()).toBe(GUEST_TEXT);

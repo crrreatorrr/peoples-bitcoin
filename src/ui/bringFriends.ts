@@ -305,10 +305,10 @@ export class BringFriends extends HubWindow {
     }
     const text = this.took(answer.asked, answer.left);
     const failed = answer.asked.some((one) => one.error);
+    for (const one of answer.asked) this.chosen.delete(one.userId);
+    this.paint();
     if (visit !== this.visit || !this.isOpen) return this.deps.say(text, !failed);
     this.busy = false;
-    this.chosen.clear();
-    this.paint();
     this.tell(text.includes(ALL_USED) ? text : `${text} ${this.leftText()}`.trim());
     this.fresh.start();
     if (this.askButton.hidden) this.exit.focus({ preventScroll: true });
