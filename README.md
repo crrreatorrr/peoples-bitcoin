@@ -227,7 +227,9 @@ Online controls (RuneScape-style):
   has friends switched on, Block and Report stand in place of Ignore, and also open from a player's
   chat line: right-click it, hold it on a phone, or press X on it with a controller. A block counts in
   every game and is undone in the plaza.
-- **Friends and ignores:** at the top of the Settings tab (F10), with each friend's world.
+- **Friends and ignores:** at the top of the Settings tab (F10), with each friend's world. Once the hub
+  has friends switched on, **Bring your friends** and **Friend requests** stand there, Add friend on a
+  player sends a hub request, and friends from the hub are removed in the plaza (`src/hub/friends.ts`).
 - **Trading:** both players choose Trade with. Offer items from your bag (click: 1, right-click:
   all), Accept twice (offer, then confirm screen with each side's Terminal value). Any change resets
   both accepts. Items only, never Tickets.

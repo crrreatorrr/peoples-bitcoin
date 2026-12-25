@@ -31,9 +31,14 @@
 .friends-window .status:empty {
   display: none;
 }
+/* One name per line, also on a phone on its side, where Report has two columns. */
+html .world-select.friends-window .panel .menu-scroll {
+  display: block;
+}
 .world-select .friend-row {
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   align-items: baseline;
   gap: 0 10px;
   width: 100%;
@@ -53,12 +58,12 @@
 .friend-row[aria-disabled='true']::before {
   content: '';
 }
-.world-select .friend-row[aria-pressed='true'] {
+.world-select.friends-window button.friend-row[aria-pressed='true'] {
   color: #120f0a;
   background: #ffd27a;
 }
 .friend-name {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 20px;
@@ -109,6 +114,9 @@
 }
 .friends-hub .row {
   flex-wrap: wrap;
+}
+.friends-hub .row button {
+  flex: 1 0 auto;
 }
 .friends-note {
   margin: 0;

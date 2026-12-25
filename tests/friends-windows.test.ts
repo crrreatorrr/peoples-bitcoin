@@ -142,7 +142,7 @@ describe('Bring your friends', () => {
     await settle();
     expect(asked).toEqual([['u0', 'u2']]);
     expect(chosen()).toBe(0);
-    expect(status()).toBe('2 requests wait for an answer. You can ask 48 more people from here.');
+    expect(status()).toBe('2 requests wait for an answer. You can ask 48 more.');
     expect([note('Name0'), note('Name1')]).toEqual(['Waits for an answer', 'Gets a request']);
   });
 
@@ -228,7 +228,7 @@ describe('Bring your friends', () => {
     press('Ask');
     await settle();
     expect(status()).toBe(
-      '1 request waits for an answer. You and Name0 are friends now. Name1 was not asked. They play without an account, or are gone. You can ask 49 more people from here.',
+      '1 request waits for an answer. You and Name0 are friends now. Name1 was not asked. They play without an account, or are gone. You can ask 49 more.',
     );
     expect(note('Name1')).toBe('They play without an account, or are gone.');
     expect(said).toEqual([]);
@@ -242,7 +242,7 @@ describe('Bring your friends', () => {
     press('Ask');
     await settle();
     expect(status()).toBe(
-      '2 people were not asked. You cannot send friend requests right now. You can ask 50 more people from here.',
+      '2 people were not asked. You cannot send friend requests right now. You can ask 50 more.',
     );
     // They can be tried again.
     press('Name0');

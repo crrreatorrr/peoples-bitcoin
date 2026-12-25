@@ -264,7 +264,7 @@ export class BringFriends extends HubWindow {
 
   private leftText(): string {
     if (!this.left) return ALL_USED;
-    return `You can ask ${this.left} more ${this.left === 1 ? 'person' : 'people'} from here.`;
+    return `You can ask ${this.left} more.`;
   }
 
   private idle(): string {

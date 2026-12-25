@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Bring your friends (2026-12-24)
+
+Shows once the hub has friends switched on and knows this game's old lists; until then friends are as
+before. No sim change.
+
+- **Bring your friends**, under Friends & Settings (F10): the names on your list in this game, and what a
+  hub request to each would do. You choose who is asked. Each person gets a request and can say no. Ten at a
+  time and 50 in all; the others can be added in the plaza.
+- **Friend requests** next to it: **Accept** or **Decline**. A line in the chat says when one waits. No
+  window opens by itself.
+- **Add friend** on another player sends a friend request that counts in every game. A name you type
+  in is still for this game only, and the question says so.
+- Friends from the hub can be removed only in the plaza. The list says that too.
+- Guests are told that they need an account, with the button for it. Their list in this game stays.
+
 ## Unreleased — Friends and party trips (2026-12-24)
 
 Works once the hub has switched friends and parties on. No sim change.

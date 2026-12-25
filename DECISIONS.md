@@ -1958,3 +1958,32 @@ sim, the host, the protocol and the save are not touched.
   out of the log are passed over until the ring is in it, as they lie behind what stands there.
 - **The heartbeat** that shows the player to friends runs from the start of the hub session to its end. A
   guest has none.
+
+## Bring your friends (2026-12-24)
+
+One friends list for all games: the hub's (`pb.friends_move`, and the SDK's `client.friends`). This is the
+page's part. The worlds put hub friends on the game's list by themselves, so the sim, the host, the
+protocol and the save are not touched.
+
+- **Nothing shows until the hub has answered `pb.friends_move` once** (`src/hub/friends.ts`). The page asks
+  in a world, when the world sends its lists, and only where `supports('friends.v1')` holds. A hub that does
+  not know the call is not asked again by this page. When a call says that the switch is off, the rows go
+  and Add friend is the world's again.
+- **Add friend on a player is a hub request; a name that is typed is not.** The hub's request goes by
+  account, and a typed name has none here. So it stays a name of this game, the question says "in this game
+  only", and Bring your friends can ask that person later. For a guest, Add friend is the old one, with one
+  line about the account per visit.
+- **"Waits for an answer" is all the page says of a request.** A request to somebody who has blocked the
+  player looks the same, and one that a block has ended reads like one that was taken back. The page adds no
+  guess.
+- **Nobody is chosen beforehand, and there is no "all" button.** A request goes to a person, so a person is
+  picked for each.
+- **Rows stay where they are** while a window is open, also when they are answered or taken back, and new
+  requests come at the end: nothing else comes under a finger. After an answer Back has the focus, so a held
+  key cannot answer the next person. Presses follow the 0.4 s rule of Block and Report.
+- **A call without an answer** may have asked some of them. The page says so and reads the list again; who
+  was not asked is still chosen.
+- **The hub's list of old names is the saved character,** so a name just added shows after about a minute.
+- **The chat names nobody** when a request waits. A name is what a stranger would like to put there.
+- **Reads:** the requests at most every 30 s, every 6 s while their window is open (`FRIENDS` in
+  `src/input/config.ts`).
