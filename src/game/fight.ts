@@ -17,7 +17,7 @@ export function fighting({ player, zone, selfId, sprotoId }: GameState): boolean
 export class FightWatch {
   private lastAt = -Infinity;
 
-  /** `now` in ms. True during a fight and for a moment after it. */
+  /** `now` in ms. True during a fight and for a moment after it, if it is asked with every frame. */
   check(state: GameState, now: number): boolean {
     if (fighting(state)) this.lastAt = now;
     return now - this.lastAt < CALM_MS;

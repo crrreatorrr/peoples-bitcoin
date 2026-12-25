@@ -1184,7 +1184,6 @@ async function boot(): Promise<void> {
     frozen ||
     feedbackOpen ||
     overlays.isOpen ||
-    fight.check(state, performance.now()) ||
     isEditable(document.activeElement) ||
     menu.isOpen ||
     dialogue.isOpen ||
@@ -1717,7 +1716,7 @@ async function boot(): Promise<void> {
   const frame = createFrameLoop(
     (t) => {
       graphics.frame(t);
-      partyCard?.update(busyForParty);
+      partyCard?.update(busyForParty, fight.check(state, performance.now()));
       return step(t + clockOffset);
     },
     { stop: () => frozen },

@@ -4,7 +4,12 @@
  * after all, or picks a world by hand, leaves the arrival: what comes later is ignored, and a
  * world entered meanwhile is left again.
  */
-import { HubSdkError, runPartyArrival, type HubSocial } from '@metaverse/hub-sdk';
+import {
+  HubSdkError,
+  runPartyArrival,
+  type HubSocial,
+  type PartyArrival as Answer,
+} from '@metaverse/hub-sdk';
 import { sessionEndedText, sessionIsOver } from '../hub/account';
 import { errorCode } from '../hub/bridge';
 import { PROTOCOL_VERSION } from '../net/protocol';
@@ -67,6 +72,14 @@ export function joinRefusal(err: unknown): HubSdkError {
   return new HubSdkError(code, message);
 }
 
+/**
+ * The trip that leads the player into a world, or null. With `solo` everybody plays alone, and with
+ * `ended` it is over: there is nothing to decline then, and a world picked by hand is no "stay".
+ */
+function leading(answer: Answer | null): string | null {
+  return answer?.state === 'ready' || answer?.state === 'wait' ? answer.travelId : null;
+}
+
 export class PartyArrival {
   /** The hub has answered once, or cannot. */
   readonly answered: Promise<void>;
@@ -76,6 +89,7 @@ export class PartyArrival {
   /** Never rejects. */
   readonly end: Promise<ArrivalEnd>;
   private readonly abort = new AbortController();
+  /** The trip, while it leads the player into a world. */
   private travelId: string | null = null;
   /** The hub has said that the player came with a trip. */
   private seated = false;
@@ -127,12 +141,12 @@ export class PartyArrival {
       try {
         const answer = await ask(versions);
         if (abort.signal.aborted) {
-          this.decline(answer?.travelId ?? null);
+          this.decline(leading(answer));
           return null;
         }
-        this.travelId = answer?.travelId ?? null;
+        this.travelId = leading(answer);
         this.seated ||= answer !== null;
-        if (answer?.state === 'ready' || answer?.state === 'wait') this.setNews();
+        if (this.travelId) this.setNews();
         return answer;
       } catch (err) {
         const code = errorCode(err);

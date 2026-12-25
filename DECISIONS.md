@@ -1894,7 +1894,9 @@ the save and the protocol are not part of this.
 - **`runPartyArrival` tells how an arrival ends, not that a seat was found.** The waiting line needs
   that, so `PartyArrival` looks at the answers of `social.arrival` on their way, in place: the SDK knows
   its own object.
-- **"Play alone" also tells the party** (`party.stay`). A world that lets the player in just then is left
+- **"Play alone" also tells the party** (`party.stay`), as does a world picked by hand while the trip
+  leads into another one. Where everybody plays alone (`solo`) nothing is told: who picks a world there
+  has come along. A world that lets the player in just then is left
   again, and the next join waits for that, as both use one connection.
 - **Main menu means the worlds.** Asking for it, picking a world or offline practice, and "Play alone"
   end the trip's lead for the hub session (in the tab's storage). Coming from the plaza again begins anew.
@@ -1908,7 +1910,8 @@ the save and the protocol are not part of this.
   first button, and keys and a controller reach it as any other. It names the key that opens the menu.
 - **On a phone the card lies on the chat strip,** so the health orb, the map and the menu button stay free.
   While the chat is open it is at the top.
-- **Busy** is a fight (3 s after the last blow as well), an open window, a question or a report over the
+- **Busy** is a fight (3 s after the last blow as well, so it is watched with every frame, also without a
+  trip), an open window, a question or a report over the
   world, a dialogue, a menu on an object, the feedback window, or a text line with the focus.
 - **Double taps** follow the rule of Block and Report (`src/input/fresh.ts`), on the card and on "Play
   alone".

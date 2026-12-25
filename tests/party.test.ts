@@ -4,7 +4,13 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { beginHubVisit, createHubSdk, HubSdkError, type HubVisitStart } from '@metaverse/hub-sdk';
+import {
+  beginHubVisit,
+  createHubSdk,
+  HubSdkError,
+  type HubVisitStart,
+  type PartyView,
+} from '@metaverse/hub-sdk';
 import {
   createMockHub,
   mockArrival,
@@ -83,12 +89,17 @@ async function load(
   menu: Partial<MainMenuOptions> = {},
   mute = '',
   unread = false,
+  muteMs = Infinity,
 ) {
   const visit = beginHubVisit(HUB_GAME_ID, { hubUrl: 'https://hub.test/', ...page.visit }).kind;
   const bridge = new HubBridge(createHubSdk(page.env));
   const { rpc } = bridge.sdk;
-  // A call to `mute` gets no answer for as long as the test runs.
-  bridge.sdk.rpc = (id, body) => (id === mute ? new Promise(() => {}) : rpc!(id, body));
+  // A call to `mute` gets no answer for `muteMs`, or for as long as the test runs.
+  bridge.sdk.rpc = (id, body) => {
+    if (id !== mute) return rpc!(id, body);
+    if (muteMs === Infinity) return new Promise(() => {});
+    return new Promise((done) => setTimeout(done, muteMs)).then(() => rpc!(id, body)) as never;
+  };
   // `init` could not read what the hub has.
   if (unread) bridge.sdk.supports = () => false;
   const social = new HubSocial(bridge);
@@ -138,6 +149,12 @@ async function arrive(state: 'ready' | 'wait' | 'solo' | 'ended' = 'ready', size
   const trip = await mockArrival({ game: HUB_GAME_ID, size, state });
   return { ...trip, worlds: new Worlds(trip.hub.realtime) };
 }
+
+/** How the places on the trip stand, as the party sees it. */
+const seats = async (hub: MockHub) =>
+  (await hub.plaza('player-2').rpc<{ party: PartyView }>('party.get')).party.travel?.seats.map(
+    (seat) => seat.state,
+  );
 
 describe('coming with the party', () => {
   it('goes straight into the world of the party, and the hub hears both versions', async () => {
@@ -312,6 +329,35 @@ describe('playing without the party', () => {
     expect(status()).toBe('');
   });
 
+  it.each([
+    ['Join world 1', 1],
+    ['Offline practice', undefined],
+  ])('declines nothing when everybody plays alone anyway: %s', async (label, world) => {
+    const { hub, page } = await arrive('solo');
+    const loaded = await load(hub, page);
+    press(label);
+    await pass(5_000);
+    expect(loaded.session?.world).toBe(world);
+    expect(loaded.session).not.toBeUndefined(); // null is offline
+    expect(hub.calls('party.stay')).toEqual([]);
+    expect(await seats(hub)).toEqual(['entered', 'entered']);
+  });
+
+  it.each([
+    ['solo' as const, 0, 'entered'],
+    ['ready' as const, 1, 'declined'],
+  ])('hears of a trip (%s) after a world was picked by hand', async (state, stays, seat) => {
+    const { hub, page } = await arrive(state);
+    const loaded = await load(hub, page, {}, 'party.arrival', false, 3_000);
+    await pass(1_500);
+    press('Join world 1');
+    await pass(5_000);
+    expect(loaded.session?.world).toBe(1);
+    expect(hub.calls('party.arrival')).toHaveLength(1);
+    expect(hub.calls('party.stay')).toHaveLength(stays);
+    expect((await seats(hub))?.[0]).toBe(seat);
+  });
+
   it('asks again on the next trip from the plaza', async () => {
     const { hub, page } = await arrive();
     const { party } = await load(hub, page, { show: true });
@@ -483,7 +529,13 @@ describe('the wiring in main.ts', () => {
   });
 
   it('draws the card with every frame, also behind the game menu', () => {
-    expect(main).toMatch(/partyCard\?\.update\(busyForParty\);\s+return step\(/);
+    expect(main).toMatch(/partyCard\?\.update\(busyForParty, .+\);\s+return step\(/);
+  });
+
+  it('watches for a fight with every frame, whatever else keeps the card away', () => {
+    expect(main).toMatch(
+      /partyCard\?\.update\(busyForParty, fight\.check\(state, performance\.now\(\)\)\);/,
+    );
   });
 });
 

@@ -281,6 +281,25 @@ describe('a fight', () => {
     expect(watch.check(state, 5_000)).toBe(false);
   });
 
+  it('keeps away a card whose trip begins between two enemies', async () => {
+    const game = await playing();
+    const { state } = newGame();
+    const watch = new FightWatch();
+    const frame = () => game.card.update(() => false, watch.check(state, performance.now()));
+    state.player.action = { targetId: 'e', action: 'Attack', nextAttemptTick: null };
+    frame();
+    state.player.action = null;
+    await pass(100);
+    await game.hub.plaza('player-1').rpc('party.travel', { game: 'sproto-coop-battle' });
+    await pass(1_000);
+    expect(game.party.trip).not.toBeNull();
+    frame();
+    expect(game.on()).toBeNull();
+    await pass(3_000);
+    frame();
+    expect(game.on()).toBe(fake(document.body));
+  });
+
   it('is an enemy that has the player as its target', () => {
     const { state } = newGame();
     const enemy = { respawnAt: null, target: 'player' } as (typeof state.zone.enemies)[number];

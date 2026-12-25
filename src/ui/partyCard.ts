@@ -52,11 +52,15 @@ export class PartyCard {
     this.root.addEventListener('mousedown', (e) => e.preventDefault());
   }
 
-  /** Call it with every frame of the game, and in the main menu whenever something changed. */
-  update(busy: () => boolean = () => false): void {
+  /**
+   * Call it with every frame of the game, and in the main menu whenever something changed.
+   * `fighting` is a value and no question, so that the caller has watched the fight before there was
+   * a trip: the card would else come up between two blows.
+   */
+  update(busy: () => boolean, fighting = false): void {
     const { trip, problem } = this.deps.party;
     const menu = trip && topMenu();
-    if (!trip || (!menu && busy())) {
+    if (!trip || (!menu && (fighting || busy()))) {
       if (this.shown !== null) this.hide();
       return;
     }
