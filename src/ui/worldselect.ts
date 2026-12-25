@@ -38,6 +38,8 @@ type FloorActions = StandardActions & {
   settings(): void;
   hubItems?(): void;
   refused?(err: unknown): void;
+  /** What to say when the hub session is over (src/hub/account.ts). */
+  endedText?(): string;
 };
 
 /** Each group of three directory entries occupies the three pits painted on the exchange floor. */
@@ -212,7 +214,7 @@ export class WorldSelect {
       this.selected = null;
       this.group = 0;
       const problem = sessionIsOver(err)
-        ? sessionEndedText('world')
+        ? (this.menu?.endedText?.() ?? sessionEndedText('menu'))
         : 'Worlds are unavailable (' + (err instanceof Error ? err.message : 'offline') + ').';
       this.setStatus(message && message !== problem ? `${message} ${problem}` : problem);
       this.menu?.refused?.(err);

@@ -46,7 +46,7 @@ const NO_WORD = 'removed';
 const NOT_THERE = "You could not get into your party's world. Pick a world to play.";
 
 function arrivalText(code: string): string {
-  if (sessionIsOver(new Error(code))) return sessionEndedText('world');
+  if (sessionIsOver(new Error(code))) return sessionEndedText('menu');
   return Object.hasOwn(REFUSALS, code) ? REFUSALS[code] : NOT_THERE;
 }
 

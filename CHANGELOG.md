@@ -38,6 +38,8 @@ No sim change.
 - When your hub login ends for good while you are in a world, as after you delete your account or reset
   its password, the game says so within a few seconds. Before, your character just stopped, and the word
   that came when you returned to the tab said that your progress is saved.
+- The main menu no longer says that your progress is saved when the login has ended like that. It says:
+  "Your hub session has ended. Sign in again to play online."
 
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
