@@ -86,11 +86,13 @@ describe('whether the hub has it', () => {
 
   it('is off on a hub that does not know the call, which is asked once and never again', async () => {
     const { friends, world, addBob, said } = await load({ old: false });
+    const rpc = vi.spyOn(friends['bridge'].sdk, 'rpc' as never);
     for (let i = 0; i < 5; i++) {
       await pass(FRIENDS.lookAgainMs);
       friends.look();
     }
     expect(friends.on).toBe(false);
+    expect(rpc).not.toHaveBeenCalledWith('pb.friends_move', {}); // `load` has asked
     expect(hub.calls('friends.list')).toEqual([]);
     await addBob();
     expect([world, said]).toEqual([[oldWay], []]);
@@ -185,8 +187,9 @@ describe('requests that wait', () => {
   it('Decline ends the request, and nothing else', async () => {
     await asks('bob');
     await asks('cem');
-    const { friends } = await load();
+    const { friends, said } = await load();
     expect(await friends.answer('bob', false)).toBe('declined');
+    expect(said).toHaveLength(1); // the one that is left is no news
     expect(friends.requests.map((r) => r.userId)).toEqual(['cem']);
     expect(await listOf(ME)).toEqual([['cem', 2]]);
     expect(await listOf('bob')).toEqual([]);
