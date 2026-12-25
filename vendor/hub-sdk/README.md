@@ -2,6 +2,23 @@
 
 Client for a game page that was opened from the hub. The hub puts a one-time ticket in the URL fragment (`#t=`). `redeemTicket` strips that fragment immediately and exchanges it for a Nakama session using the server key only. Later calls use that session. With no ticket and no saved session, every method no-ops, so the game still runs on its own.
 
+Version 0.17.3 loses nobody who enters a room at the same moment. No method, type or option changes.
+- **`match.presences` and `onPresence`.** Who came or went while `joinMatch` or a re-join was still on its way is in the list now. Before, that player could be missing for the whole match.
+- **A match that ends, or removes the player, before `joinMatch` is done** rejects it with `match_ended`. Before, the page got a match that looked open and never said a word.
+
+Version 0.17.2 brings a player back in time after a lost connection. No method, type or option changes, and a game's code stays as it is.
+- **`reconnect.giveUpAfterMs`.** One pause between two tries could be longer than the time that was left, so a player lost a seat that the server still held although the network was back. A pause now takes at most half of the time that is left. After the end of that time the state is `closed` about a hundredth of it later. It could take 15 s more before.
+- **Online again.** When the browser reports that it is online again, the client tries at once, with every setting except `reconnect: false`. A try that still hangs is replaced.
+- Without `giveUpAfterMs` the pauses are as before.
+
+Version 0.17.1 repairs what 0.17.0 left open. No method, type or option changes, and a game's code stays as it is.
+- **More than one `init` on a page.** After an ending, a second `init` that opens no session leaves the state `ended` and `exit()` working. Calls that overlap keep what was known, and name each new item once. A look that the hub has confirmed is in `init().worn`, also when `init` gets no answer.
+- **A waiting reward that finds the session over** while the login is renewed on the way: the state is `ended` at once. It stayed `live` before. This one can also happen with one `init` for each page load.
+- **Another player's session on its way** (the browser's Back). Until that `init` is through, `submitScore`, `getInventory`, `equipItem`, `setMatureOk` and `recordImport` reject with `session_closed` and `details.arriving: true`, as saves do. A progress store that is attached early waits, and says `error` when no session of its player comes.
+- **The import question.** When the device's progress is emptied while it is open, `accept()` answers `failed`, and the question can come again.
+- **A device clock that is hours off** no longer delays the one repeat of a waiting reward that was `too_soon`.
+- **The mock hub** has ghosts of best runs, and asks a page that arrives with a party for the versions that the server asks for, in every game that has a room. It refuses a `courseId` for a trip to Sproto Racer, as the server does.
+
 Version 0.17.0 adds accounts, items and touch, and the client for friends and parties, which are still switched off on the hub. Everything new is optional, and a game's code compiles and runs as on 0.16.1. Against an older hub every new feature is off. What each game does to upgrade: `docs/sdk-0.17.0-upgrade.md` in the hub's repository.
 
 What changes without a change in the game:
@@ -349,6 +366,7 @@ if (rt) {
 - Sharded worlds place players on the server: `rt.joinViaRpc('hub.join', {})` calls the RPC, reads `{ matchId }` and joins it. `rt.listMatches({ query: '+label.kind:pb_world +label.open:T' })` and `joinMatchByQuery` are there for listings.
 - Chat: `const ch = await rt.joinChat({ room: 'hub.1' })`, `ch.send({ text, color, effect })`, `ch.history({ limit: 30 })` (newest first), `ch.onMessage`. Rooms a session may join are decided by the server.
 - Reconnect: an unexpected close goes `reconnecting` with jittered exponential backoff (cap it with `reconnect.maxAttempts` or `reconnect.giveUpAfterMs`; then `closed`), calls `getToken()` again, re-joins every open match (success fires `onRejoin`, failure closes it with `rejoin_failed`), re-joins chat channels and re-adds matchmaker tickets (the original ticket string keeps working for `removeMatchmaker`). Pending requests reject with `rt_disconnected`. The state turns `open` again only after the re-joins (0.12.0). While reconnecting `match.send` returns false unless sent with `{ queue: true }`.
+- With `giveUpAfterMs`, a pause between two tries takes at most half of the time that is left (0.17.2), so a network that comes back in time is tried in time. The state never goes `closed` before `giveUpAfterMs` is over, unless `maxAttempts` ends it. The pauses stay random, because a restart of the server cuts all players at once. `maxDelayMs` shortens them further. When the browser reports that it is online again, the client tries at once, with or without `giveUpAfterMs` (0.17.2).
 - Heartbeat (0.16.0): after `heartbeat.intervalMs` (default 10000) without a message the client sends `ping`. No answer within `requestTimeoutMs` counts as a lost connection (close code 4000) and reconnects. A socket that receives messages sends no pings.
 - Errors are `HubSdkError` with codes such as `timeout` (connect or REST read, 0.12.0), `rt_closed`, `rt_timeout`, `rt_disconnected`, `no_session`, `match_not_found`, `match_rejected:<reason>`, `room_not_allowed`, `wrong_scope`, `chat_rate_limited`, `chat_muted`, `chat_duplicate`, `chat_rejected`. A server hook's `Error: <code> at …` message becomes `<code>`.
 - `friends` calls the hub's friends list (0.17.0) and rejects with `unsupported` on a hub that has none. For presence, parties and travel use `socialFromSdk(sdk)`.
@@ -375,7 +393,7 @@ The mock speaks the same envelopes as Nakama through the real client, applies th
 
 ### Testing with a mock hub
 
-`createMockHub()` (0.17.0) is a hub without a server: portal tickets, sessions, Tickets, Relics, Verse, saves, scores, items, friends and parties, with the hub's own refusals. The game uses the real SDK on it.
+`createMockHub()` (0.17.0) is a hub without a server: portal tickets, sessions, Tickets, Relics, Verse, saves, scores, items, friends, parties and ghosts of best runs, with the hub's own refusals. The game uses the real SDK on it.
 
 ```ts
 import { createHubSdk } from '@metaverse/hub-sdk/core';

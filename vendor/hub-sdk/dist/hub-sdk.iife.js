@@ -1,4 +1,4 @@
-/*! @metaverse/hub-sdk 0.17.0 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
+/*! @metaverse/hub-sdk 0.17.3 IIFE global HubSDK. Built from packages/hub-sdk/src. Not a CDN import. */
 "use strict";
 var HubSDK = (() => {
   var __defProp = Object.defineProperty;
@@ -2159,6 +2159,10 @@ var HubSDK = (() => {
   function isFinal(error) {
     return error instanceof HubSdkError && (error.code === "bad_save" || error.code === "save_too_large" || error.code === "session_closed");
   }
+  function stillArriving(error) {
+    return error instanceof HubSdkError && error.details?.arriving === true;
+  }
+  var ARRIVING_MS = 100;
   var CONFLICT_RETRIES = 3;
   function createProgressStore(options) {
     const { key, model } = options;
@@ -2176,6 +2180,7 @@ var HubSDK = (() => {
     let retryMs = retryBase;
     let pushing = null;
     let epoch = 0;
+    let awaited = false;
     let revision = 0;
     let cloudVersion;
     let keepaliveBody = null;
@@ -2255,10 +2260,23 @@ var HubSDK = (() => {
     }
     function otherPlayer() {
       const now = cloud?.getSession?.()?.playerId;
-      return owner.kind === "account" && now !== void 0 && now !== owner.playerId;
+      return owner.kind === "account" && now !== owner.playerId && (now !== void 0 || awaited);
     }
     function checkPlayer() {
-      if (otherPlayer()) throw new HubSdkError("session_closed", "Another player has signed in on this page; this progress waits on the device for its own player");
+      if (otherPlayer()) throw new HubSdkError("session_closed", "This page is not signed in as the player of this progress; it waits on the device for them");
+    }
+    async function readCloud(api, at) {
+      for (; ; ) {
+        checkPlayer();
+        try {
+          return await api.loadSave();
+        } catch (error) {
+          if (at !== epoch || !stillArriving(error)) throw error;
+          awaited = true;
+          await new Promise((resolve) => setTimeout(resolve, ARRIVING_MS));
+          if (at !== epoch) throw error;
+        }
+      }
     }
     function schedulePush(delay) {
       if (owner.kind !== "account" || !cloud) return;
@@ -2282,8 +2300,7 @@ var HubSDK = (() => {
       pushing = (async () => {
         await null;
         try {
-          checkPlayer();
-          let remote = await api.loadSave();
+          let remote = await readCloud(api, at);
           if (at !== epoch) return;
           let fromRemote = false;
           for (let attempt = 0; ; attempt += 1) {
@@ -2330,7 +2347,9 @@ var HubSDK = (() => {
     }
     function failed(error) {
       options.onError?.(error);
-      if (isFinal(error)) {
+      const arriving = stillArriving(error);
+      awaited ||= arriving;
+      if (isFinal(error) && (!arriving || otherPlayer())) {
         status = "error";
         return;
       }
@@ -2344,6 +2363,7 @@ var HubSDK = (() => {
     }
     function moveTo(next) {
       epoch += 1;
+      awaited = false;
       cloudVersion = void 0;
       keepaliveBody = null;
       offBeforeExit?.();
@@ -2418,7 +2438,7 @@ var HubSDK = (() => {
         return null;
       }
     }
-    async function addDevice(rules, o, api, at) {
+    async function addDevice(rules, o, api, at, shown) {
       let remote = await api.loadSave();
       const takenBefore = importedBy();
       const hasAll = (account) => !rules.from(readSlot({ kind: "device" }), account);
@@ -2444,6 +2464,8 @@ var HubSDK = (() => {
           if (!added && takenBefore !== o.playerId && [model.empty(), model.normalize(null)].some((none) => stable(device) === stable(none))) return refused(true);
           const next = added ? mergeToFit(account, added) : account;
           if (!next) return refused();
+          const shrunk = stable(device) !== stable(shown) && stable(model.merge(device, shown)) !== stable(device);
+          if (shrunk && rules.from(shown, next)) return refused(true);
           const body = toCloud(next);
           const base = remote.data ? remote.version : "";
           const sent = revision;
@@ -2521,7 +2543,7 @@ var HubSDK = (() => {
         async accept() {
           while (pushing) await pushing.catch(() => void 0);
           if (at !== epoch) return "failed";
-          const adding = addDevice(rules, o, api, at).catch((error) => {
+          const adding = addDevice(rules, o, api, at, device).catch((error) => {
             options.onError?.(error);
             return "failed";
           }).finally(() => {
@@ -2953,6 +2975,7 @@ ${goal}`;
         queue = sent.catch(() => void 0);
         return sent;
       },
+      mayHide: (itemId) => defs.get(itemId)?.mature !== false,
       forget() {
         visit += 1;
         stored.clear();
@@ -3111,7 +3134,7 @@ ${goal}`;
   }
 
   // packages/hub-sdk/src/features.ts
-  var HUB_FEATURES = ["identity.v1", "import.v1", "items.v1", "rewards.v1", "friends.v1", "party.v1"];
+  var HUB_FEATURES = ["identity.v1", "import.v1", "items.v1", "rewards.v1", "friends.v1", "party.v1", "ghosts.v1"];
   function readFeatures(value) {
     if (!Array.isArray(value)) return [];
     return value.filter((name) => typeof name === "string" && /^[a-z0-9_.-]{1,40}$/.test(name));
@@ -3132,17 +3155,21 @@ ${goal}`;
     let worn;
     let state = NONE;
     let leaseTimer = null;
-    let asking = null;
+    let request = null;
     let visit = 0;
     const here = () => `${visit} ${link.sid()}`;
     let askedAt = 0;
     let told = false;
     let watching = false;
+    let unfinished = 0;
     let kept = null;
+    let moment = 0;
+    let dressed = null;
+    const wearerNow = () => JSON.stringify(link.wearer());
     const listeners2 = /* @__PURE__ */ new Set();
     const inventory = createInventoryClient({ call: (id, body) => link.call(id, body), now: () => link.resolved.now(), session: () => link.sid() });
     function setState(next) {
-      if (JSON.stringify(next) === JSON.stringify(state)) return;
+      if (JSON.stringify(next) === JSON.stringify(state)) return true;
       state = next;
       for (const listener of [...listeners2]) {
         try {
@@ -3151,6 +3178,7 @@ ${goal}`;
           console.warn("hub-sdk: a session-state listener failed", error);
         }
       }
+      return state === next;
     }
     function clearLease() {
       if (leaseTimer !== null) clearTimeout(leaseTimer);
@@ -3198,28 +3226,47 @@ ${goal}`;
       const until = link.resolved.now() + left;
       const known2 = state.status === "live" ? state.leaseUntil : void 0;
       const leaseUntil = known2 !== void 0 && Math.abs(known2 - until) < 1e3 ? known2 : until;
-      setState({ status: "live", leaseUntil });
-      watchLease(leaseUntil);
+      if (setState({ status: "live", leaseUntil })) watchLease(leaseUntil);
     }
-    function read(profile) {
+    const asking = () => moment += 1;
+    function withRow(look2, slots) {
+      if (Object.entries(look2).some(([slot, itemId]) => !(slot in slots) && inventory.mayHide(itemId))) return void 0;
+      const out = { ...look2 };
+      for (const [slot, itemId] of Object.entries(slots)) {
+        if (itemId) out[slot] = itemId;
+        else delete out[slot];
+      }
+      return out;
+    }
+    function dress(wearer, { slots, seq }) {
+      if (dressed?.wearer === wearer && seq < dressed.seq) return;
+      dressed = { wearer, slots: { ...slots }, seq, at: asking() };
+      if (worn && wearer === wearerNow()) worn = withRow(worn, slots);
+      if (kept?.worn && wearer === kept.wearer) kept.worn = withRow(kept.worn, slots);
+    }
+    function read(profile, since) {
       const body = profile;
       askedAt = link.resolved.now();
       features = readFeatures(body.features);
       if (body.account !== void 0) account = readAccount(body.account);
-      if (body.worn !== void 0) worn = readLook(body.worn);
+      if (body.worn !== void 0) {
+        worn = readLook(body.worn);
+        if (dressed && dressed.at > since && dressed.wearer === wearerNow()) worn = withRow(worn, dressed.slots);
+      }
       readSession(body.session, body.serverTime);
     }
     function ask() {
       const asked = here();
-      if (asking?.of === asked) return asking.answer;
+      if (request?.of === asked) return request.answer;
       askedAt = link.resolved.now();
-      const request = link.call("profile.get", {}).then((profile) => {
-        if (asked === here() && link.active()) read(profile);
+      const since = asking();
+      const answer = link.call("profile.get", {}).then((profile) => {
+        if (asked === here() && link.active()) read(profile, since);
       }).finally(() => {
-        if (asking?.answer === request) asking = null;
+        if (request?.answer === answer) request = null;
       });
-      asking = { of: asked, answer: request };
-      return request;
+      request = { of: asked, answer };
+      return answer;
     }
     const explains = () => features?.includes("identity.v1") === true;
     function look() {
@@ -3255,12 +3302,16 @@ ${goal}`;
       if (!features?.includes(feature)) throw new HubSdkError("unsupported", `This hub does not have ${feature}`);
       return send();
     }
+    function noArrival() {
+      if (link.arriving()) throw link.over();
+    }
     const members = {
       supports: (feature) => link.active() && features !== null && features.includes(feature),
       async rpc(id, body = {}) {
         const asked = here();
+        const since = asking();
         const answer = await link.call(id, body);
-        if (id === "profile.get" && answer && typeof answer === "object" && asked === here() && link.active()) read(answer);
+        if (id === "profile.get" && answer && typeof answer === "object" && asked === here() && link.active()) read(answer, since);
         return answer;
       },
       sessionState: () => ({ ...state }),
@@ -3272,6 +3323,7 @@ ${goal}`;
       },
       async setMatureOk(ok) {
         if (!link.active()) throw new HubSdkError("no_session", "There is no hub session");
+        noArrival();
         const asked = here();
         const answer = await need("identity.v1", () => link.call("account.mature_set", { ok }));
         const matureOk = answer.matureOk === true;
@@ -3279,7 +3331,7 @@ ${goal}`;
         return { matureOk };
       },
       async importStatus() {
-        if (!link.active() || !link.verified()) return null;
+        if (!link.active() || !link.verified() || link.arriving()) return null;
         try {
           const answer = await need("import.v1", () => !account || account.guest ? null : link.call("account.import_get", {}));
           if (typeof answer?.name !== "string" || !answer.name) return null;
@@ -3290,20 +3342,29 @@ ${goal}`;
       },
       async recordImport(decision) {
         if (!link.active()) throw new HubSdkError("no_session", "There is no hub session");
+        noArrival();
         await need("import.v1", () => link.call("account.import_decide", { decision }));
       },
       async getInventory() {
         if (!link.active() && !link.lost()) return noSessionInventory();
+        noArrival();
         return need("items.v1", () => inventory.get());
       },
       async equipItem(input) {
         if (!link.active() && !link.lost()) return noSessionEquip(input);
+        noArrival();
         const sid = link.sid();
+        const wearer = link.wearer();
+        let answer = null;
         try {
-          return await need("items.v1", () => inventory.equip(input));
+          return answer = await need("items.v1", () => inventory.equip(input));
         } finally {
-          if (sid === link.sid()) worn = void 0;
-          if (kept) kept.worn = void 0;
+          if (wearer && answer?.target === wearer.game && answer.slots) {
+            dress(JSON.stringify(wearer), answer);
+          } else {
+            if (sid === link.sid()) worn = void 0;
+            if (kept) kept.worn = void 0;
+          }
         }
       }
     };
@@ -3313,14 +3374,20 @@ ${goal}`;
         account ??= kept.account;
         worn ??= kept.worn;
         const { state: was } = kept;
-        setState(was);
+        if (!setState(was)) return;
         if (was.status === "live" && was.leaseUntil) watchLease(was.leaseUntil);
       }
-      if (state.status === "none") setState({ status: "live" });
+      if (state.status === "none" && !setState({ status: "live" })) return;
       watchPage(true);
     }
+    function stillEnded() {
+      if (state.status !== "none") return;
+      const was = kept?.state;
+      if (was?.status === "ended" && !was.savesContinue) setState(was);
+      else end("signed_out", false);
+    }
     function forget2() {
-      asking = null;
+      request = null;
       askedAt = 0;
       features = null;
       account = void 0;
@@ -3333,16 +3400,22 @@ ${goal}`;
       members,
       begin() {
         visit += 1;
-        kept = { sid: link.sid(), state, features, account, worn };
+        const same = unfinished > 0 && state.status === "none" && kept?.sid === link.sid();
+        if (!same) kept = { sid: link.sid(), wearer: wearerNow(), state, features, account, worn };
+        unfinished += 1;
         forget2();
         const mine = visit;
         return () => {
-          if (mine !== visit) return;
-          if (link.active()) opened();
-          else if (link.lost() && state.status === "none") end("signed_out", false);
+          unfinished -= 1;
+          if (mine === visit) {
+            if (link.active()) opened();
+            else if (link.ended()) stillEnded();
+          }
+          if (!unfinished) kept = null;
         };
       },
       forget: forget2,
+      asking,
       read,
       decorate(result) {
         if (features?.length) result.features = [...features];
@@ -3352,6 +3425,7 @@ ${goal}`;
       },
       opened,
       end,
+      stillEnded,
       look,
       async closed() {
         if (features !== null && !explains()) return endClosed();
@@ -3362,6 +3436,7 @@ ${goal}`;
       isOver: () => state.status === "ended",
       stop() {
         visit += 1;
+        kept = null;
         clearLease();
         watchPage(false);
         setState(NONE);
@@ -3863,6 +3938,7 @@ ${goal}`;
       return !inBrowser.has(id);
     }
   }
+  var steadyMs = () => performance.now();
   function createLiveHubSdk(env, client) {
     const resolved = resolveHubEnv(env);
     const box = client.outbox ? { memory: client.outbox, durable: false } : BROWSER_OUTBOX;
@@ -3871,7 +3947,10 @@ ${goal}`;
       resolved,
       active: () => active !== null,
       lost: () => lost !== null,
+      ended: () => (lost ?? ended) !== null,
+      arriving,
       sid: () => active?.sid ?? null,
+      wearer: () => active && { playerId: active.playerId, game: active.game },
       verified: () => active !== null && isVerifiedVisit(active.game, active.ticket, resolved.session),
       call(id, body) {
         const session = active;
@@ -3880,7 +3959,8 @@ ${goal}`;
       },
       signedOut() {
         if (active) loseSession(active);
-      }
+      },
+      over: arrivingError
     });
     function sessionKey(game) {
       return `hub:${game}:session`;
@@ -4099,6 +4179,12 @@ ${goal}`;
     let renewTimer = null;
     let resendTimer = null;
     let resendDue = null;
+    let hubAhead = null;
+    function hubClock(value) {
+      const serverTime = clockMs(value);
+      if (serverTime) hubAhead = serverTime - steadyMs();
+      return serverTime;
+    }
     function clearRenew() {
       if (renewTimer !== null) clearTimeout(renewTimer);
       renewTimer = null;
@@ -4112,18 +4198,27 @@ ${goal}`;
       const due = resendDue;
       clearResend();
       return () => {
-        if (due && !resendDue && active?.sid === due.sid) scheduleResend(active, due.at - resolved.now());
+        if (due && !resendDue && active?.sid === due.sid) scheduleResend(active, due.at - steadyMs());
       };
     }
     function scheduleResend(session, waitMs) {
       clearResend();
       if (waitMs > LONGEST_RETRY_MS || typeof setTimeout !== "function") return;
-      resendDue = { sid: session.sid, at: resolved.now() + waitMs };
+      resendDue = { sid: session.sid, at: steadyMs() + waitMs };
       resendTimer = setTimeout(() => {
         clearResend();
         if (active === session && !live.isOver()) void drain(session.game, true).catch((error) => warnRow("waiting rewards were not sent", error));
       }, Math.max(0, waitMs) + 1e3);
       resendTimer.unref?.();
+    }
+    async function resendAt(session, retryAt) {
+      if (hubAhead === null) {
+        const nth = inits;
+        const profile = await withToken(session, (token) => client.rpc("profile.get", {}, { token })).catch(() => null);
+        hubClock(profile?.serverTime);
+        if (nth !== inits || active !== session) return;
+      }
+      scheduleResend(session, retryAt - (hubAhead ?? resolved.now() - steadyMs()) - steadyMs());
     }
     function scheduleRenew(session) {
       clearRenew();
@@ -4201,7 +4296,15 @@ ${goal}`;
         }
       }
     }
+    function arriving() {
+      return lost !== null && active !== null;
+    }
+    function arrivingError() {
+      const { code, message } = sessionEnded();
+      return new HubSdkError(code, message, void 0, void 0, void 0, void 0, { arriving: true });
+    }
     function saveSession() {
+      if (arriving()) throw arrivingError();
       if (lost) throw sessionEnded();
       return active;
     }
@@ -4243,13 +4346,15 @@ ${goal}`;
         }
         let row = queued;
         const session = active;
+        let mine = false;
         try {
           if (own) row = await rebind(queued);
           if (deadToken !== null && row.token === deadToken) continue;
+          mine = own && row.token === session?.token;
           if (own && session && row.token === session.token) note(row, await withToken(session, async () => transmit(await rebind(row), true)));
           else note(row, await transmit(row, true));
         } catch (error) {
-          if (own && session && row.token === session.token && deadSession(error)) {
+          if (mine && session && deadSession(error)) {
             deadToken = session.token;
             if (active === session && !await live.explain() && active === session) {
               if (!midVisit) loseSession(session);
@@ -4260,31 +4365,52 @@ ${goal}`;
           if (error instanceof HubSdkError) {
             note(row, error.details);
             if (error.code === "timeout") timedOut = true;
-            if (error.code === "too_soon" && own && session && active === session && row.token === session.token) retryAt = Math.max(retryAt, error.retryAt ?? 0);
+            if (error.code === "too_soon" && mine && active === session) retryAt = Math.max(retryAt, error.retryAt ?? 0);
           }
           warnRow(`outbox row ${queued.key} failed`, error);
         }
       }
       return { retryAt, gave: !active || gaveTo !== tokenUser(active.token) ? null : gave, silent: timedOut };
     }
-    async function readAgain(named, silent) {
+    async function readAgain(named, silent, first) {
       const session = active;
       if (!session) return [];
+      const since = live.asking();
       const profile = silent ? null : await client.rpc("profile.get", {}, { token: session.token }).catch(() => null);
-      if (active !== session) return [];
+      const news = (look) => look?.length ? look.filter((id) => named.includes(id) || first?.length && !first.includes(id)) : [...new Set(named)];
+      const moved = () => active?.playerId === session.playerId && active.game === session.game ? news(itemIds2(profile?.items)) : [];
+      if (active !== session) return moved();
       const [items, gates] = [shownItems, shownGates];
       if (profile) {
-        live.read(profile);
-        if (active !== session) return [];
+        hubClock(profile.serverTime);
+        live.read(profile, since);
+        if (active !== session) return moved();
         session.relics = [.../* @__PURE__ */ new Set([...session.relics, ...asRelics(profile.relics)])];
         session.otherRelics = [.../* @__PURE__ */ new Set([...session.otherRelics ?? [], ...otherRelicIds(profile.relics)])];
         readInventory(profile);
         if (!shownGates?.length) shownGates = gates;
         writeCached(session);
-        if (shownItems?.length) return shownItems.filter((id) => named.includes(id) || items?.length && !items.includes(id));
+        if (shownItems?.length) return news(shownItems);
       }
       shownItems = items?.length ? [.../* @__PURE__ */ new Set([...items, ...named])] : items;
-      return [...new Set(named)];
+      return news(void 0);
+    }
+    let inits = 0;
+    const running = /* @__PURE__ */ new Set();
+    const brought = /* @__PURE__ */ new Map();
+    function newsFor(nth, playerId, found) {
+      const { now, told } = brought.get(playerId) ?? { now: /* @__PURE__ */ new Set(), told: /* @__PURE__ */ new Set() };
+      brought.set(playerId, { now, told });
+      for (const id of found) if (!told.has(id)) now.add(id);
+      if ([...running].some((other) => other > nth)) return [];
+      const mine = [...now];
+      now.clear();
+      for (const id of mine) told.add(id);
+      return mine;
+    }
+    function throughWith(nth) {
+      running.delete(nth);
+      if (!running.size) for (const { told } of brought.values()) told.clear();
     }
     let redeems = 0;
     let opened = 0;
@@ -4298,6 +4424,7 @@ ${goal}`;
       let ranked = vars.ranked === "1";
       let serverTime = 0;
       let seen = null;
+      const since = live.asking();
       try {
         const profile = await client.rpc("profile.get", {}, { token: auth.token });
         relics = asRelics(profile.relics);
@@ -4307,7 +4434,7 @@ ${goal}`;
         if (typeof profile.ticketsCapLeft === "number") ticketsCapLeft = profile.ticketsCapLeft;
         if (profile.playerId) playerId = profile.playerId;
         if (profile.ranked === true) ranked = true;
-        serverTime = clockMs(profile.serverTime);
+        serverTime = hubClock(profile.serverTime);
       } catch {
       }
       if (!vars.sid || nth < opened) return serverTime;
@@ -4327,7 +4454,7 @@ ${goal}`;
         ticketsCapLeft,
         ticket
       }, true);
-      if (seen) live.read(seen);
+      if (seen) live.read(seen, since);
       if (active) live.opened();
       return serverTime;
     }
@@ -4361,12 +4488,13 @@ ${goal}`;
       if (ticket !== null) resolved.writeHash(stripTicketParam(hash));
       return kind === "refused" ? null : ticket;
     }
-    async function load(game) {
+    async function load(game, nth) {
       const token = takeTicket(game);
       let serverTime = 0;
       shownItems = void 0;
       shownGates = void 0;
-      if (lost?.game !== game) lost = ended = null;
+      if (lost?.game !== game) lost = null;
+      if (ended?.game !== game) ended = null;
       let refused = null;
       if (token) {
         try {
@@ -4381,9 +4509,13 @@ ${goal}`;
         const cached = readCached(game);
         if (!cached) {
           active = null;
-          if (lost) live.end("signed_out", false);
+          if (lost ?? ended) live.stillEnded();
         } else {
-          const loadProfile = (sessionToken) => client.rpc("profile.get", {}, { token: sessionToken });
+          let since = 0;
+          const loadProfile = (sessionToken) => {
+            since = live.asking();
+            return client.rpc("profile.get", {}, { token: sessionToken });
+          };
           let profile = null;
           let dead = false;
           let current = cached;
@@ -4437,10 +4569,10 @@ ${goal}`;
             readInventory(loaded);
             if (loaded.playerId) current.playerId = loaded.playerId;
             if (typeof loaded.ticketsCapLeft === "number") current.ticketsCapLeft = loaded.ticketsCapLeft;
-            serverTime = clockMs(loaded.serverTime);
+            serverTime = hubClock(loaded.serverTime);
             leaveOther();
             writeCached(current);
-            live.read(loaded);
+            live.read(loaded, since);
           } else {
             leaveOther();
             take(current);
@@ -4450,14 +4582,17 @@ ${goal}`;
       }
       if (refused && !active) throw refused;
       if (active) live.opened();
-      const clockAhead = serverTime ? serverTime - resolved.now() : 0;
+      const first = shownItems;
       const { retryAt, gave, silent } = await drain(game);
-      const newItems = gave ? await readAgain(gave, silent) : [];
+      const found = gave ? await readAgain(gave, silent, first) : [];
       if (!active) return standalone(serverTime);
-      if (retryAt) scheduleResend(active, retryAt - clockAhead - resolved.now());
+      if (retryAt) void resendAt(active, retryAt);
       const result = live.decorate(withInventory(profileOf(active, serverTime)));
-      if (newItems.length) result.newItems = newItems;
       const waiting = await waitingRewards(box, active);
+      const newItems = newsFor(nth, result.playerId, found);
+      if (newItems.length) result.newItems = newItems;
+      const missing2 = result.items?.length ? newItems.filter((id) => !result.items.includes(id)) : [];
+      if (missing2.length) result.items = [...result.items, ...missing2];
       if (waiting) result.waiting = waiting;
       return result;
     }
@@ -4474,13 +4609,16 @@ ${goal}`;
       async init(gameId) {
         const game = canonicalGameId(gameId);
         if (!game) throw new HubSdkError("bad_game", `Unknown game "${gameId}"`);
+        const nth = inits += 1;
+        running.add(nth);
         const loaded = live.begin();
         const sendAgain = holdResend();
         try {
-          const result = await load(game);
+          const result = await load(game, nth);
           settle(result.playerId);
           return result;
         } finally {
+          throughWith(nth);
           loaded();
           sendAgain();
         }
@@ -4513,7 +4651,8 @@ ${goal}`;
       async submitScore(boardId, value, meta) {
         if (!isBoardId(boardId)) throw new HubSdkError("bad_board", `Unknown board "${boardId}"`);
         if (!Number.isFinite(value) || value < 0) throw new HubSdkError("bad_score", "Score must be a non-negative number");
-        if (!active || lost) return;
+        if (arriving()) throw arrivingError();
+        if (!active) return;
         const godMode = meta?.godMode === true;
         return authed(active, (token) => client.rpc("score.submit", { boardId, value, meta: meta ?? {}, godMode }, { token }));
       },
@@ -4657,7 +4796,7 @@ ${goal}`;
         };
       },
       exit(reason) {
-        const game = (active ?? ended)?.game;
+        const game = (active ?? ended ?? lost)?.game;
         if (!game) return;
         if (active) {
           runBeforeExit();
@@ -5720,6 +5859,7 @@ ${goal}`;
     }
   };
   var MATCH_QUEUE_MAX = 256;
+  var CONNECTING = 0;
   var OPEN = 1;
   var HEARTBEAT_GRACE_MS = 1e3;
   function samePresence(a, b) {
@@ -5797,19 +5937,25 @@ ${goal}`;
     const pending = /* @__PURE__ */ new Map();
     const orphans = /* @__PURE__ */ new Map();
     let joinsInFlight = 0;
-    async function joinRequest(body) {
+    async function joinRequest(body, use) {
       joinsInFlight += 1;
       try {
-        return await request({ match_join: body }, "match_join");
+        return use(await request({ match_join: body }, "match_join"));
       } finally {
         joinsInFlight -= 1;
+        if (joinsInFlight === 0) orphans.clear();
       }
     }
-    function takeOrphans(matchId) {
+    function holdOrphan(matchId, env) {
+      if (joinsInFlight === 0 || !matchId) return;
+      const held = orphans.get(matchId) ?? [];
+      if (held.length < 256) held.push(env);
+      orphans.set(matchId, held);
+    }
+    function replayOrphans(matchId) {
       const held = orphans.get(matchId) ?? [];
       orphans.delete(matchId);
-      if (joinsInFlight === 0) orphans.clear();
-      return held;
+      for (const env of held) onEnvelope(env);
     }
     const matches = /* @__PURE__ */ new Map();
     const channels = /* @__PURE__ */ new Map();
@@ -5821,6 +5967,9 @@ ${goal}`;
     function setState(next, info = {}) {
       if (state === next) return;
       state = next;
+      const page = globalThis;
+      if (next === "reconnecting") page.addEventListener?.("online", onOnline);
+      else page.removeEventListener?.("online", onOnline);
       stateEvents.emit(next, { attempt, ...info });
     }
     function httpBase() {
@@ -5928,11 +6077,7 @@ ${goal}`;
         const sender = d.presence && d.presence.user_id ? presenceFromWire(d.presence) : null;
         const bytes = d.data ? base64ToBytes(d.data) : new Uint8Array(0);
         if (!entry) {
-          if (joinsInFlight > 0 && d.match_id) {
-            const held = orphans.get(d.match_id) ?? [];
-            if (held.length < 64) held.push(matchData(d.match_id, opCodeFromWire(d.op_code), bytes, sender, d.reliable !== false));
-            orphans.set(d.match_id, held);
-          }
+          holdOrphan(d.match_id, env);
           return;
         }
         const msg = matchData(entry.matchId, opCodeFromWire(d.op_code), bytes, sender, d.reliable !== false);
@@ -5946,7 +6091,10 @@ ${goal}`;
       if (env.match_presence_event) {
         const e = env.match_presence_event;
         const entry = matches.get(e.match_id ?? "");
-        if (!entry) return;
+        if (!entry || entry.rejoining) {
+          holdOrphan(e.match_id, env);
+          return;
+        }
         const joins = (e.joins ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
         const leavesAll = (e.leaves ?? []).map(presenceFromWire);
         if (leavesAll.some((p) => samePresence(p, entry.self))) {
@@ -5961,6 +6109,7 @@ ${goal}`;
       if (env.match_ended) {
         const entry = matches.get(env.match_ended.match_id ?? "");
         if (entry) closeMatch(entry, "ended");
+        else holdOrphan(env.match_ended.match_id, env);
         return;
       }
       if (env.matchmaker_matched) {
@@ -6034,8 +6183,8 @@ ${goal}`;
           })
         ]);
       } catch (error) {
-        if (expired) {
-          attemptPromise.catch(() => void 0);
+        if (expired) attemptPromise.catch(() => void 0);
+        if (expired && isCurrent(gen)) {
           const ws = socket;
           if (ws && ws.readyState !== OPEN) {
             socket = null;
@@ -6099,16 +6248,20 @@ ${goal}`;
       for (const entry of [...matches.values()]) {
         if (entry.closed) continue;
         try {
-          const env = await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} });
-          if (!isCurrent(gen)) throw superseded();
-          const m = env.match ?? {};
-          const held = takeOrphans(entry.matchId);
-          if (entry.message.size === 0) entry.early.push(...held);
-          else for (const msg of held) entry.message.emit(msg);
-          entry.self = presenceFromWire(m.self);
-          if (entry.self.sessionId) self = entry.self;
-          entry.label = labelFromWire(m.label);
-          entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+          entry.rejoining = true;
+          await joinRequest({ match_id: entry.matchId, metadata: entry.metadata ?? {} }, (env) => {
+            if (!isCurrent(gen)) throw superseded();
+            const m = env.match ?? {};
+            entry.self = presenceFromWire(m.self);
+            if (entry.self.sessionId) self = entry.self;
+            entry.label = labelFromWire(m.label);
+            entry.presences = (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, entry.self));
+            entry.rejoining = false;
+            replayOrphans(entry.matchId);
+          }).finally(() => {
+            entry.rejoining = false;
+          });
+          if (entry.closed) continue;
           while (entry.queued.length) {
             rawSend({ match_data_send: entry.queued[0] });
             entry.queued.shift();
@@ -6161,10 +6314,33 @@ ${goal}`;
       if (socket) heartbeat(socket);
       setState("open");
     }
+    function reconnect() {
+      reconnectTimer = null;
+      if (!wanted) return;
+      const gen = generation;
+      establish(true, gen).catch((error) => {
+        if (!isCurrent(gen)) return;
+        if (reconnectTimer || socket && socket.readyState === OPEN) return;
+        socket = null;
+        scheduleReconnect(void 0, error instanceof Error ? error.message : String(error));
+      });
+    }
+    function onOnline() {
+      if (socket && socket.readyState !== CONNECTING) return;
+      if (reconnectTimer) {
+        timers.clearTimeout(reconnectTimer);
+      } else {
+        generation += 1;
+        const ws = socket;
+        socket = null;
+        ws?.close(1e3, "online again");
+      }
+      reconnect();
+    }
     function scheduleReconnect(code, reason) {
       if (!downSince) downSince = now();
-      const tooLong = reconnectCfg ? now() - downSince >= reconnectCfg.giveUpAfterMs : false;
-      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || tooLong) {
+      const left = reconnectCfg ? reconnectCfg.giveUpAfterMs - (now() - downSince) : 0;
+      if (!reconnectCfg || !wanted || attempt >= reconnectCfg.maxAttempts || left <= 0) {
         wanted = false;
         downSince = 0;
         restoring = false;
@@ -6174,19 +6350,17 @@ ${goal}`;
       }
       for (const entry of matches.values()) entry.rejoined = false;
       setState("reconnecting", { code, reason });
-      const delay = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt) * Math.random();
+      const hundredth = reconnectCfg.giveUpAfterMs / 100;
+      if (left < hundredth) {
+        reconnectTimer = timers.setTimeout(() => {
+          reconnectTimer = null;
+          if (wanted) scheduleReconnect(code, reason);
+        }, left + hundredth);
+        return;
+      }
+      const limit = Math.min(reconnectCfg.maxDelayMs, reconnectCfg.baseDelayMs * 2 ** attempt, left / 2);
       attempt += 1;
-      reconnectTimer = timers.setTimeout(() => {
-        reconnectTimer = null;
-        if (!wanted) return;
-        const gen = generation;
-        establish(true, gen).catch((error) => {
-          if (!isCurrent(gen)) return;
-          if (reconnectTimer || socket && socket.readyState === OPEN) return;
-          socket = null;
-          scheduleReconnect(void 0, error instanceof Error ? error.message : String(error));
-        });
-      }, delay);
+      reconnectTimer = timers.setTimeout(reconnect, limit * Math.random());
     }
     function handleClose(ws, code, reason) {
       if (socket !== ws) return;
@@ -6428,30 +6602,34 @@ ${goal}`;
         await ensureOpen();
         const body = "matchId" in target ? { match_id: target.matchId } : { token: target.token };
         if (metadata) body.metadata = metadata;
-        const env = await joinRequest(body);
-        const m = env.match ?? {};
-        const matchId = m.match_id ?? ("matchId" in target ? target.matchId : "");
-        const existing = matches.get(matchId);
-        if (existing) closeMatch(existing, "left");
-        const me = presenceFromWire(m.self);
-        if (me.sessionId) self = me;
-        const entry = {
-          matchId,
-          label: labelFromWire(m.label),
-          self: me,
-          presences: (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, me)),
-          metadata,
-          message: new Emitter(),
-          early: takeOrphans(matchId),
-          presence: new Emitter(),
-          rejoin: new Emitter(),
-          close: new Emitter(),
-          closed: false,
-          queued: [],
-          rejoined: false
-        };
-        matches.set(matchId, entry);
-        return matchHandle(entry);
+        return joinRequest(body, (env) => {
+          const m = env.match ?? {};
+          const matchId = m.match_id ?? ("matchId" in target ? target.matchId : "");
+          const existing = matches.get(matchId);
+          if (existing) closeMatch(existing, "left");
+          const me = presenceFromWire(m.self);
+          if (me.sessionId) self = me;
+          const entry = {
+            matchId,
+            label: labelFromWire(m.label),
+            self: me,
+            presences: (m.presences ?? []).map(presenceFromWire).filter((p) => !samePresence(p, me)),
+            metadata,
+            message: new Emitter(),
+            early: [],
+            presence: new Emitter(),
+            rejoin: new Emitter(),
+            close: new Emitter(),
+            closed: false,
+            queued: [],
+            rejoined: false,
+            rejoining: false
+          };
+          matches.set(matchId, entry);
+          replayOrphans(matchId);
+          if (entry.closed) throw new HubSdkError("match_ended", "The match ended before the join was done");
+          return matchHandle(entry);
+        });
       },
       async listMatches(query) {
         const params = new URLSearchParams({ authoritative: "true", limit: String(query?.limit ?? 100) });

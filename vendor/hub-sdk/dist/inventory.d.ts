@@ -160,5 +160,11 @@ export interface InventoryClientOptions {
     /** The session `call` would use now, null for none. Left out: `forget` alone says when another player is here. */
     session?(): string | null;
 }
+/** For the SDK itself, not part of `InventoryClient`. */
+interface HiddenItems {
+    /** Is it an 18+ item, which the hub hides from a player who has not said yes? Also true when its catalog row is not here. */
+    mayHide(itemId: string): boolean;
+}
 /** `inventory.get` and `loadout.equip`. Keeps the catalog, so it is sent once per version. */
-export declare function createInventoryClient(options: InventoryClientOptions): InventoryClient;
+export declare function createInventoryClient(options: InventoryClientOptions): InventoryClient & HiddenItems;
+export {};

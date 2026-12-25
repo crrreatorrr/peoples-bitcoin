@@ -11,6 +11,7 @@ import { memoryKeyValue } from '../storage';
 import { bytesToBase64Url } from '../ticket';
 import { canonicalGameId, isRelicId } from '../types';
 import { coreRpcs } from './core';
+import { GHOST_BODY_MAX, ghostsArea } from './ghosts';
 import { identityArea } from './identity';
 import { bossesOf, catalogOf, itemsArea, ownedItems } from './items';
 import { refuse, sized } from './refuse';
@@ -41,7 +42,7 @@ const copy = (value) => (value === undefined ? value : JSON.parse(JSON.stringify
 export function createMockHub(options = {}) {
     const features = options.features ?? HUB_FEATURES;
     const clock = options.now ?? (() => Date.now());
-    const areas = [identityArea, itemsArea, socialArea];
+    const areas = [identityArea, itemsArea, socialArea, ghostsArea];
     const catalog = catalogOf(options.items);
     const mainId = options.player?.id ?? 'player-1';
     const scripts = globalThis;
@@ -239,7 +240,7 @@ export function createMockHub(options = {}) {
                     continue;
                 if (core.has(feature)) {
                     return (ctx, body) => {
-                        sized(body);
+                        sized(body, id === 'ghosts.put' ? GHOST_BODY_MAX : undefined);
                         return rpcs[id](ctx, body);
                     };
                 }

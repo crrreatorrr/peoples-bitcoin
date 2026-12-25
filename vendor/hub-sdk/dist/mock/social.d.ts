@@ -1,6 +1,19 @@
-import type { PartyArrival, PartyView } from '../social';
+import type { PartyArrival, PartyView, RoomKind } from '../social';
 import { type GameId } from '../types';
 import type { MockArea, MockHub, MockHubCore, MockPage } from './types';
+/** A game's room for a party (§7). All of them are switched on here; the live hub turns them on one by one. */
+interface Room {
+    kind: RoomKind;
+    /** The name of the game's match on the server. */
+    match: string;
+    min: number;
+    seats: number;
+    /** What `versions` must have in it. */
+    versions?: readonly string[];
+    options?: Record<string, (value: unknown) => boolean>;
+}
+/** Each row is as the server's adapter for that game (server/test/unit/mock_rooms.test.ts). */
+export declare const ROOMS: Partial<Record<GameId, Room>>;
 /** Friends, blocks, presence, parties and travel. */
 export declare const socialArea: MockArea;
 export declare function makeFriends(hub: MockHubCore, a: string, b: string): void;
@@ -37,3 +50,4 @@ export declare function mockArrival(options: {
     size: number;
     state?: PartyArrival['state'];
 }): Promise<MockArrival>;
+export {};

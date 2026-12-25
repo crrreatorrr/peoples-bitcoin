@@ -2,11 +2,11 @@
 
 - repo: https://github.com/crrreatorrr/metaverse-hub
 - branch: main
-- sha: 3ef8171c
-- package: packages/hub-sdk @ 0.17.0
+- sha: ed8c85a3
+- package: packages/hub-sdk @ 0.17.3
 - built with: `node scripts/vendor-sdk.mjs --with-mock-module`
 - iife: dist/hub-sdk.iife.js (global HubSDK; classic script, not a CDN import)
-- iife sha256: e00f8d989115b9421e9d7ebdd24869c24bd06a110c6425fea3603baf6a0949da
+- iife sha256: 43c02d4e36587cf20ed51416d7f19d64da4025467a963808dd23948475d8172c
 - source src/createHubSdk.ts: 1cb57a4fcc63f0d0a8e18f3af22f94b436411aa4191264430ddce28f49d7c0d0
 - source src/earnRules.ts: c0ae1a0a2f6247e43d2a1adb9dcf708207c9cdfbff0b65a4c81eb4c46054286a
 - source src/entry/core.ts: 4e1f7db7e64ad395f21da1292ed83c5aaaf6e00b790ee6b5dbda71dff2f2d3e0
@@ -22,31 +22,32 @@
 - source src/env.ts: 4b40a6bfc9e432e345fd069c700c64cb536abff1256d37d601c6dc2f5ca2b8d1
 - source src/errors.ts: e6c4c7258c5d11dcf0313326cc4164e5f8de72020d8d7ed92a965c3649601c45
 - source src/events.ts: 3a4c23fe8aee7e9137de4cef54de9342af7da915c8c51214bacb8b9cfcd1bb09
-- source src/features.ts: 1329258653a6e8320a70ad9319433ab027835fd99dd50f5d7f27f2f953164ca2
+- source src/features.ts: 506639b64be4d01308569b31ff39689c5944ba07ffc17e1f3a705d195fe3f863
 - source src/feedback.ts: e83f14f60f549f281e62364a077fee654f90c84f67d5217adffe27f2d4b589a5
 - source src/index.ts: 3a409298ff8fa53183d3ba2582da3bf585690f964a4cca5bcbbe8425f995597c
-- source src/inventory.ts: ebb3faca24c2aa3c42938901d46be689bc0a31c038203e0483b39a42ab6c247d
-- source src/live.ts: 8efcf8ab5943833b1d3a02eae37b8c6ebf619d6ad2db11d3c15aab6bbaaa5213
-- source src/liveFeatures.ts: 19b822a01cb3a5ecdecff195e9901b69134b81402dcb2047d8a8e0583ab9b8aa
+- source src/inventory.ts: ca94553b391c9695f8eb26d771e4c176e89e882a0836654b8fcf696e6030af19
+- source src/live.ts: fbac3fa262a6be05e1f8fba8730547e1c4f61c92e4e0e424f06e478eb8662655
+- source src/liveFeatures.ts: c46e45a2e135e2e2d2d3a29e7006933ff4efa25e4c074341d2ba7601ede13679
 - source src/mock/core.ts: 980f6e70b154a5df1284ed52ad0c2fc28216e5a64dddcd13a408f0c646aced8a
-- source src/mock/hub.ts: 174c7f1a552eea5232709156e681e25d7848ea75906366e9f7bbcd05237bc90c
+- source src/mock/ghosts.ts: 54834720e2b6f99c5c2851c253b9ed734e1ab6674eec10f588c36eb5f0dd60d5
+- source src/mock/hub.ts: cc8b30c98756f7f42eadbe33c0ae8adb114c88c4411e5aaa319167b0073a4515
 - source src/mock/identity.ts: 02ddb6098520683d092d89fa3dc274699e4618bd7045b42e50895fcf13251554
-- source src/mock/items.gen.ts: 62ccb35014abc05c3fff90b3517a8a050cce33606ca536ab0157b1e3b5e51de8
+- source src/mock/items.gen.ts: 66cfbc4cc169ca9afe977340b491922e9aba2e0d219c4789fa48c88441156029
 - source src/mock/items.ts: 504113b8e4b51355e6377c43b044a40e71dc5222597db9c078fbf68922ba55e2
 - source src/mock/refuse.ts: 7ae0696c69483072fe17bebde1f980e062ea7c63ca93baa201c879fa6732d77a
-- source src/mock/social.ts: 1fc68a3dafbe7b6a44ddf3859fe51c3aca41a64bf7eb7221781fbe77ef373c16
+- source src/mock/social.ts: 573869b9047c0551eb2238ccbf3418cdd22be8dc199e9432aba84aa0905937ee
 - source src/mock/types.ts: 8486b8924f17ce1a4ee221353535463a7437a8a2ce82ebfae164e507363f8ed1
 - source src/nakama.ts: 2d30da33e97ec945e2dd507862e31b4a313381b1dc0a54f63da0175b0c282d57
 - source src/pageShot.ts: 4ab24429ab5bba0c4c4c98c70ee6873d1430ff8ba176202eb8492c23ffe245cf
 - source src/pbShop.ts: 3bbeff5bcf3b6e2c724409eadce9907432e1e52b02988938ff5e6f2ebdfe0faf
-- source src/progress.ts: 78f96759bb996be589cec4ca7872816d5395c208de5f915237efc36ea24735b7
+- source src/progress.ts: 8f726bf49f72b1d1dc7502e1c6c711b29e954f6fa66a53e6dfc80e3bb7130635
 - source src/progressImport.ts: 244474d5a63e8f141869fae2e677fe7e02f2dfce17acef96aeed090f0dc0a5f6
 - source src/realtime/chatRules.ts: 26913facb5c4c28c0a3529a4ecb6a3a50fadfe067736c74fb571184a9aa81b0e
-- source src/realtime/client.ts: e21ac24d1ca70eccc1152ea82286d39f0e03497080e4be88a798c3cd658a45d2
+- source src/realtime/client.ts: 674d5bf0d7a4767db208fd37fab2392abc3bc49653e3141cdd3f40982faa963f
 - source src/realtime/friends.ts: 961e61bbcc8c01ecbfa32416010a8d20d3f1dd6651db137bfd167926ea4d98ec
 - source src/realtime/mock.ts: 135401c1dc596707da5907f4ff9b2cf3520658001f6335353a674b6aa98627ef
 - source src/realtime/protocol.ts: 9f25c52103c82110eb518043395fed92a71f5c713f70c6e7369072ce988ea14e
-- source src/realtime/types.ts: 6f046e3f278bdf9eb5c489b75eae75c4651af965dbc2ba2bbc57861e8f061aef
+- source src/realtime/types.ts: 5960b72779949584b62fa982d30eb940377e98c5fbc3e1cca6db71505e82baa1
 - source src/registry.gen.ts: 337ea79226671207f414f017296d352548e857f6ef4cac5c1578387694bb9c58
 - source src/save.ts: a42acd5274896cc6e4eb4a6324e61f8f1b82befd2fa6f0ba93345dc7d7c5db20
 - source src/sessionState.ts: 348ae5017e8e6e5d2b63d8a6efa9846ee31ec76e6978f7cb629c9637e14e4be9
@@ -130,6 +131,11 @@ the outbox is scoped per player and game.
 - Vendored with `--with-mock-module`: `tests/hub-account-sdk.test.ts` and `tests/hub-items.test.ts`
   run on `createMockHub`. No build contains it.
 
-`tests/sdk-hash.test.ts` pins 0.17.0.
+`tests/sdk-hash.test.ts` pins 0.17.3.
 
 Re-sync this tree to hub main whenever packages/hub-sdk changes.
+
+0.17.3 (hub main `ed8c85a3`, metaverse-hub #309) is taken straight from 0.17.0. No method, type or option
+changes, and the game's code stays as it is. After a lost connection the realtime client comes back while
+the seat is still held, and at once when the browser is online again. Everybody who enters a room at the
+same moment is in its list. `README.md` says what each version brings.
