@@ -457,6 +457,11 @@ async function forget(box, row) {
     }
 }
 /**
+ * Milliseconds on a clock that nobody sets. The device's own can be wrong, and be put right in the middle of a visit.
+ * Only the time between two readings means something.
+ */
+const steadyMs = () => performance.now();
+/**
  * Hub SDK backed by Nakama. A `#t=` ticket is exchanged with `authenticateCustom`
  * (`t:` + ticket, create=false) and the server key only. Without a ticket or a
  * cached session every call no-ops so the game still runs standalone.
@@ -469,7 +474,10 @@ export function createLiveHubSdk(env, client) {
         resolved,
         active: () => active !== null,
         lost: () => lost !== null,
+        ended: () => (lost ?? ended) !== null,
+        arriving,
         sid: () => active?.sid ?? null,
+        wearer: () => active && { playerId: active.playerId, game: active.game },
         verified: () => active !== null && isVerifiedVisit(active.game, active.ticket, resolved.session),
         call(id, body) {
             const session = active;
@@ -481,6 +489,7 @@ export function createLiveHubSdk(env, client) {
             if (active)
                 loseSession(active);
         },
+        over: arrivingError,
     });
     function sessionKey(game) {
         return `hub:${game}:session`;
@@ -790,8 +799,17 @@ export function createLiveHubSdk(env, client) {
     const RENEW_TIMER_AHEAD_MS = 600_000;
     let renewTimer = null;
     let resendTimer = null;
-    /** When that one is due, on this page's clock, and for which session. */
+    /** When that one is due, in `steadyMs`, and for which session. */
     let resendDue = null;
+    /** The hub's clock minus `steadyMs`, from the last answer that had it. Null: not known. */
+    let hubAhead = null;
+    /** Keeps the hub's time from an answer, and gives it back. */
+    function hubClock(value) {
+        const serverTime = clockMs(value);
+        if (serverTime)
+            hubAhead = serverTime - steadyMs();
+        return serverTime;
+    }
     function clearRenew() {
         if (renewTimer !== null)
             clearTimeout(renewTimer);
@@ -809,7 +827,7 @@ export function createLiveHubSdk(env, client) {
         clearResend();
         return () => {
             if (due && !resendDue && active?.sid === due.sid)
-                scheduleResend(active, due.at - resolved.now());
+                scheduleResend(active, due.at - steadyMs());
         };
     }
     /** `init` was too early for a waiting row: sends the waiting rows once more, `waitMs` from now. */
@@ -817,13 +835,28 @@ export function createLiveHubSdk(env, client) {
         clearResend();
         if (waitMs > LONGEST_RETRY_MS || typeof setTimeout !== 'function')
             return;
-        resendDue = { sid: session.sid, at: resolved.now() + waitMs };
+        resendDue = { sid: session.sid, at: steadyMs() + waitMs };
         resendTimer = setTimeout(() => {
             clearResend();
             if (active === session && !live.isOver())
                 void drain(session.game, true).catch((error) => warnRow('waiting rewards were not sent', error));
         }, Math.max(0, waitMs) + 1000);
         resendTimer.unref?.();
+    }
+    /**
+     * The hub takes the waiting rows from `retryAt` on, which is a time on its clock. When no answer has said how late it
+     * is there, that is asked first, beside the game: the device's own clock can be hours off, and is only the last resort.
+     */
+    async function resendAt(session, retryAt) {
+        if (hubAhead === null) {
+            const nth = inits;
+            const profile = await withToken(session, (token) => client.rpc('profile.get', {}, { token })).catch(() => null);
+            hubClock(profile?.serverTime);
+            // A newer `init` sends them itself.
+            if (nth !== inits || active !== session)
+                return;
+        }
+        scheduleResend(session, retryAt - (hubAhead ?? resolved.now() - steadyMs()) - steadyMs());
     }
     /**
      * A keepalive `save.put` on page exit cannot wait for a refresh, so the access token is renewed
@@ -944,8 +977,19 @@ export function createLiveHubSdk(env, client) {
             }
         }
     }
+    /** Is another player's session on its way (see `take`)? What this page asks and sends is not for their account yet. */
+    function arriving() {
+        return lost !== null && active !== null;
+    }
+    /** `sessionEnded`, and `details.arriving`: as soon as the `init` is through, the page is the arriving player's. */
+    function arrivingError() {
+        const { code, message } = sessionEnded();
+        return new HubSdkError(code, message, undefined, undefined, undefined, undefined, { arriving: true });
+    }
     /** The live session for a save call, or null standalone. A session that ended mid-visit throws. */
     function saveSession() {
+        if (arriving())
+            throw arrivingError();
         if (lost)
             throw sessionEnded();
         return active;
@@ -1025,18 +1069,21 @@ export function createLiveHubSdk(env, client) {
             }
             let row = queued;
             const session = active;
+            /** Sent on this page's session. The login token may be renewed on the way, always when this device's clock is hours ahead. */
+            let mine = false;
             try {
                 if (own)
                     row = await rebind(queued);
                 if (deadToken !== null && row.token === deadToken)
                     continue;
+                mine = own && row.token === session?.token;
                 if (own && session && row.token === session.token)
                     note(row, await withToken(session, async () => transmit(await rebind(row), true)));
                 else
                     note(row, await transmit(row, true));
             }
             catch (error) {
-                if (own && session && row.token === session.token && deadSession(error)) {
+                if (mine && session && deadSession(error)) {
                     deadToken = session.token;
                     if (active === session && !(await live.explain()) && active === session) {
                         if (!midVisit)
@@ -1049,7 +1096,7 @@ export function createLiveHubSdk(env, client) {
                     note(row, error.details);
                     if (error.code === 'timeout')
                         timedOut = true;
-                    if (error.code === 'too_soon' && own && session && active === session && row.token === session.token)
+                    if (error.code === 'too_soon' && mine && active === session)
                         retryAt = Math.max(retryAt, error.retryAt ?? 0);
                 }
                 warnRow(`outbox row ${queued.key} failed`, error);
@@ -1061,22 +1108,30 @@ export function createLiveHubSdk(env, client) {
      * A waiting row has just given something, so what the profile said at the start is out of date: items, what
      * comes with a Relic, gates. Without an answer the next `init` has the rest. A `silent` hub is not asked now.
      *
-     * Returns the items that are news: the ones that an answer has `named`, and the ones that were not in the first look.
+     * Returns the items that are news: the ones that an answer has `named`, and the ones that were not in the `first` look.
      * After a lost answer the first look has the item already, and no page has heard of it.
      */
-    async function readAgain(named, silent) {
+    async function readAgain(named, silent, first) {
         const session = active;
         if (!session)
             return [];
-        const profile = silent ? null : await client.rpc('profile.get', {}, { token: session.token }).catch(() => null);
+        const since = live.asking();
+        const profile = silent
+            ? null
+            : await client.rpc('profile.get', {}, { token: session.token }).catch(() => null);
+        /** Empty lists are the hub's answer when it could not read them. */
+        const news = (look) => look?.length ? look.filter((id) => named.includes(id) || (first?.length && !first.includes(id))) : [...new Set(named)];
+        // A newer `init` has read this player's page again, and may be further on: nothing of it is changed.
+        const moved = () => (active?.playerId === session.playerId && active.game === session.game ? news(itemIds(profile?.items)) : []);
         if (active !== session)
-            return [];
+            return moved();
         const [items, gates] = [shownItems, shownGates];
         if (profile) {
+            hubClock(profile.serverTime);
             // It may also say that the player has signed out meanwhile, or opened another game.
-            live.read(profile);
+            live.read(profile, since);
             if (active !== session)
-                return [];
+                return moved();
             // Added to what is known, never taken away: a game's own test hub may answer with its first profile again.
             session.relics = [...new Set([...session.relics, ...asRelics(profile.relics)])];
             session.otherRelics = [...new Set([...(session.otherRelics ?? []), ...otherRelicIds(profile.relics)])];
@@ -1084,13 +1139,43 @@ export function createLiveHubSdk(env, client) {
             if (!shownGates?.length)
                 shownGates = gates;
             writeCached(session);
-            // Empty lists are the hub's answer when it could not read them.
             if (shownItems?.length)
-                return shownItems.filter((id) => named.includes(id) || (items?.length && !items.includes(id)));
+                return news(shownItems);
         }
         // The answers are all there is. Without a first look the list stays away: one item in it would say "and nothing else".
         shownItems = items?.length ? [...new Set([...items, ...named])] : items;
-        return [...new Set(named)];
+        return news(undefined);
+    }
+    /** Counts `init` calls, and the ones that are not through. */
+    let inits = 0;
+    const running = new Set();
+    /** What waiting rewards brought, by player: `now` no `init` has named yet, `told` one of the calls that still overlap has. */
+    const brought = new Map();
+    /**
+     * The items that this `init` names. Of calls that run at the same time, only the newest names any, also what another
+     * one has found, and each item is named once. When that one is refused or brings another player, the items wait here
+     * for the next `init` of theirs: an older call cannot know, and is not held up for it.
+     */
+    function newsFor(nth, playerId, found) {
+        const { now, told } = brought.get(playerId) ?? { now: new Set(), told: new Set() };
+        brought.set(playerId, { now, told });
+        for (const id of found)
+            if (!told.has(id))
+                now.add(id);
+        if ([...running].some((other) => other > nth))
+            return [];
+        const mine = [...now];
+        now.clear();
+        for (const id of mine)
+            told.add(id);
+        return mine;
+    }
+    /** This `init` is through. When it was the last one, a later grant of the same item is news again. */
+    function throughWith(nth) {
+        running.delete(nth);
+        if (!running.size)
+            for (const { told } of brought.values())
+                told.clear();
     }
     /** Counts the tickets that were sent, and the newest one that has opened a session. */
     let redeems = 0;
@@ -1105,6 +1190,7 @@ export function createLiveHubSdk(env, client) {
         let ranked = vars.ranked === '1';
         let serverTime = 0;
         let seen = null;
+        const since = live.asking();
         try {
             const profile = await client.rpc('profile.get', {}, { token: auth.token });
             relics = asRelics(profile.relics);
@@ -1117,7 +1203,7 @@ export function createLiveHubSdk(env, client) {
                 playerId = profile.playerId;
             if (profile.ranked === true)
                 ranked = true;
-            serverTime = clockMs(profile.serverTime);
+            serverTime = hubClock(profile.serverTime);
         }
         catch {
             // The session token is still valid. The next init can load the profile.
@@ -1142,7 +1228,7 @@ export function createLiveHubSdk(env, client) {
             ticket,
         }, true);
         if (seen)
-            live.read(seen);
+            live.read(seen, since);
         if (active)
             live.opened();
         return serverTime;
@@ -1196,14 +1282,17 @@ export function createLiveHubSdk(env, client) {
         return kind === 'refused' ? null : ticket;
     }
     /** The work of `init`: takes the ticket or this tab's session, then sends what waits. */
-    async function load(game) {
+    async function load(game, nth) {
         const token = takeTicket(game);
         let serverTime = 0;
         shownItems = undefined;
         shownGates = undefined;
         // Until the hub has answered, rewards go on waiting for the player whose sign-out was noticed before this `init`.
         if (lost?.game !== game)
-            lost = ended = null;
+            lost = null;
+        // And the way back to the hub stays open for a player whose login was over before this page had it.
+        if (ended?.game !== game)
+            ended = null;
         let refused = null;
         if (token) {
             try {
@@ -1221,12 +1310,16 @@ export function createLiveHubSdk(env, client) {
             const cached = readCached(game);
             if (!cached) {
                 active = null;
-                // The sign-out was noticed before this `init`. It is still that player's page.
-                if (lost)
-                    live.end('signed_out', false);
+                // The ending was noticed before this `init`. It is still that player's page.
+                if (lost ?? ended)
+                    live.stillEnded();
             }
             else {
-                const loadProfile = (sessionToken) => client.rpc('profile.get', {}, { token: sessionToken });
+                let since = 0;
+                const loadProfile = (sessionToken) => {
+                    since = live.asking();
+                    return client.rpc('profile.get', {}, { token: sessionToken });
+                };
                 let profile = null;
                 let dead = false;
                 let current = cached;
@@ -1300,10 +1393,10 @@ export function createLiveHubSdk(env, client) {
                         current.playerId = loaded.playerId;
                     if (typeof loaded.ticketsCapLeft === 'number')
                         current.ticketsCapLeft = loaded.ticketsCapLeft;
-                    serverTime = clockMs(loaded.serverTime);
+                    serverTime = hubClock(loaded.serverTime);
                     leaveOther();
                     writeCached(current);
-                    live.read(loaded);
+                    live.read(loaded, since);
                 }
                 else {
                     // Offline or a server hiccup: the token may still be good. The next init retries.
@@ -1318,18 +1411,23 @@ export function createLiveHubSdk(env, client) {
             throw refused;
         if (active)
             live.opened();
-        // The device's clock may be wrong: only the time between two hub answers counts.
-        const clockAhead = serverTime ? serverTime - resolved.now() : 0;
+        const first = shownItems;
         const { retryAt, gave, silent } = await drain(game);
-        const newItems = gave ? await readAgain(gave, silent) : [];
+        const found = gave ? await readAgain(gave, silent, first) : [];
         if (!active)
             return standalone(serverTime);
         if (retryAt)
-            scheduleResend(active, retryAt - clockAhead - resolved.now());
+            void resendAt(active, retryAt);
         const result = live.decorate(withInventory(profileOf(active, serverTime)));
+        const waiting = await waitingRewards(box, active);
+        // In one step with the end of this call: from here on no other one names them.
+        const newItems = newsFor(nth, result.playerId, found);
         if (newItems.length)
             result.newItems = newItems;
-        const waiting = await waitingRewards(box, active);
+        // Another call may have found some after this one had its list.
+        const missing = result.items?.length ? newItems.filter((id) => !result.items.includes(id)) : [];
+        if (missing.length)
+            result.items = [...result.items, ...missing];
         if (waiting)
             result.waiting = waiting;
         return result;
@@ -1351,14 +1449,17 @@ export function createLiveHubSdk(env, client) {
             const game = canonicalGameId(gameId);
             if (!game)
                 throw new HubSdkError('bad_game', `Unknown game "${gameId}"`);
+            const nth = (inits += 1);
+            running.add(nth);
             const loaded = live.begin();
             const sendAgain = holdResend();
             try {
-                const result = await load(game);
+                const result = await load(game, nth);
                 settle(result.playerId);
                 return result;
             }
             finally {
+                throughWith(nth);
                 loaded();
                 sendAgain();
             }
@@ -1401,8 +1502,11 @@ export function createLiveHubSdk(env, client) {
                 throw new HubSdkError('bad_board', `Unknown board "${boardId}"`);
             if (!Number.isFinite(value) || value < 0)
                 throw new HubSdkError('bad_score', 'Score must be a non-negative number');
+            // The score is the page's player's, and would go to the arriving one's account.
+            if (arriving())
+                throw arrivingError();
             // The server owns eligibility (ranked gate, god mode, bounds), so unranked sessions post too.
-            if (!active || lost)
+            if (!active)
                 return;
             const godMode = meta?.godMode === true;
             return authed(active, (token) => client.rpc('score.submit', { boardId, value, meta: meta ?? {}, godMode }, { token }));
@@ -1589,7 +1693,7 @@ export function createLiveHubSdk(env, client) {
         },
         exit(reason) {
             // A session that ended mid-visit has nothing to close, but the player still wants the hub.
-            const game = (active ?? ended)?.game;
+            const game = (active ?? ended ?? lost)?.game;
             if (!game)
                 return;
             if (active) {

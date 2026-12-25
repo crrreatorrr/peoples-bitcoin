@@ -39,7 +39,10 @@ export type ProgressOwner = {
 };
 /** Cloud state for an account: `local` (device or pending), `syncing`, `synced`, `offline` (will retry), `error` (will not). */
 export type ProgressSync = 'local' | 'syncing' | 'synced' | 'offline' | 'error';
-/** `getSession` tells the store when another player has signed in on the page (0.17.0): pass the SDK itself. */
+/**
+ * Pass the SDK itself. `getSession` tells the store when another player has signed in on the page (0.17.0). Without it the
+ * store cannot know, and its next save goes to whoever is signed in then.
+ */
 export type ProgressCloud = Pick<HubSdk, 'loadSave' | 'writeSave' | 'onBeforeExit' | 'importStatus' | 'recordImport' | 'getSession'>;
 export interface ProgressStoreOptions<T> {
     /** Storage key of the device copy. An account's copy is `${key}@${playerId}`. */

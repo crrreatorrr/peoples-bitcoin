@@ -350,6 +350,7 @@ export function createInventoryClient(options) {
             queue = sent.catch(() => undefined);
             return sent;
         },
+        mayHide: (itemId) => defs.get(itemId)?.mature !== false,
         forget() {
             visit += 1;
             stored.clear();

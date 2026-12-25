@@ -18,7 +18,7 @@ export function createLiveFeatures(link) {
     let worn;
     let state = NONE;
     let leaseTimer = null;
-    let asking = null;
+    let request = null;
     /** Counts `init` calls. */
     let visit = 0;
     /**
@@ -31,13 +31,21 @@ export function createLiveFeatures(link) {
     /** Did the last answer say anything about the session? The hub leaves it out when it could not read it. */
     let told = false;
     let watching = false;
-    /** What was known when the last `init` began. */
+    /** `init` calls that are not through. */
+    let unfinished = 0;
+    /** What was known before them. A second one that begins before the first has learned anything adds nothing to it. */
     let kept = null;
+    /** Counts the profiles that were asked for and the looks that were confirmed, so each answer has its place among them. */
+    let moment = 0;
+    /** The newest look of its own that a player has got confirmed here. */
+    let dressed = null;
+    const wearerNow = () => JSON.stringify(link.wearer());
     const listeners = new Set();
     const inventory = createInventoryClient({ call: (id, body) => link.call(id, body), now: () => link.resolved.now(), session: () => link.sid() });
+    /** False when a listener has moved on: it called `exit()` or `init`, and what would follow is no longer true. */
     function setState(next) {
         if (JSON.stringify(next) === JSON.stringify(state))
-            return;
+            return true;
         state = next;
         for (const listener of [...listeners]) {
             try {
@@ -47,6 +55,7 @@ export function createLiveFeatures(link) {
                 console.warn('hub-sdk: a session-state listener failed', error);
             }
         }
+        return state === next;
     }
     function clearLease() {
         if (leaseTimer !== null)
@@ -105,38 +114,69 @@ export function createLiveFeatures(link) {
         const until = link.resolved.now() + left;
         const known = state.status === 'live' ? state.leaseUntil : undefined;
         const leaseUntil = known !== undefined && Math.abs(known - until) < 1000 ? known : until;
-        setState({ status: 'live', leaseUntil });
-        watchLease(leaseUntil);
+        if (setState({ status: 'live', leaseUntil }))
+            watchLease(leaseUntil);
     }
-    function read(profile) {
+    const asking = () => (moment += 1);
+    /**
+     * `look` with the player's own row in it. A slot the row does not name may show what is worn in the plaza. Or it is an
+     * 18+ item that the hub hides since the look was sent: only the hub knows, so then the look is not known.
+     */
+    function withRow(look, slots) {
+        if (Object.entries(look).some(([slot, itemId]) => !(slot in slots) && inventory.mayHide(itemId)))
+            return undefined;
+        const out = { ...look };
+        for (const [slot, itemId] of Object.entries(slots)) {
+            if (itemId)
+                out[slot] = itemId;
+            else
+                delete out[slot];
+        }
+        return out;
+    }
+    /** The hub has confirmed what `wearer` wears here: also in what an `init` without an answer puts back. */
+    function dress(wearer, { slots, seq }) {
+        if (dressed?.wearer === wearer && seq < dressed.seq)
+            return;
+        dressed = { wearer, slots: { ...slots }, seq, at: asking() };
+        if (worn && wearer === wearerNow())
+            worn = withRow(worn, slots);
+        if (kept?.worn && wearer === kept.wearer)
+            kept.worn = withRow(kept.worn, slots);
+    }
+    function read(profile, since) {
         const body = profile;
         askedAt = link.resolved.now();
         features = readFeatures(body.features);
         if (body.account !== undefined)
             account = readAccount(body.account);
         // Left out when the hub could not read it: what it said before still counts.
-        if (body.worn !== undefined)
+        if (body.worn !== undefined) {
             worn = readLook(body.worn);
+            if (dressed && dressed.at > since && dressed.wearer === wearerNow())
+                worn = withRow(worn, dressed.slots);
+        }
         readSession(body.session, body.serverTime);
     }
     /** Reads the profile again. One request at a time for each session: another player's answer is of no use. */
     function ask() {
         const asked = here();
-        if (asking?.of === asked)
-            return asking.answer;
+        if (request?.of === asked)
+            return request.answer;
         askedAt = link.resolved.now();
-        const request = link
+        const since = asking();
+        const answer = link
             .call('profile.get', {})
             .then((profile) => {
             if (asked === here() && link.active())
-                read(profile);
+                read(profile, since);
         })
             .finally(() => {
-            if (asking?.answer === request)
-                asking = null;
+            if (request?.answer === answer)
+                request = null;
         });
-        asking = { of: asked, answer: request };
-        return request;
+        request = { of: asked, answer };
+        return answer;
     }
     const explains = () => features?.includes('identity.v1') === true;
     function look() {
@@ -191,13 +231,22 @@ export function createLiveFeatures(link) {
             throw new HubSdkError('unsupported', `This hub does not have ${feature}`);
         return send();
     }
+    /**
+     * Refuses what belongs to an account while another player's session is on its way. The game still shows the player
+     * before, and the answer would be about the other one, or change something of theirs.
+     */
+    function noArrival() {
+        if (link.arriving())
+            throw link.over();
+    }
     const members = {
         supports: (feature) => link.active() && features !== null && features.includes(feature),
         async rpc(id, body = {}) {
             const asked = here();
+            const since = asking();
             const answer = await link.call(id, body);
             if (id === 'profile.get' && answer && typeof answer === 'object' && asked === here() && link.active())
-                read(answer);
+                read(answer, since);
             return answer;
         },
         sessionState: () => ({ ...state }),
@@ -210,6 +259,7 @@ export function createLiveFeatures(link) {
         async setMatureOk(ok) {
             if (!link.active())
                 throw new HubSdkError('no_session', 'There is no hub session');
+            noArrival();
             const asked = here();
             const answer = await need('identity.v1', () => link.call('account.mature_set', { ok }));
             const matureOk = answer.matureOk === true;
@@ -218,7 +268,7 @@ export function createLiveFeatures(link) {
             return { matureOk };
         },
         async importStatus() {
-            if (!link.active() || !link.verified())
+            if (!link.active() || !link.verified() || link.arriving())
                 return null;
             try {
                 const answer = await need('import.v1', () => (!account || account.guest ? null : link.call('account.import_get', {})));
@@ -234,6 +284,7 @@ export function createLiveFeatures(link) {
         async recordImport(decision) {
             if (!link.active())
                 throw new HubSdkError('no_session', 'There is no hub session');
+            noArrival();
             await need('import.v1', () => link.call('account.import_decide', { decision }));
         },
         async getInventory() {
@@ -241,21 +292,31 @@ export function createLiveFeatures(link) {
             // own nothing", so the call goes on and rejects with `session_closed`, as a save does.
             if (!link.active() && !link.lost())
                 return noSessionInventory();
+            noArrival();
             return need('items.v1', () => inventory.get());
         },
         async equipItem(input) {
             if (!link.active() && !link.lost())
                 return noSessionEquip(input);
+            noArrival();
             const sid = link.sid();
+            const wearer = link.wearer();
+            let answer = null;
             try {
-                return await need('items.v1', () => inventory.equip(input));
+                return (answer = await need('items.v1', () => inventory.equip(input)));
             }
             finally {
-                // An `init` that gets no answer must not show the look from before this.
-                if (sid === link.sid())
-                    worn = undefined;
-                if (kept)
-                    kept.worn = undefined;
+                if (wearer && answer?.target === wearer.game && answer.slots) {
+                    // The stored row, also when `ok` is false.
+                    dress(JSON.stringify(wearer), answer);
+                }
+                else {
+                    // The hub may have saved it: an `init` that gets no answer must not show the look from before this.
+                    if (sid === link.sid())
+                        worn = undefined;
+                    if (kept)
+                        kept.worn = undefined;
+                }
             }
         },
     };
@@ -266,16 +327,27 @@ export function createLiveFeatures(link) {
             account ??= kept.account;
             worn ??= kept.worn;
             const { state: was } = kept;
-            setState(was);
+            if (!setState(was))
+                return;
             if (was.status === 'live' && was.leaseUntil)
                 watchLease(was.leaseUntil);
         }
-        if (state.status === 'none')
-            setState({ status: 'live' });
+        if (state.status === 'none' && !setState({ status: 'live' }))
+            return;
         watchPage(true);
     }
+    function stillEnded() {
+        if (state.status !== 'none')
+            return;
+        const was = kept?.state;
+        // With its reason, and with `atLoad`. A session that still saved is another matter: that one is gone only now.
+        if (was?.status === 'ended' && !was.savesContinue)
+            setState(was);
+        else
+            end('signed_out', false);
+    }
     function forget() {
-        asking = null;
+        request = null;
         askedAt = 0;
         features = null;
         account = undefined;
@@ -288,20 +360,27 @@ export function createLiveFeatures(link) {
         members,
         begin() {
             visit += 1;
-            kept = { sid: link.sid(), state, features, account, worn };
+            const same = unfinished > 0 && state.status === 'none' && kept?.sid === link.sid();
+            if (!same)
+                kept = { sid: link.sid(), wearer: wearerNow(), state, features, account, worn };
+            unfinished += 1;
             forget();
             const mine = visit;
             return () => {
+                unfinished -= 1;
                 // The new ticket was refused or got no answer: the page keeps what it had. Not when a newer `init` is on its way.
-                if (mine !== visit)
-                    return;
-                if (link.active())
-                    opened();
-                else if (link.lost() && state.status === 'none')
-                    end('signed_out', false);
+                if (mine === visit) {
+                    if (link.active())
+                        opened();
+                    else if (link.ended())
+                        stillEnded();
+                }
+                if (!unfinished)
+                    kept = null;
             };
         },
         forget,
+        asking,
         read,
         decorate(result) {
             if (features?.length)
@@ -314,6 +393,7 @@ export function createLiveFeatures(link) {
         },
         opened,
         end,
+        stillEnded,
         look,
         async closed() {
             // An older hub is not asked, so the state is right as soon as the call has failed.
@@ -327,6 +407,7 @@ export function createLiveFeatures(link) {
         isOver: () => state.status === 'ended',
         stop() {
             visit += 1;
+            kept = null;
             clearLease();
             watchPage(false);
             setState(NONE);

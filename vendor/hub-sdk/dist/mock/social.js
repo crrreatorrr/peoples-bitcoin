@@ -39,13 +39,14 @@ const PREFS = {
     invites: ['friends', 'nobody'],
     dms: ['friends', 'nobody'],
 };
-const ROOMS = {
+/** Each row is as the server's adapter for that game (server/test/unit/mock_rooms.test.ts). */
+export const ROOMS = {
     'sproto-coop-battle': { kind: 'private', match: 'sproto_coop', min: 1, seats: 4, versions: ['protocol', 'fingerprint'] },
-    'sproto-racer': { kind: 'private', match: 'sproto_racer', min: 2, seats: 6, options: { courseId: (id) => typeof id === 'string' && id !== '' } },
-    'sproto-fighter': { kind: 'private', match: 'sproto_duel', min: 2, seats: 2 },
-    sproto: { kind: 'private', match: 'sproto_arena', min: 2, seats: 2 },
-    'sproto-arcade': { kind: 'private', match: 'sproto_arcade_coop', min: 2, seats: 2, options: { level: (n) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 14 } },
-    [SERVER_ONLY_GAME]: { kind: 'world', match: 'pb_world', min: 1, seats: 6 },
+    'sproto-racer': { kind: 'private', match: 'sproto_racer', min: 2, seats: 6, versions: ['version', 'simVersion'] },
+    'sproto-fighter': { kind: 'private', match: 'sproto_duel', min: 2, seats: 2, versions: ['sim'] },
+    sproto: { kind: 'private', match: 'sproto_arena', min: 2, seats: 2, versions: ['v'] },
+    'sproto-arcade': { kind: 'private', match: 'sproto_arcade_coop', min: 2, seats: 2, versions: ['v'], options: { level: (n) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 14 } },
+    [SERVER_ONLY_GAME]: { kind: 'world', match: 'pb_world', min: 1, seats: 6, versions: ['proto', 'sim'] },
 };
 const NO_ROOM = { kind: 'none', match: '', min: 1, seats: PARTY_MAX };
 const isMature = (game) => game === SERVER_ONLY_GAME;

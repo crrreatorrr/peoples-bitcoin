@@ -13,7 +13,7 @@ export interface ItemRule {
     /** The hub keeps the item back until a person has looked at it, so nobody owns it yet. */
     held?: true;
 }
-export declare const CATALOG_VERSION = "30d8905812bb3419";
+export declare const CATALOG_VERSION = "25e681400e817a9e";
 /** What can be worn where. A game without a row has no slots. The plaza pet has its own RPC, `loadout.set_hub`. */
 export declare const SLOTS: Readonly<Partial<Record<ItemTarget, readonly string[]>>>;
 /** The places items can be used in, as players read them. */
