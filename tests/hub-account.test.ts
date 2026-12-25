@@ -331,6 +331,18 @@ describe('the words when a session ends', () => {
     expect(main).toContain("online ? 'world' : frozen || persist() ? 'practice' : 'unsaved'");
   });
 
+  it('does not say that a character is saved when its world is out of reach and the login is gone', () => {
+    // As after the deletion of the account: this page cannot tell it from a sign-out.
+    const text = sessionEndedText('world', ended('signed_out'), true);
+    expect(text).toMatch(/^Your hub session has ended\. This game is not being saved\./);
+    // These endings leave the character with the world, connected or not.
+    for (const reason of ['expired', 'superseded', 'closed'] as const)
+      expect(sessionEndedText('world', ended(reason), true), reason).toBe(doubles.words.saved);
+    const main = new TextDecoder().decode(readFileSync('src/main.ts'));
+    expect(main).toContain('sessionEndedText(playing, ended, online?.transport.cut)');
+    expect(main).toContain("sessionEndedText(reason === 'session_closed' ? 'unsaved' : 'world')");
+  });
+
   it('says practice stays on this device after a hub sign-out only', () => {
     expect(sessionEndedText('practice', ended('expired'))).toBe(doubles.words.saved);
     expect(sessionEndedText('practice', ended('superseded'))).toBe(doubles.words.saved);

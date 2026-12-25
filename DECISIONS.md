@@ -1805,6 +1805,13 @@ Needs hub-sdk 0.17.0. The code uses the SDK's own types and words, with nothing 
   server keeps it even after a sign-out; practice after a sign-out is "on this device". A page loaded
   after the sign-out (`atLoad`) has a third text, as what is played there belongs to no account. Practice
   that this browser cannot save has the game's own words, because all of the SDK's say it is kept.
+- **Except when the world is out of reach and the login is gone** (2026-12-24). A deleted account looks
+  like a password reset or a sign-out to this page, so it promises nothing: the character of an online
+  player whose socket is down counts as "not being saved". The SDK tries a lost socket again for ever and
+  never says why it is refused. So `HubTransport` asks the hub (`profile.get`) once the socket has been
+  down for 2.5 s, then every 15 s, and closes with `session_closed` when the login is gone for good. A
+  session that ran out or was superseded keeps "saved", and a hub that does not answer changes nothing.
+  Both times are constants there and not in balance.ts, which would change the sim hash.
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
 - **An exchange that finds the session over says so once,** and its own news comes last, because a

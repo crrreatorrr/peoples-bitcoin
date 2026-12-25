@@ -81,7 +81,7 @@ async function transportFor(
   if (outcome === 'timeout' || bridge.mode !== 'hub') return null;
   const rt = realtimeFromSdk(bridge.sdk);
   party?.begin(rt);
-  return rt ? new HubTransport(rt) : null;
+  return rt ? new HubTransport(rt, bridge.sdk) : null;
 }
 
 function joinMessage(err: unknown): string {

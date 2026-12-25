@@ -373,7 +373,7 @@ async function boot(): Promise<void> {
   account?.onEnded((ended) => {
     // Another tab that took this game over saves it.
     const playing = online ? 'world' : frozen || persist() ? 'practice' : 'unsaved';
-    chat.add(sessionEndedText(playing, ended), 'warning');
+    chat.add(sessionEndedText(playing, ended, online?.transport.cut), 'warning');
   });
   const openShopId = () =>
     state.player.interface?.kind === 'terminal' ? state.player.interface.shopId : TERMINAL_SHOP_ID;
@@ -1951,10 +1951,11 @@ function showKick(reason: string, menu: StandardActions & { back?(): void }): vo
   box.role = 'alertdialog';
   box.ariaModal = 'true';
   const text = document.createElement('p');
-  // The world can notice the end of the session before the SDK does.
-  const ended = reason === 'session_expired';
+  // The world can notice the end of the session before the SDK does, and it keeps the character then.
+  // 'session_closed' is this page's own (HubTransport): the hub refused the login for good.
+  const ended = reason === 'session_expired' || reason === 'session_closed';
   text.textContent = ended
-    ? sessionEndedText('world')
+    ? sessionEndedText(reason === 'session_closed' ? 'unsaved' : 'world')
     : (KICK_TEXT[reason] ?? `Disconnected (${reason}).`);
   const options = document.createElement('div');
   options.className = 'menu-options';

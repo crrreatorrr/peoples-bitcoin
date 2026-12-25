@@ -47,6 +47,14 @@ before. No sim change.
 - Online, the friends list and the chat filters are right from the start, also when the models of the first
   zone take long to load. Before, they could stay empty for up to half a minute.
 
+## Unreleased — A deleted account (2026-12-24)
+
+No sim change.
+
+- When your hub login ends for good while you are in a world, as after you delete your account or reset
+  its password, the game says so within a few seconds. Before, your character just stopped, and the word
+  that came when you returned to the tab said that your progress is saved.
+
 ## Unreleased — One hub account: sign in from the game (2026-12-23)
 
 Comes with hub-sdk 0.17.0. No sim change.

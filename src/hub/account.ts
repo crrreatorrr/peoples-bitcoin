@@ -37,7 +37,8 @@ export function sessionIsOver(err: unknown): boolean {
  * What to say when the hub session has ended, chosen here for every screen.
  *
  * - `world`: an online character. The world server keeps it (unpaid Tickets included) however the
- *   session ended, so its progress is always saved.
+ *   session ended, so its progress is saved. With `cut` this page has no connection to that world:
+ *   if the login is gone too, the account may have been deleted, and nobody can promise it.
  * - `practice`: offline play, kept in this browser. After a hub sign-out it waits here for the
  *   account to come back.
  * - `unsaved`: offline play that this browser does not keep (storage full or blocked, or a visit
@@ -48,9 +49,11 @@ export function sessionIsOver(err: unknown): boolean {
 export function sessionEndedText(
   playing: 'world' | 'practice' | 'unsaved',
   state?: HubSessionState,
+  cut = false,
 ): string {
   if (playing === 'unsaved') return ENDED_UNSAVED;
   if (state?.status !== 'ended' || state.savesContinue) return SESSION_ENDED_TEXT.saved;
+  if (playing === 'world' && cut) return ENDED_UNSAVED;
   if (state.atLoad) return SESSION_ENDED_TEXT.loaded;
   return playing === 'world' ? SESSION_ENDED_TEXT.saved : SESSION_ENDED_TEXT.device;
 }
