@@ -89,6 +89,21 @@ export const ASK = {
   answerMs: 8000,
 } as const;
 
+/** The connection to a world (src/game/onlineDriver.ts). Client-only, as above. */
+export const CONNECTION = {
+  /** A shorter break is not worth a word. What the player does meanwhile goes out after it. */
+  blipMs: 1000,
+  /**
+   * A world speaks every 600 ms. After this much silence the way to it is broken, also when the
+   * socket still counts as open: the SDK needs about 20 s to notice.
+   */
+  silentMs: 3000,
+  /** The world has a chat line for sure once it was heard for this long after the line went out. */
+  heardMs: 1000,
+  /** One frame counts for no more than this: a page that stood still has not listened. */
+  frameMs: 250,
+} as const;
+
 /** One friends list with the hub (src/hub/friends.ts). Client-only, as above. */
 export const FRIENDS = {
   /** People in one call. The hub refuses more. */

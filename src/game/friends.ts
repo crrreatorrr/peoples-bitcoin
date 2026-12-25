@@ -14,8 +14,8 @@ export const GUEST_HINT =
 
 export interface AddFriendDeps {
   friends: Pick<HubFriends, 'on' | 'guest' | 'add'>;
-  /** To the world. */
-  send(message: SocialIn): void;
+  /** To the world. False: it did not go out, and the caller has said so. */
+  send(message: SocialIn): unknown;
   say(text: string, kind: 'game' | 'warning'): void;
 }
 
@@ -29,9 +29,9 @@ export class AddFriend {
   async add(who: Person): Promise<void> {
     const { friends, say } = this.deps;
     const { name } = who;
-    if (!friends.on) return this.inThisGame(who);
+    if (!friends.on) return void this.inThisGame(who);
     if (friends.guest) {
-      this.inThisGame(who);
+      if (!this.inThisGame(who)) return;
       if (!this.hinted) say(GUEST_HINT, 'game');
       this.hinted = true;
       return;
@@ -54,9 +54,9 @@ export class AddFriend {
         'game',
       );
     } catch (err) {
-      if (errorCode(err) === 'unsupported') return this.inThisGame(who);
+      if (errorCode(err) === 'unsupported') return void this.inThisGame(who);
       if (errorCode(err) === 'not_found') {
-        this.inThisGame(who);
+        if (!this.inThisGame(who)) return;
         return say(`${name} has no hub account, so you add them in this game only.`, 'game');
       }
       say(
@@ -71,8 +71,8 @@ export class AddFriend {
     }
   }
 
-  private inThisGame({ userId, name }: Person): void {
-    this.deps.send({ op: 'addFriend', name, id: `p:${userId}` });
+  private inThisGame({ userId, name }: Person): boolean {
+    return this.deps.send({ op: 'addFriend', name, id: `p:${userId}` }) !== false;
   }
 }
 

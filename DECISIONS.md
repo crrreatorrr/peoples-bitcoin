@@ -2008,3 +2008,37 @@ protocol and the save are not touched.
 - **Reads:** the requests at most every 30 s, every 6 s while their window is open (`FRIENDS` in
   `src/input/config.ts`). The hub tells of news once, so a read that was planned or had failed when the window
   closes is made up for.
+
+## When the connection to the world goes (2026-12-24)
+
+The page's part only: the sim, the host, the protocol and the save are not touched. It stands on what
+`HubTransport` already does, which asks the hub after 2.5 s whether the login still lives.
+
+- **Away is a second of reconnecting, or three seconds of silence** (`CONNECTION` in
+  `src/input/config.ts`, as balance.ts would change the sim hash). A world speaks every 600 ms. A phone
+  that leaves its Wi-Fi often keeps an open socket that brings nothing, and the SDK notices that only
+  after about 20 s. Only time in which the page drew frames counts, so a tab that was hidden does not come
+  back to a false alarm. Silence and a closed socket get the same line, as the player can do nothing
+  different about them.
+- **The line goes when the world speaks again,** not when the socket opens.
+- **Nothing is kept for later, except over a blip.** A walk, a purchase or a chat line from 20 s ago is not
+  what the player wants now, so the SDK's queue is not used. What is done in a blip goes out after it.
+- **A silent socket is given nothing more** that the player asks for. It would take a chat line and deliver
+  it later, after the player has read that it was not sent, and they would say it twice.
+- **A typed line stays in the box;** the rest answers in the chat (`src/game/unsent.ts`). Walks and
+  other clicks in the world have the line about the connection as their answer. Blocks, reports, hub friends,
+  the party card and the exchange already said when nobody answered, and are as they were.
+- **"May not have arrived"** is said of a chat line only if the world was not heard for a second after it.
+- **A trade ends with the break.** The world cancels it when the player drops out and cannot tell them. After
+  a very short break it may still hold it, with changes this page never saw, so the page declines it too.
+- **On a phone the line is a row of the chat box,** which grows by it. The top of the screen has the ticker,
+  the map and the orbs, and windows hang there. On a desktop it stands at the top in the middle, and the
+  party card goes under it. Menus over the whole screen cover it.
+- **One screen for a world that is gone** (`src/ui/worldGone.ts`), and the first reason stays: what
+  follows is mostly its echo. **The end of the login is the exception, and is added to it.** It is the one later
+  reason that changes what the player can do: every way back then leads through signing in. Alone it would hide
+  why the world went. The words are the main menu's, which promise no kept character, and the way back to the
+  party goes. A login that only ran out adds nothing: the character is safe, and Sign in is there.
+- **That screen is a menu of the overlay stack.** So Esc, the other keys and the controller do nothing in the
+  game behind it. Esc and B leave it open, as there is nothing to go back to. It takes the focus, and no press
+  for the first 0.4 s.

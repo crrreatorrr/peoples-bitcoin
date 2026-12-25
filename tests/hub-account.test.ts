@@ -342,7 +342,6 @@ describe('the words when a session ends', () => {
       expect(sessionEndedText('world', ended(reason), true), reason).toBe(doubles.words.saved);
     const main = new TextDecoder().decode(readFileSync('src/main.ts'));
     expect(main).toContain('sessionEndedText(playing, ended, online?.transport.cut)');
-    expect(main).toContain("sessionEndedText(reason === 'session_closed' ? 'unsaved' : 'world')");
   });
 
   it('says practice stays on this device after a hub sign-out only', () => {

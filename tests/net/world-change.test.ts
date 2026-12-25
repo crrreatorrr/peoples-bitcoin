@@ -19,7 +19,7 @@ function transport(heldMs: number) {
       const code = at < heldMs ? 'already_online' : 'world_full';
       return Promise.reject(new Error(`match_rejected:${code}`));
     },
-    send: () => {},
+    send: () => true,
     onMessage: none,
     onClose: none,
     onRejoin: none,

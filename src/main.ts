@@ -25,6 +25,7 @@ import { resolveSaveOwner, SAVE_OWNER_WAIT_MS, type SaveOwner } from './hub/save
 import { claimWriter, TAKEOVER_RELOAD_MS, takeOverWriter } from './hub/singleWriter';
 import { OfflineShop, PRACTICE_NOTICE } from './game/offlineShop';
 import { OnlineExchange } from './game/onlineExchange';
+import { askWorld, LINE_UNSURE, TRADE_BROKEN } from './game/unsent';
 import { GAME_TITLE, PARODY_NOTICE, PRESIDENT_NAME } from './config/branding';
 import { buttonLabel, physicalFor } from './input/bindings';
 import { isEditable, routeKey } from './input/hotkeys';
@@ -136,11 +137,11 @@ import {
   type AccountButton,
   requestMainMenu,
   sessionStore,
-  type StandardActions,
-  standardButtons,
   takeMainMenuRequest,
 } from './ui/menuOptions';
 import { OverlayStack } from './ui/overlay';
+import { ConnectionLine } from './ui/connectionLine';
+import { WorldGone } from './ui/worldGone';
 import { PartyCard } from './ui/partyCard';
 import { PauseMenu } from './ui/pausemenu';
 import { choiceFromUrl } from './ui/testworld';
@@ -283,6 +284,7 @@ async function boot(): Promise<void> {
               : 'Esc',
       })
     : null;
+  const worldGone = new WorldGone(overlays);
   /** In the main menu nothing else draws; the game updates the card with its frames. */
   let inMainMenu = true;
   const cardInMenu = () => inMainMenu && partyCard?.update(() => true);
@@ -319,10 +321,11 @@ async function boot(): Promise<void> {
     online?.state ?? loaded?.state ?? createGameState(content, START_ZONE_ID, Date.now() >>> 0);
   const local = online ? null : new LocalDriver(state, ctx, clockNow());
   const driver: GameDriver = online ?? local!;
-  const queue = (intent: Intent) => {
-    if (frozen) return;
+  /** False: a chat line that could not be sent (online). */
+  const queue = (intent: Intent): boolean => {
+    if (frozen) return true;
     audio.intent(intent);
-    driver.queue(intent);
+    return driver.queue(intent);
   };
 
   const chat = new Chat($('#chatbox'), PRESIDENT_NAME, (text) => queue({ type: 'chat', text }));
@@ -375,6 +378,7 @@ async function boot(): Promise<void> {
     // Another tab that took this game over saves it.
     const playing = online ? 'world' : frozen || persist() ? 'practice' : 'unsaved';
     chat.add(sessionEndedText(playing, ended, online?.transport.cut), 'warning');
+    worldGone.loginEnded(ended);
   });
   const openShopId = () =>
     state.player.interface?.kind === 'terminal' ? state.player.interface.shopId : TERMINAL_SHOP_ID;
@@ -732,9 +736,11 @@ async function boot(): Promise<void> {
   /** The hub's friends (src/hub/friends.ts). Without them the list and Add friend are the world's. */
   const hubFriends = online && social ? new HubFriends(bridge, social) : null;
   const friendsUi = hubFriends && hubFriendsUi(hubFriends);
-  const friends = online
+  /** What the player asks of the world, with a line in the chat when it could not be sent. */
+  const ask = online && askWorld(online, (text) => chat.add(text, 'warning'));
+  const friends = ask
     ? new FriendsPanel(
-        (op) => online.sendSocial(op),
+        ask.social,
         (name) => {
           chat.input.value = pmCommandFor(name);
           chat.input.focus();
@@ -742,13 +748,8 @@ async function boot(): Promise<void> {
         friendsUi?.rows,
       )
     : null;
-  const tradeWindow = online
-    ? new TradeWindow(
-        hudRoot,
-        content,
-        (msg) => online.sendTrade(msg),
-        () => state.player.inventory,
-      )
+  const tradeWindow = ask
+    ? new TradeWindow(hudRoot, content, ask.trade, () => state.player.inventory)
     : null;
   /** The frame art has no spare tab socket: online, Friends sits at the top of Settings. */
   const withFriends = (settings: HTMLElement): HTMLElement => {
@@ -757,16 +758,17 @@ async function boot(): Promise<void> {
     both.append(friends.el, settings);
     return both;
   };
-  if (online) {
+  const connection = new ConnectionLine();
+  if (online && ask) {
     const myName = online.welcome?.name ?? 'You';
     let friendNames: string[] = [];
-    const quick = new QuickChatMenu(content, (phrase) => online.say({ ch: 'quick', phrase }));
+    const quick = new QuickChatMenu(content, ask.quickChat);
     chat.goOnline(
       {
         pm: (to, text) => online.say({ ch: 'pm', to, text }),
         reply: (text) => online.say({ ch: 'reply', text }),
         filters: (f) =>
-          online.sendSocial({
+          ask.social({
             op: 'filters',
             public: f.public,
             private: f.private,
@@ -802,7 +804,11 @@ async function boot(): Promise<void> {
     };
     online.social.add(showLists);
     if (online.lists) showLists(online.lists); // the first ones came while the models loaded
-    online.transport.onRejoin(() => blockReport?.rejoined());
+    online.transport.onRejoin(() => {
+      blockReport?.rejoined();
+      if (tradeWindow?.rejoined()) chat.add(TRADE_BROKEN, 'warning');
+    });
+    online.unsure.add(() => chat.add(LINE_UNSURE, 'warning'));
     online.trade.add((t) => tradeWindow?.update(t));
     let trading = false;
     online.trade.add(() => {
@@ -811,11 +817,12 @@ async function boot(): Promise<void> {
       trading = open;
     });
     online.kicked.add((reason) => {
-      audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
+      if (!worldGone.isOpen) audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
       blockReport?.stop();
       friendsUi?.stop();
       account?.refused(new Error(reason));
-      showKick(reason, {
+      connection.update(false);
+      worldGone.show(reason, {
         mainMenu: () => {
           // The test world has no party, and a reload leads into it again.
           if (party) requestMainMenu(sessionStore());
@@ -852,7 +859,7 @@ async function boot(): Promise<void> {
         requests: () => requests.open(),
         bring: () => bring.open(),
       }),
-      add: new AddFriend({ friends, say, send: (message) => online?.sendSocial(message) }),
+      add: new AddFriend({ friends, say, send: (message) => ask?.social(message) }),
       stop: () => {
         friends.stop();
         requests.back();
@@ -862,16 +869,16 @@ async function boot(): Promise<void> {
   }
   /** Right-click actions on another player. */
   const playerAction = (info: EntityInfo, action: string) => {
-    if (!online) return;
+    if (!ask) return;
     const name = info.name;
-    if (action === 'Trade with') online.sendTrade({ op: 'request', to: info.id });
+    if (action === 'Trade with') ask.trade({ op: 'request', to: info.id });
     else if (action === 'Message') {
       chat.input.value = pmCommandFor(name);
       chat.input.focus();
     } else if (action === 'Add friend') {
       if (friendsUi) void friendsUi.add.add({ userId: accountOf(info.id)!, name });
-      else online.sendSocial({ op: 'addFriend', name, id: info.id });
-    } else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name, id: info.id });
+      else ask.social({ op: 'addFriend', name, id: info.id });
+    } else if (action === 'Ignore') ask.social({ op: 'addIgnore', name, id: info.id });
     else if (action === 'Block') blockReport?.block({ userId: accountOf(info.id)!, name });
     else if (action === 'Report') blockReport?.report({ userId: accountOf(info.id)!, name }, null);
   };
@@ -1011,6 +1018,7 @@ async function boot(): Promise<void> {
     const { width, height } = phone.size;
     sidePanel.setDrawer(layout !== 'off');
     chat.setCompact(layout !== 'off');
+    (layout === 'off' ? document.body : $('#chatbox')).append(connection.el);
     if (layout === 'bottom' && chat.isOpen) sidePanel.makeWay(); // both were open sideways
     // The keyboard only moves panels; the drawing area stays as it is, so it never blinks.
     if (shown.layout !== layout || shown.width !== width || shown.height !== height) resize();
@@ -1757,6 +1765,7 @@ async function boot(): Promise<void> {
   const frame = createFrameLoop(
     (t) => {
       graphics.frame(t);
+      if (online && !worldGone.isOpen) connection.update(online.away);
       partyCard?.update(busyForParty, fight.check(state, performance.now()));
       return step(t + clockOffset);
     },
@@ -1927,51 +1936,6 @@ function showChat(chat: Chat, c: ChatOut, me: string, menu?: (x: number, y: numb
       chat.add(c.text, 'game');
       return;
   }
-}
-
-const KICK_TEXT: Record<string, string> = {
-  sim_mismatch: 'This world runs a newer version of the game. Reload to update.',
-  flood: 'You were disconnected for sending too much, too fast.',
-  superseded: 'You logged in somewhere else.',
-  already_online: 'You logged in on another world.',
-  world_full: 'That world is full.',
-  shutdown: 'The world is restarting.',
-  connection_lost: 'The connection to the world was lost.',
-  load_failed: 'Your character could not be loaded, so it was left as it is. Try again later.',
-};
-
-/**
- * The world is gone: say why, and offer the way back (to who came with their party), signing in
- * (when that helps), the main menu (world select), the hub, Controller settings and Full screen.
- */
-function showKick(reason: string, menu: StandardActions & { back?(): void }): void {
-  const box = document.createElement('div');
-  box.className = 'world-select menu-screen kicked';
-  const panel = document.createElement('div');
-  panel.className = 'panel';
-  box.role = 'alertdialog';
-  box.ariaModal = 'true';
-  const text = document.createElement('p');
-  // The world can notice the end of the session before the SDK does, and it keeps the character then.
-  // 'session_closed' is this page's own (HubTransport): the hub refused the login for good.
-  const ended = reason === 'session_expired' || reason === 'session_closed';
-  text.textContent = ended
-    ? sessionEndedText(reason === 'session_closed' ? 'unsaved' : 'world')
-    : (KICK_TEXT[reason] ?? `Disconnected (${reason}).`);
-  const options = document.createElement('div');
-  options.className = 'menu-options';
-  if (menu.back && !ended) {
-    const back = document.createElement('button');
-    back.dataset.option = 'back-to-party';
-    back.textContent = "Back to your party's world";
-    back.addEventListener('click', menu.back);
-    options.append(back);
-  }
-  options.append(...standardButtons('disconnected', menu));
-  panel.append(text, options);
-  box.append(panel);
-  box.ariaLabel = text.textContent;
-  document.body.append(box);
 }
 
 function greetOnline(chat: Chat, session: OnlineSession, blocks: boolean): void {

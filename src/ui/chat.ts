@@ -8,7 +8,8 @@
  * (On, Friends, Off), which the server enforces. Typing `/m name text` sends a
  * private message (a name with a space is quoted or known: src/ui/pmCommand.ts); `/r text`, or
  * Tab, answers the last one. A slash line that cannot be read is not sent: a hint shows and the
- * text stays, so a mistyped private message never goes public.
+ * text stays, so a mistyped private message never goes public. A line that cannot go out because the
+ * connection to the world is away stays too.
  *
  * In the phone layout (`setCompact`, phone.css) the box is a strip with the last lines; tapping it,
  * or anything that focuses the typing line, opens it. It then has a Send button, and tapping a
@@ -33,12 +34,15 @@ const FILTERS: { id: Filter; label: string; online?: boolean }[] = [
   { id: 'trade', label: 'Trade', online: true },
 ];
 
-/** Online chat hooks; offline the chat box only sends public lines to the sim. */
+/**
+ * Online chat hooks; offline the chat box only sends public lines to the sim. The first three answer
+ * with false when the message did not go out.
+ */
 export interface OnlineChat {
-  pm(to: string, text: string): void;
-  reply(text: string): void;
-  /** Server-side filters changed. */
-  filters(f: { public: ChatFilter; private: ChatFilter; trade: ChatFilter }): void;
+  pm(to: string, text: string): unknown;
+  reply(text: string): unknown;
+  /** Server-side filters changed. The caller says so when it could not be sent. */
+  filters(f: { public: ChatFilter; private: ChatFilter; trade: ChatFilter }): unknown;
   quickChat(anchor: HTMLElement): void;
   /** Names an unquoted `/m` may mean: friends and players nearby. */
   knownNames(): string[];
@@ -48,6 +52,7 @@ const NEXT_FILTER: Record<ChatFilter, ChatFilter> = { on: 'friends', friends: 'o
 
 const STICK_TO_BOTTOM_PX = 8;
 const PLACEHOLDER = 'Press Enter or start typing to chat';
+const LINE_KEPT = 'No connection to the world. Your line was not sent and is still in the box.';
 
 export class Chat {
   /** Where the NPC dialogue box mounts, on top of the log. */
@@ -80,7 +85,8 @@ export class Chat {
   constructor(
     private readonly root: HTMLElement,
     playerName: string,
-    private readonly onSend: (text: string) => void,
+    /** False: the line did not go out. */
+    private readonly onSend: (text: string) => unknown,
   ) {
     this.dialogueHost = document.createElement('div');
     this.dialogueHost.className = 'chat-main';
@@ -148,9 +154,8 @@ export class Chat {
       btn.addEventListener('click', () => {
         const key = filter.id as 'public' | 'private' | 'trade';
         if (this.online && btn.classList.contains('active') && key in this.serverFilters) {
-          this.serverFilters[key] = NEXT_FILTER[this.serverFilters[key]];
-          this.online.filters({ ...this.serverFilters });
-          this.showFilters();
+          const next = { ...this.serverFilters, [key]: NEXT_FILTER[this.serverFilters[key]] };
+          if (this.online.filters(next) !== false) this.setFilters(next);
           return;
         }
         this.log.dataset.filter = filter.id;
@@ -199,9 +204,15 @@ export class Chat {
       this.add(line.text, 'hint');
       return; // the text stays, to be put right
     }
-    if (line.do === 'pm') this.online?.pm(line.to, line.text);
-    else if (line.do === 'reply') this.online?.reply(line.text);
-    else if (text) this.onSend(this.input.value);
+    let sent: unknown;
+    if (line.do === 'pm') sent = this.online?.pm(line.to, line.text);
+    else if (line.do === 'reply') sent = this.online?.reply(line.text);
+    else if (text) sent = this.onSend(this.input.value);
+    if (sent === false) {
+      uiSound('ui.error_soft');
+      this.add(LINE_KEPT, 'hint');
+      return; // the text stays, to be sent again
+    }
     this.input.value = '';
     this.input.blur();
   }

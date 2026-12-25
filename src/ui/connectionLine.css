@@ -1,0 +1,53 @@
+/* The connection to the world is away (connectionLine.ts). */
+.connection-line {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  z-index: 45;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 14px;
+  transform: translateX(-50%);
+  border: 2px solid var(--edge-dark);
+  background: #7a1f12;
+  color: #fff;
+  font: 18px/26px var(--font-body);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Both can be there: the party card goes under the line. */
+html.world-away:not(.phone) body > .party-card {
+  top: calc(env(safe-area-inset-top, 0px) + 50px);
+}
+
+/* On a phone it is the first row of the chat box. The box grows by it, so whatever stands on the
+   strip (windows, the party card) ends that much higher. */
+html.phone.world-away {
+  --away: 24px;
+  --strip: 68px;
+}
+html.phone #chatbox .connection-line {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: var(--away);
+  padding: 0 6px;
+  border-width: 0 0 2px;
+  transform: none;
+  font-size: 16px; /* the whole line fits beside the open side panel, and at 320 px */
+  line-height: 22px;
+}
+html.phone.world-away #chatbox {
+  padding-top: var(--away);
+}
+html.phone.world-away #chatbox.open .chat-toggle {
+  top: var(--away);
+}
+html.phone.world-away #chatbox:not(.open):has(.dialogue:not([hidden])) {
+  height: calc(min(200px, 48dvh) + var(--away));
+}
+html.phone.world-away #chatbox:not(.open):has(.dialogue.choosing:not([hidden])) {
+  height: calc(min(290px, 58dvh) + var(--away));
+}

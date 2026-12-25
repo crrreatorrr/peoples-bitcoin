@@ -46,6 +46,13 @@ export class HubTransport implements Transport {
     return this.down;
   }
 
+  /** Sooner over than `cut`: the match is back before the SDK has restored everything else. */
+  get away(): boolean {
+    const { handle } = this;
+    if (!handle) return false;
+    return handle.state ? handle.state === 'reconnecting' : this.down;
+  }
+
   private stopAsking(): void {
     clearTimeout(this.ask);
     this.ask = undefined;
@@ -114,8 +121,8 @@ export class HubTransport implements Transport {
     ];
   }
 
-  send(op: number, body: unknown): void {
-    this.handle?.send(op, typeof body === 'string' ? body : JSON.stringify(body));
+  send(op: number, body: unknown): boolean {
+    return this.handle?.send(op, typeof body === 'string' ? body : JSON.stringify(body)) ?? false;
   }
 
   onMessage(cb: (op: number, text: string) => void) {
