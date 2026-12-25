@@ -88,3 +88,18 @@ export const ASK = {
   /** A world that has not answered a block by then: the player hears that it may not count. */
   answerMs: 8000,
 } as const;
+
+/** One friends list with the hub (src/hub/friends.ts). Client-only, as above. */
+export const FRIENDS = {
+  /** People in one call. The hub refuses more. */
+  perCall: 10,
+  /** Requests to old names, once per account. The hub counts them; this is for the words. */
+  inAll: 50,
+  /** The requests that wait are read at most this often: with their window closed, and open. */
+  readEveryMs: 30_000,
+  readOpenMs: 6_000,
+  /** A hub that did not say whether it has the list is asked again after this long. */
+  lookAgainMs: 60_000,
+  /** Add friend says that it is under way when the hub takes longer than this. */
+  slowMs: 3_000,
+} as const;

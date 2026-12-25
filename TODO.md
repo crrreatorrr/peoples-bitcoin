@@ -27,6 +27,8 @@
 - [ ] Look at the Hub items window on the live hub
 - [x] Friends and party trips: the heartbeat, the arrival and the card (2026-12-24)
 - [ ] Two accounts make a party trip on the live hub once its switches are on
+- [x] Bring your friends, friend requests and Add friend by the hub (2026-12-24; shows once the hub has it)
+- [ ] Try Bring your friends with two accounts on the live hub, on a real phone and with a real controller
 - [x] Block and Report on players and their chat lines, and the player's friends in the plaza see them here
       (2026-12-24; shows once the hub has friends switched on)
 - [ ] **Before players see the Report button, a person has to** (it comes with Block, by the same switch):

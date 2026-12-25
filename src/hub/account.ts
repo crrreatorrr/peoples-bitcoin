@@ -97,7 +97,7 @@ export class HubAccount {
    * session is over, the SDK may not know it yet, but the player is told to sign in.
    */
   refused(err: unknown): void {
-    if (this.over || !sessionIsOver(err)) return;
+    if (this.over || !(sessionIsOver(err) || errorCode(err) === 'unauthorized')) return;
     this.over = true;
     for (const listener of this.listeners) listener();
   }

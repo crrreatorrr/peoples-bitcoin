@@ -21,7 +21,8 @@ export const PUBLIC_LINE = 'This chat line is sent along with your report:';
 export const NO_LINE = 'No chat line is sent along. To send one, report the line itself.';
 export const AS_WRITTEN = 'It is sent as written, without the stars.';
 
-abstract class AskWindow implements Overlay {
+/** A window over the game that asks something. Those of the friends list are bringFriends.ts. */
+export abstract class AskWindow implements Overlay {
   readonly root = document.createElement('div');
   protected readonly panel = document.createElement('div');
   protected readonly fresh = createFresh();
@@ -53,6 +54,16 @@ abstract class AskWindow implements Overlay {
 
   protected get isOpen(): boolean {
     return this.overlays.has(this);
+  }
+
+  /** It may move the focus: that is in here or nowhere, and nothing lies above this window. */
+  protected get mayFocus(): boolean {
+    if (!this.overlays.isTop(this)) return false;
+    const at = document.activeElement;
+    if (at && at !== document.body) return this.root.contains(at);
+    // The feedback window is on no stack, and a click on its ground leaves the focus nowhere.
+    const over = document.elementFromPoint?.(window.innerWidth / 2, window.innerHeight / 2);
+    return !over || this.root.contains(over);
   }
 }
 
@@ -180,7 +191,11 @@ function about(line: ShownLine | null): HTMLElement[] {
   ];
 }
 
-function element(tag: string, className: string, ...inside: (string | HTMLElement)[]): HTMLElement {
+export function element(
+  tag: string,
+  className: string,
+  ...inside: (string | HTMLElement)[]
+): HTMLElement {
   const el = document.createElement(tag);
   if (className) el.className = className;
   el.append(...inside);

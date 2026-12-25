@@ -190,6 +190,13 @@ describe('the account button', () => {
     expect([hub.account.label(), changes]).toEqual(['Sign in', 1]);
   });
 
+  it('says Sign in when the hub does not know the player any more', async () => {
+    const hub = fakeHub();
+    await hub.bridge.init();
+    hub.account.refused(new HubSdkError('unauthorized', 'who?', 401));
+    expect(hub.account.label()).toBe('Sign in');
+  });
+
   it('hears of a slow answer and of an ending', async () => {
     const hub = fakeHub({ hold: true });
     void hub.bridge.init();

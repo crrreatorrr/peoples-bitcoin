@@ -13,6 +13,8 @@ export class FriendsPanel {
   constructor(
     private readonly send: (op: SocialIn) => void,
     private readonly message: (name: string) => void,
+    /** The hub's part (bringFriends.ts). While it is on, a name that is typed is for this game only. */
+    private readonly hub?: { readonly el: HTMLElement; readonly on: boolean },
   ) {
     this.el = document.createElement('div');
     this.el.className = 'friends-panel';
@@ -27,8 +29,10 @@ export class FriendsPanel {
     const row = document.createElement('div');
     row.className = 'row';
     row.append(
-      this.button('Add friend', () => this.ask('addFriend', 'Enter name of friend to add')),
-      this.button('Del friend', () => this.ask('delFriend', 'Enter name of friend to remove')),
+      this.button('Add friend', () => this.ask('addFriend', 'Enter name of friend to add', true)),
+      this.button('Del friend', () =>
+        this.ask('delFriend', 'Enter name of friend to remove', true),
+      ),
     );
     const row2 = document.createElement('div');
     row2.className = 'row';
@@ -36,7 +40,7 @@ export class FriendsPanel {
       this.button('Add ignore', () => this.ask('addIgnore', 'Enter name to ignore')),
       this.button('Del ignore', () => this.ask('delIgnore', 'Enter name to stop ignoring')),
     );
-    this.el.append(fh, this.friends, row, ih, this.ignores, row2);
+    this.el.append(fh, this.friends, row, ...(hub ? [hub.el] : []), ih, this.ignores, row2);
   }
 
   update(s: SocialOut): void {
@@ -63,8 +67,13 @@ export class FriendsPanel {
     );
   }
 
-  private ask(op: 'addFriend' | 'delFriend' | 'addIgnore' | 'delIgnore', prompt: string): void {
-    const name = window.prompt(prompt)?.trim();
+  private ask(
+    op: 'addFriend' | 'delFriend' | 'addIgnore' | 'delIgnore',
+    prompt: string,
+    ofFriends = false,
+  ): void {
+    const here = ofFriends && this.hub?.on ? ', in this game only' : '';
+    const name = window.prompt(prompt + here)?.trim();
     if (name) this.send({ op, name });
   }
 

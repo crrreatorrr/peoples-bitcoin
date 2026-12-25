@@ -144,7 +144,8 @@ export function refusalText(err: unknown, now = Date.now()): string {
   return Object.hasOwn(TEXTS, code) ? TEXTS[code] : FALLBACK;
 }
 
-function waitText(ms: number): string {
+/** How long, in words: '40 seconds', '5 hours'. */
+export function waitText(ms: number): string {
   const seconds = Math.max(1, Math.ceil(ms / 1000));
   if (seconds < 90) return seconds === 1 ? '1 second' : `${seconds} seconds`;
   const minutes = Math.ceil(seconds / 60);
