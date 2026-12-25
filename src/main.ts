@@ -16,6 +16,7 @@ import {
 import { beginHubVisit, hubVisitStarting } from '@metaverse/hub-sdk';
 import { sessionEndedText } from './hub/account';
 import { HUB_GAME_ID, HubBridge, hubUrl } from './hub/bridge';
+import { HubFriends } from './hub/friends';
 import { accountOf, HubSocial } from './hub/social';
 import { GavelNews } from './hub/gavel';
 import { PartyTrips } from './hub/party';
@@ -92,6 +93,7 @@ import { createFrameLoop, crashGuard, pacedStep } from './game/crash';
 import { createFeedback } from './game/feedback';
 import { newQuestSteps } from './game/feedbackContext';
 import { BlockReport } from './game/blockReport';
+import { AddFriend, RequestNews } from './game/friends';
 import { FightWatch } from './game/fight';
 import { LocalDriver, type GameDriver } from './game/driver';
 import { LowHpWatch } from './game/hudFeedback';
@@ -108,6 +110,7 @@ import { TradeWindow } from './ui/trade';
 import { levelForXp } from './sim/xp';
 import { BankWindow } from './ui/bank';
 import { BlockQuestion, ReportWindow } from './ui/blockReport';
+import { BringFriends, FriendRequests, FriendsRows } from './ui/bringFriends';
 import { ExchangeWindow } from './ui/exchange';
 import { BuildWindow } from './ui/build';
 import { Chat } from './ui/chat';
@@ -155,6 +158,7 @@ import './styles.css';
 import './ui/exchangeMenu.css';
 import './ui/hubItems.css';
 import './ui/blockReport.css';
+import './ui/bringFriends.css';
 import './ui/party.css';
 import './ui/phone.css';
 
@@ -724,6 +728,9 @@ async function boot(): Promise<void> {
   hudRoot.prepend(nameplateLayer);
   const nameplates = new Nameplates(nameplateLayer);
   const heard = new HeardSpeech();
+  /** The hub's friends (src/hub/friends.ts). Without them the list and Add friend are the world's. */
+  const hubFriends = online && social ? new HubFriends(bridge, social) : null;
+  const friendsUi = hubFriends && hubFriendsUi(hubFriends);
   const friends = online
     ? new FriendsPanel(
         (op) => online.sendSocial(op),
@@ -731,6 +738,7 @@ async function boot(): Promise<void> {
           chat.input.value = pmCommandFor(name);
           chat.input.focus();
         },
+        friendsUi?.rows,
       )
     : null;
   const tradeWindow = online
@@ -788,6 +796,7 @@ async function boot(): Promise<void> {
       friendNames = s.friends.map((f) => f.name);
       friends?.update(s);
       blockReport?.listed(s.ignores);
+      hubFriends?.look();
       chat.setFilters(s.filters);
     };
     online.social.add(showLists);
@@ -803,6 +812,7 @@ async function boot(): Promise<void> {
     online.kicked.add((reason) => {
       audio.ui('ui.disconnect'); // uiTriggers.UI_DISCONNECT (kept out of the main chunk)
       blockReport?.stop();
+      friendsUi?.stop();
       account?.refused(new Error(reason));
       showKick(reason, {
         mainMenu: () => {
@@ -821,6 +831,34 @@ async function boot(): Promise<void> {
       });
     });
   }
+  /** What shows the hub's friends: their rows above the settings, two windows, and Add friend. */
+  function hubFriendsUi(friends: HubFriends) {
+    const say = (text: string, kind: 'game' | 'warning') => chat.add(text, kind);
+    const refused = (err: unknown) => account?.refused(err);
+    const deps = { overlays, friends, account: accountButton, refused };
+    const requests = new FriendRequests(deps);
+    const bring = new BringFriends({
+      ...deps,
+      say: (text, ok) => say(text, ok ? 'game' : 'warning'),
+    });
+    new RequestNews(
+      friends,
+      (text) => say(text, 'game'),
+      () => requests.shown,
+    );
+    return {
+      rows: new FriendsRows(friends, {
+        requests: () => requests.open(),
+        bring: () => bring.open(),
+      }),
+      add: new AddFriend({ friends, say, send: (message) => online?.sendSocial(message) }),
+      stop: () => {
+        friends.stop();
+        requests.back();
+        bring.back();
+      },
+    };
+  }
   /** Right-click actions on another player. */
   const playerAction = (info: EntityInfo, action: string) => {
     if (!online) return;
@@ -829,8 +867,10 @@ async function boot(): Promise<void> {
     else if (action === 'Message') {
       chat.input.value = pmCommandFor(name);
       chat.input.focus();
-    } else if (action === 'Add friend') online.sendSocial({ op: 'addFriend', name, id: info.id });
-    else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name, id: info.id });
+    } else if (action === 'Add friend') {
+      if (friendsUi) void friendsUi.add.add({ userId: accountOf(info.id)!, name });
+      else online.sendSocial({ op: 'addFriend', name, id: info.id });
+    } else if (action === 'Ignore') online.sendSocial({ op: 'addIgnore', name, id: info.id });
     else if (action === 'Block') blockReport?.block({ userId: accountOf(info.id)!, name });
     else if (action === 'Report') blockReport?.report({ userId: accountOf(info.id)!, name }, null);
   };
