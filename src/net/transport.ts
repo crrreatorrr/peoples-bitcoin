@@ -22,6 +22,8 @@ export interface Transport {
   /** The socket dropped and the match was re-joined; send HELLO again for a fresh snapshot. */
   onRejoin(cb: () => void): () => void;
   leave(): Promise<void>;
+  /** The connection is down or was refused, so nobody can say what became of the character. */
+  readonly cut?: boolean;
 }
 
 /** A tiny listener list. */
