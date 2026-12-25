@@ -25,6 +25,8 @@
       `sprotos.json` like `sp_champion`
 - [x] Hub items window: the player's items from the other games, to look at (2026-12-23)
 - [ ] Look at the Hub items window on the live hub
+- [x] Friends and party trips: the heartbeat, the arrival and the card (2026-12-24)
+- [ ] Two accounts make a party trip on the live hub once its switches are on
 - [x] Block and Report on players and their chat lines, and the player's friends in the plaza see them here
       (2026-12-24; shows once the hub has friends switched on)
 - [ ] **Before players see the Report button, a person has to** (it comes with Block, by the same switch):

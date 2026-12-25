@@ -1875,6 +1875,49 @@ no-cosmetics rule stands. The sim, the save and the protocol are not part of thi
   In a `.menu-scroll` list the list's own rows come first (`nextInList`): a row scrolled out of sight
   lies behind the controls below the list, and the nearest one used to win.
 
+## Friends and party trips (2026-12-24)
+
+The page's half of the hub's party trips (metaverse-hub `docs/contracts/social-travel.md` §5.6, §5.7 and
+§7.6). A world knows nothing of parties: the hub names it, and the page joins it like any other. The sim,
+the save and the protocol are not part of this.
+
+- **One client for the page:** `HubSocial` (`src/hub/social.ts`) has it, with the heartbeat, for blocks and
+  reports and for `PartyTrips` (`src/hub/party.ts`). It starts once `init` has answered: then the world's
+  socket is there to bring news, and the page knows whether the player is a guest, who sends no heartbeat
+  because nobody can be their friend. The only timers are the SDK's; the card is drawn with the game's
+  frames.
+- **The arrival comes before world select, not over it.** Where the hub lists `party.v1`, world select
+  waits for the hub's first word on a trip, for a second at most, and asks for the worlds meanwhile. On
+  any other hub it comes at once and the question runs behind it.
+- **The page is in the world as soon as the world says WELCOME,** and does not wait until the party has
+  heard of it.
+- **`runPartyArrival` tells how an arrival ends, not that a seat was found.** The waiting line needs
+  that, so `PartyArrival` looks at the answers of `social.arrival` on their way, in place: the SDK knows
+  its own object.
+- **"Play alone" also tells the party** (`party.stay`), as does a world picked by hand while the trip
+  leads into another one. Where everybody plays alone (`solo`) nothing is told: who picks a world there
+  has come along. A world that lets the player in just then is left
+  again, and the next join waits for that, as both use one connection.
+- **Main menu means the worlds.** Asking for it, picking a world or offline practice, and "Play alone"
+  end the trip's lead for the hub session (in the tab's storage). Coming from the plaza again begins anew.
+- **No character screen.** The world makes the character itself (`needsCharacter` is always false), so a
+  first visit with a party needs nothing more.
+- **Refusals reach the SDK with a code** (`joinRefusal`): one without a code would count as a lost
+  connection. A world that is over or restarting is `match_ended`, so the hub is asked for the next one.
+  The player reads words, never a code. Somebody who is not in the party any more reads nothing.
+- **The card never takes the focus.** Over the world it is for a mouse or a finger. In the game menu, the
+  main menu and the disconnect screen it is the last element and drawn first, so those menus keep their
+  first button, and keys and a controller reach it as any other. It names the key that opens the menu.
+- **On a phone the card lies on the chat strip,** so the health orb, the map and the menu button stay free.
+  While the chat is open it is at the top.
+- **Busy** is a fight (3 s after the last blow as well, so it is watched with every frame, also without a
+  trip), an open window, a question or a report over the
+  world, a dialogue, a menu on an object, the feedback window, or a text line with the focus.
+- **Double taps** follow the rule of Block and Report (`src/input/fresh.ts`), on the card and on "Play
+  alone".
+- **Go uses the game's one way to the plaza** (`leaveFor('hub')`), so the offline game is saved first. The
+  plaza finds the seat.
+
 ## Block and Report (2026-12-24)
 
 Friends, blocks and reports belong to the hub and count in every game (hub-sdk 0.17.0,
@@ -1913,4 +1956,5 @@ sim, the host, the protocol and the save are not touched.
   controller. Cancel has the focus in the question.
 - **The controller reaches chat lines** (View, then to the log) only when they have a menu. Lines scrolled
   out of the log are passed over until the ring is in it, as they lie behind what stands there.
-- **The heartbeat** that shows the player to friends runs from the start of the hub session to its end.
+- **The heartbeat** that shows the player to friends runs from the start of the hub session to its end. A
+  guest has none.

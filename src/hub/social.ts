@@ -6,6 +6,7 @@
 import {
   HubSdkError,
   socialFromSdk,
+  type HubRealtime,
   type HubSocial as SocialClient,
   type ReportReason,
 } from '@metaverse/hub-sdk';
@@ -36,17 +37,30 @@ export interface Report {
 }
 
 export class HubSocial {
-  private client: SocialClient | null = null;
+  /** The page's one client for friends, blocks and parties, or null without a hub session. */
+  client: SocialClient | null = null;
+  private realtime: HubRealtime | null = null;
+  private listed = false;
   private beating = false;
 
-  constructor(private readonly bridge: Pick<HubBridge, 'sdk' | 'sessionState'>) {}
+  constructor(
+    private readonly bridge: Pick<HubBridge, 'sdk' | 'sessionState'> &
+      Partial<Pick<HubBridge, 'profile'>>,
+  ) {}
 
   /**
    * Keeps up with the hub session: the heartbeat runs while it is live, and ends with it. Call it
-   * once, before `init`.
+   * once, when `init` has answered. The world's socket then brings the hub's news at once.
    */
-  follow(): void {
+  follow(realtime: HubRealtime | null = null): void {
+    this.realtime = realtime;
     this.bridge.sdk.onSessionState?.(() => this.update());
+    this.update();
+  }
+
+  /** The hub has led the player here with a party: it has friends, whatever its list said. */
+  found(): void {
+    this.listed = true;
     this.update();
   }
 
@@ -55,26 +69,33 @@ export class HubSocial {
    * goes by the hub too, so what a block does there does not change when this session ends.
    */
   get on(): boolean {
-    return this.client !== null;
+    return this.client !== null && this.listed;
   }
 
   async block(userId: string): Promise<void> {
-    if (!this.client) throw new HubSdkError('unsupported', 'This hub has no friends');
+    if (!this.client || !this.listed)
+      throw new HubSdkError('unsupported', 'This hub has no friends');
     await this.client.friends.block(userId);
   }
 
   async report(input: Report): Promise<void> {
-    if (!this.client) throw new HubSdkError('unsupported', 'This hub has no friends');
+    if (!this.client || !this.listed)
+      throw new HubSdkError('unsupported', 'This hub has no friends');
     await this.client.report(input);
   }
 
   private update(): void {
+    const { sdk, profile } = this.bridge;
     const live = this.bridge.sessionState().status === 'live';
-    if (live && !this.client && this.bridge.sdk.supports?.('friends.v1') === true)
-      this.client = socialFromSdk(this.bridge.sdk);
-    if (!this.client || live === this.beating) return;
-    this.beating = live;
-    if (live) this.client.start();
+    if (live) {
+      this.client ??= socialFromSdk(sdk, { realtime: this.realtime });
+      this.listed ||= sdk.supports?.('friends.v1') === true;
+    }
+    // Nobody can be a friend of a guest.
+    const beat = live && this.on && !profile?.account?.guest;
+    if (!this.client || beat === this.beating) return;
+    this.beating = beat;
+    if (beat) this.client.start();
     else this.client.stop();
   }
 }

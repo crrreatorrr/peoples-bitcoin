@@ -1,0 +1,147 @@
+/**
+ * Party trips on this page (hub-sdk 0.17.0): the trip a party starts to another game (the card in
+ * src/ui/partyCard.ts), and whether a trip still leads the player. How they come into the world of
+ * their own party is in src/game/partyArrival.ts. The client and its heartbeat are HubSocial's.
+ *
+ * None of it is there for a guest, for a page opened on its own, or on a hub without parties.
+ */
+import type { GameId, HubRealtime, HubSocial as Client, HubVisitStart } from '@metaverse/hub-sdk';
+import { GAME_TITLE } from '../config/branding';
+import { errorCode, HUB_GAME_ID, type HubBridge } from './bridge';
+import type { HubSocial } from './social';
+
+/** The names on the plaza's doors. */
+const GAME_NAMES: Readonly<Record<GameId, string>> = {
+  hpos10i: 'HPOS10I',
+  nobu: 'NOBU: Saviour Dog',
+  'peoples-bitcoin': GAME_TITLE,
+  sproto: 'Sproto Duel',
+  'sproto-fighter': 'Sproto Fighter',
+  'sproto-arcade': 'Sproto Arcade',
+  'sproto-coop-battle': 'Sproto Coop Battle',
+  'sproto-open-world': 'Sproto Open World',
+  'sproto-racer': 'Sproto Racer',
+};
+
+/** Set in the tab once the player chose their own way in this hub session. */
+const OWN_WAY_KEY = 'peoples-bitcoin.ownWay';
+
+const STAY_FAILED = 'That did not work. Try again in a moment.';
+const SWITCHED_OFF = 'This is switched off right now.';
+/** The seat is gone already, which is what the player wanted. */
+const NO_SEAT = ['not_on_travel', 'travel_closed'];
+
+/** A trip of the party that waits for the player's answer. */
+export interface Trip {
+  id: string;
+  text: string;
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export class PartyTrips {
+  /** The page's client, or null for somebody who cannot be in a party. */
+  social: Client | null = null;
+  private answered: string | null = null;
+  private failed = { id: '', text: '' };
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly bridge: HubBridge,
+    private readonly hub: HubSocial,
+    visit: HubVisitStart['kind'],
+    private readonly store: Store | null,
+  ) {
+    // Coming from the plaza or from signing in is a new hub session, and maybe a new trip.
+    if (visit === 'portal' || visit === 'signed_in') this.remember(false);
+  }
+
+  /** Call it once, when `init` has answered. With the world's socket, news come at once. */
+  begin(realtime: HubRealtime | null): void {
+    this.hub.follow(realtime);
+    if (!this.bridge.accountId() || this.bridge.profile?.account?.guest) return;
+    this.social = this.hub.client;
+    this.social?.onParty(() => this.tell());
+    this.bridge.sdk.onSessionState?.(() => this.tell());
+  }
+
+  /** A trip has led the player into a world. */
+  arrived(): void {
+    this.hub.found();
+  }
+
+  /** Runs when `trip` or `problem` may have changed. */
+  onChange(listener: () => void): void {
+    this.listeners.add(listener);
+  }
+
+  /** The trip that waits for an answer, or null. */
+  get trip(): Trip | null {
+    const travel = this.social?.party.current?.travel;
+    if (!travel || travel.travelId === this.answered) return null;
+    if (this.bridge.sessionState().status !== 'live') return null;
+    const me = this.bridge.accountId();
+    if (!travel.seats.some((seat) => seat.userId === me && seat.state === 'held')) return null;
+    const name = Object.hasOwn(GAME_NAMES, travel.game) ? GAME_NAMES[travel.game] : 'another game';
+    const verb = travel.game === HUB_GAME_ID ? 'is meeting in' : 'is going to';
+    return { id: travel.travelId, text: `Your party ${verb} ${name}.` };
+  }
+
+  /** Why the player's answer to this trip did not reach the hub, or ''. */
+  get problem(): string {
+    return this.trip?.id === this.failed.id ? this.failed.text : '';
+  }
+
+  /** The player goes along: the plaza finds the seat, so this page only has to leave. */
+  go(): void {
+    this.answer(this.trip?.id ?? null);
+  }
+
+  async stay(): Promise<void> {
+    const id = this.trip?.id;
+    if (!id) return;
+    this.answer(id);
+    try {
+      await this.social?.party.stay(id);
+    } catch (err) {
+      const code = errorCode(err);
+      if (this.answered !== id || NO_SEAT.includes(code)) return;
+      this.failed = { id, text: code === 'unsupported' ? SWITCHED_OFF : STAY_FAILED };
+      this.answer(null);
+    }
+  }
+
+  /**
+   * In this hub session the player asked for the main menu, picked a world by hand or wants to play
+   * without the party: the trip leads them nowhere any more.
+   */
+  get ownWay(): boolean {
+    try {
+      return this.store?.getItem(OWN_WAY_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  goOwnWay(): void {
+    this.remember(true);
+  }
+
+  private remember(own: boolean): void {
+    try {
+      if (own) this.store?.setItem(OWN_WAY_KEY, '1');
+      else this.store?.removeItem(OWN_WAY_KEY);
+    } catch {
+      // Storage is blocked or full: a reload asks the hub again.
+    }
+  }
+
+  private answer(id: string | null): void {
+    this.answered = id;
+    this.tell();
+  }
+
+  private tell(): void {
+    for (const listener of this.listeners) listener();
+  }
+}
