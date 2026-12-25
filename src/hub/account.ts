@@ -25,6 +25,9 @@ const UNSAVED_SIGN_IN = 'This game is not being saved. Sign in and lose it?';
 const ENDED_UNSAVED =
   'Your hub session has ended. This game is not being saved. Sign in to earn rewards again.';
 
+/** In the main menu no world has the character, and the account itself may be gone. */
+const ENDED_IN_MENU = 'Your hub session has ended. Sign in again to play online.';
+
 /** The refusals that mean the hub session is over. They can come before `onSessionState` says so. */
 const OVER = /not_game_session|no_session|session_closed|session_superseded|session_expired/;
 
@@ -39,6 +42,8 @@ export function sessionIsOver(err: unknown): boolean {
  * - `world`: an online character. The world server keeps it (unpaid Tickets included) however the
  *   session ended, so its progress is saved. With `cut` this page has no connection to that world:
  *   if the login is gone too, the account may have been deleted, and nobody can promise it.
+ * - `menu`: the main menu and its list of worlds. The hub may have ended the login because the account
+ *   was deleted, so a kept character is promised only when the SDK knows it.
  * - `practice`: offline play, kept in this browser. After a hub sign-out it waits here for the
  *   account to come back.
  * - `unsaved`: offline play that this browser does not keep (storage full or blocked, or a visit
@@ -47,11 +52,13 @@ export function sessionIsOver(err: unknown): boolean {
  * After a sign-out before this page loaded, what is played now belongs to no account.
  */
 export function sessionEndedText(
-  playing: 'world' | 'practice' | 'unsaved',
+  playing: 'world' | 'menu' | 'practice' | 'unsaved',
   state?: HubSessionState,
   cut = false,
 ): string {
   if (playing === 'unsaved') return ENDED_UNSAVED;
+  if (playing === 'menu' && !(state?.status === 'ended' && (state.savesContinue || state.atLoad)))
+    return ENDED_IN_MENU;
   if (state?.status !== 'ended' || state.savesContinue) return SESSION_ENDED_TEXT.saved;
   if (playing === 'world' && cut) return ENDED_UNSAVED;
   if (state.atLoad) return SESSION_ENDED_TEXT.loaded;
@@ -170,7 +177,7 @@ export class HubAccount {
    */
   greeting(visit: HubVisitStart['kind'], store: Store | null): string | undefined {
     const state = this.bridge.sessionState();
-    if (state.status === 'ended') return sessionEndedText('world', state);
+    if (state.status === 'ended') return sessionEndedText('menu', state);
     const playerId = this.bridge.accountId();
     if (!playerId || !store) return undefined;
     const keyOf = (base: string) => ownedKey(base, { kind: 'account', playerId })!;

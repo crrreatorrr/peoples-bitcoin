@@ -84,12 +84,12 @@ async function transportFor(
   return rt ? new HubTransport(rt, bridge.sdk) : null;
 }
 
-function joinMessage(err: unknown): string {
+function joinMessage(err: unknown, ended = sessionEndedText('menu')): string {
   const code = err instanceof Error ? err.message : String(err);
   if (code.includes('world_full')) return 'That world is full. Pick another.';
   if (code.includes('already_online'))
     return 'You are still logged in on another world. Try again in a moment.';
-  if (sessionIsOver(err)) return sessionEndedText('world');
+  if (sessionIsOver(err)) return ended;
   return `Could not join (${code}).`;
 }
 
@@ -168,6 +168,8 @@ export interface MainMenuOptions extends StandardActions {
   onEnded?(say: (text: string) => void): void;
   /** Hears why a join or the list of worlds failed. */
   refused?(err: unknown): void;
+  /** What to say when the hub session is over: the SDK may know that the progress is kept. */
+  endedText?(): string;
   /** Opens the Hub items window. */
   hubItems?(): void;
   /** The player's party. None in the test world. */
@@ -299,7 +301,7 @@ export async function chooseOnline(
       return { driver, world: choice.world.world };
     } catch (err) {
       uiSound('ui.error');
-      message = joinMessage(err);
+      message = joinMessage(err, menu?.endedText?.());
       menu?.refused?.(err);
     }
   }

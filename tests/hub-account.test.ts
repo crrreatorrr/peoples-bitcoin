@@ -67,6 +67,8 @@ const ended = (reason: 'expired' | 'superseded' | 'closed' | 'signed_out'): HubS
   reason,
   savesContinue: reason !== 'signed_out',
 });
+/** What the main menu says when nobody can promise that the character is kept. */
+const ENDED_IN_MENU = 'Your hub session has ended. Sign in again to play online.';
 /** The player signed out on the hub before this page was loaded. */
 const signedOutBefore: HubSessionState = {
   status: 'ended',
@@ -493,8 +495,9 @@ describe('the main menu', () => {
         run: () => hub.account.signIn(),
       },
       greeting: () => hub.account.greeting('signed_in', store),
-      onEnded: (say) => hub.account.onEnded(() => say(sessionEndedText('world'))),
+      onEnded: (say) => hub.account.onEnded((state) => say(sessionEndedText('menu', state))),
       refused: (err) => hub.account.refused(err),
+      endedText: () => sessionEndedText('menu', hub.bridge.sessionState()),
     };
     return chooseOnline(content(), hub.bridge, () => 0, menu);
   }
@@ -536,7 +539,7 @@ describe('the main menu', () => {
     expect(button('Sign in')).toBeUndefined();
     button('Join world 1')!.fire('click');
     await settle();
-    expect(status()).toBe(doubles.words.saved);
+    expect(status()).toBe(ENDED_IN_MENU);
     expect(button('Sign in')).toBeTruthy(); // which that sentence tells the player to do
   });
 
@@ -558,7 +561,7 @@ describe('the main menu', () => {
     };
     void open(fakeHub());
     await settle();
-    expect(status()).toBe(doubles.words.saved);
+    expect(status()).toBe(ENDED_IN_MENU);
     expect(button('Sign in')).toBeTruthy();
   });
 
@@ -588,6 +591,18 @@ describe('the main menu', () => {
     hub.become(ended('expired'));
     expect(status()).toBe(doubles.words.saved);
     expect(button('Sign in')).toBeTruthy();
+  });
+
+  it('promises no saved character when the login is gone: the account may be deleted', async () => {
+    const hub = fakeHub();
+    void open(hub);
+    await settle();
+    hub.become(ended('signed_out'));
+    expect(status()).toBe(ENDED_IN_MENU);
+    expect(button('Sign in')).toBeTruthy();
+    const main = new TextDecoder().decode(readFileSync('src/main.ts'));
+    expect(main).toContain("say(sessionEndedText('menu', ended))");
+    expect(main).toContain("endedText: () => sessionEndedText('menu', bridge.sessionState())");
   });
 });
 

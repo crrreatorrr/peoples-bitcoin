@@ -1812,6 +1812,8 @@ Needs hub-sdk 0.17.0. The code uses the SDK's own types and words, with nothing 
   down for 2.5 s, then every 15 s, and closes with `session_closed` when the login is gone for good. A
   session that ran out or was superseded keeps "saved", and a hub that does not answer changes nothing.
   Both times are constants there and not in balance.ts, which would change the sim hash.
+- **The main menu promises a kept character only when the SDK says so** (2026-12-25). Without a world, a
+  refused login can mean a deleted account. An ending after which saves continue keeps the old sentence.
 - **Whether a session is over is `sessionState()`, not `getSession()`,** which still answers for most
   ended sessions.
 - **An exchange that finds the session over says so once,** and its own news comes last, because a
