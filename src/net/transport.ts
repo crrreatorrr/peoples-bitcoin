@@ -15,7 +15,8 @@ export interface Transport {
   listWorlds(): Promise<WorldInfo[]>;
   /** Rejects with an Error whose message is a code, e.g. 'match_rejected:world_full'. */
   join(matchId: string): Promise<void>;
-  send(op: number, body: unknown): void;
+  /** False: it did not go out, because the connection is away or closed. Nothing sends it later. */
+  send(op: number, body: unknown): boolean;
   onMessage(cb: (op: number, text: string) => void): () => void;
   /** The connection to the world is gone for good ('kicked', 'rejoin_failed', 'left', 'ended'). */
   onClose(cb: (reason: string) => void): () => void;
@@ -24,6 +25,8 @@ export interface Transport {
   leave(): Promise<void>;
   /** The connection is down or was refused, so nobody can say what became of the character. */
   readonly cut?: boolean;
+  /** The way to the world is broken, and the transport is trying to come back by itself. */
+  readonly away?: boolean;
 }
 
 /** A tiny listener list. */

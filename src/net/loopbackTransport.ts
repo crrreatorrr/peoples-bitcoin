@@ -188,9 +188,10 @@ export class LoopbackTransport implements Transport {
       this.timer = setInterval(() => this.pump(), 1000 / NET.loopHz);
   }
 
-  send(op: number, body: unknown): void {
-    if (!this.joined) return;
+  send(op: number, body: unknown): boolean {
+    if (!this.joined) return false;
     this.host.message(this.me, op, typeof body === 'string' ? body : JSON.stringify(body));
+    return true;
   }
 
   /** One 200 ms loop: bots act, the host runs, our messages are delivered. */

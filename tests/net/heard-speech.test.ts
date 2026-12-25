@@ -25,7 +25,11 @@ function world(join = true) {
     kind: 'loopback',
     listWorlds: () => Promise.resolve([]),
     join: () => Promise.resolve(),
-    send: (op, body) => void (late ? late.push([op, body]) : w.send('me', op, body)),
+    send: (op, body) => {
+      if (late) late.push([op, body]);
+      else w.send('me', op, body);
+      return true;
+    },
     onMessage: (cb) => messages.add(cb),
     onClose: () => () => undefined,
     onRejoin: (cb) => rejoins.add(cb),

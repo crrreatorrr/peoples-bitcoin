@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — When the connection goes (2026-12-24)
+
+No sim change.
+
+- When the way to your world breaks, the game says "Connection lost. Reconnecting…" until it is back.
+  Before, the world just stood still. A break of under a second gets no word.
+- A chat line that cannot be sent stays in the box, and the game says so. Before, it vanished. When the
+  connection breaks right after you sent one, the game says that it may not have arrived.
+- Quick chat, the friends and ignore lists, the chat filters and trades say when they could not be sent.
+- A trade that a break has ended is closed on your screen too. Before, its window could stay for good.
+- When the world is gone there is one message with the first reason. "The world is restarting." no longer
+  disappears under "The connection to the world was lost." If your hub login has ended as well, the same
+  message says that.
+- Esc over that message no longer opens the menu of a world that is still live.
+
 ## Unreleased — Bring your friends (2026-12-24)
 
 Shows once the hub has friends switched on and knows this game's old lists; until then friends are as

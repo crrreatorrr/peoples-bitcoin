@@ -18,6 +18,8 @@ import type { TradeIn, TradeOut } from '../net/protocol';
 export class TradeWindow {
   private readonly el: HTMLElement;
   private current: TradeOut | null = null;
+  /** Declined while the world could not hear it. */
+  private owed = false;
   /** What the window shows now: an unchanged redraw would swallow a click in progress. */
   private drawn = '';
   /** A press is under way in the window: redraws wait for it, or its row would be replaced. */
@@ -26,7 +28,8 @@ export class TradeWindow {
   constructor(
     host: HTMLElement,
     private readonly content: Content,
-    private readonly send: (msg: TradeIn) => void,
+    /** False: it did not go out, and the caller has said so. */
+    private readonly send: (msg: TradeIn) => unknown,
     private readonly inventory: () => Inventory,
   ) {
     this.el = document.createElement('div');
@@ -69,14 +72,8 @@ export class TradeWindow {
       else if (t.accepted.them && !before.accepted.them) uiSound('ui.trade_other_accepted');
       else if (t.stage === 'confirm' && before.stage === 'offer') uiSound('ui.page');
     }
-    if (t.stage === 'closed' || t.stage === 'request') {
-      if (t.stage === 'closed') {
-        this.current = null;
-        this.drawn = '';
-        this.el.hidden = true;
-      }
-      return;
-    }
+    if (t.stage === 'closed') this.drop();
+    if (t.stage === 'closed' || t.stage === 'request') return;
     this.current = t;
     this.render();
   }
@@ -86,9 +83,37 @@ export class TradeWindow {
     if (this.current?.stage === 'offer') this.render();
   }
 
-  /** Esc / B: declines an open trade; the server's answer closes the window. */
+  /**
+   * Esc / B: declines an open trade; the server's answer closes the window. Without a connection no
+   * answer comes, so the window closes at once: a world ends the trade of a player who is gone.
+   */
   close(): void {
-    if (this.current) this.send({ op: 'decline' });
+    if (this.current) this.decline();
+  }
+
+  /**
+   * The connection broke and is back. The world has ended the trade, or after a short break may still
+   * hold it with changes this window never saw: so it ends here too. True when there was one.
+   */
+  rejoined(): boolean {
+    const had = this.current !== null || this.owed;
+    if (had) this.send({ op: 'decline' });
+    const open = this.current !== null;
+    this.drop();
+    return open;
+  }
+
+  private decline(): void {
+    if (this.send({ op: 'decline' }) !== false) return;
+    this.drop();
+    this.owed = true;
+  }
+
+  private drop(): void {
+    this.current = null;
+    this.owed = false;
+    this.drawn = '';
+    this.el.hidden = true;
   }
 
   private render(): void {
@@ -128,7 +153,7 @@ export class TradeWindow {
     decline.textContent = 'Decline';
     decline.addEventListener('click', () => {
       uiSound('ui.back');
-      this.send({ op: 'decline' });
+      this.decline();
     });
     actions.append(accept, decline);
     const children: HTMLElement[] = [title, cols, status, actions];

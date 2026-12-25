@@ -496,7 +496,7 @@ describe("against the game's own world", () => {
       rejoins: Listeners<[]>;
     };
     const [send, emit] = [transport.send.bind(transport), messages.emit.bind(messages)];
-    transport.send = (op, body) => void (up && send(op, body));
+    transport.send = (op, body) => up && send(op, body);
     messages.emit = (op, text) => void (up && emit(op, text));
 
     const online = new OnlineDriver(content(), START_ZONE_ID, transport, () => 0);

@@ -10,7 +10,8 @@ import { runTick } from '../sim/tick';
 export interface GameDriver {
   readonly mode: 'offline' | 'online';
   readonly state: GameState;
-  queue(intent: Intent): void;
+  /** False: a chat line that could not be sent. Nothing sends it later. */
+  queue(intent: Intent): boolean;
   /**
    * Runs whatever ticks are due; each entry is one tick's events. If a tick throws, the ticks that
    * already ran are still returned and the error waits in `takeFailure()`.
@@ -39,8 +40,9 @@ export class LocalDriver implements GameDriver {
     this.lastTickAt = now;
   }
 
-  queue(intent: Intent): void {
+  queue(intent: Intent): boolean {
     if (!this.frozen) this.pending.push(intent);
+    return true;
   }
 
   advance(now: number): SimEvent[][] {

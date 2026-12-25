@@ -514,7 +514,7 @@ describe('the wiring in main.ts', () => {
   });
 
   it('offers the way back after a lost connection, and the main menu means the worlds', () => {
-    const kick = main.slice(main.indexOf('showKick(reason, {'));
+    const kick = main.slice(main.indexOf('worldGone.show(reason, {'));
     expect(kick).toMatch(
       /if \(party\) requestMainMenu\(sessionStore\(\)\);\s+location\.reload\(\);/,
     );
